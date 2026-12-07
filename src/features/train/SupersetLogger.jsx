@@ -7,6 +7,8 @@ import { fmtExerciseSummary, lastSessionSetsFor, bestSetFor, suggestProgression,
 import { getExerciseMeta } from "../../lib/exerciseMeta.js";
 import { MuscleGroupTag } from "./ExerciseTag.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
+import { CueList } from "./CueList.jsx";
+import { sideUnit } from "../../lib/unilateral.js";
 import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
 
 const GROUP_LETTERS = "ABCDEFGH";
@@ -26,6 +28,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
   const ex = meta?.ex || {};
   const effectiveName = entry.substitutedName || entry.name;
   const timed = isTimedExercise(effectiveName);
+  const side = sideUnit(ex, effectiveName);
   const lastSets = lastSessionSetsFor(logsBefore, effectiveName);
   const best = bestSetFor(logsBefore, effectiveName);
   const prog = suggestPlateauBump(logsBefore, effectiveName) || suggestProgression(lastSets);
@@ -93,7 +96,9 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
         })}
       </div>
 
-      <SetLogRows entry={entry} timed={timed} lastSets={lastSets} best={best} prog={displayProg} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={handleToggleDone} doneColor={BRAND.green} />
+      <CueList note={ex.note} cues={exMeta?.cues} />
+
+      <SetLogRows side={side} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={displayProg} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={handleToggleDone} doneColor={BRAND.green} />
 
       <SwapExercise entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(subbing ? null : entry.id)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
 

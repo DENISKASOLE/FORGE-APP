@@ -12,6 +12,8 @@ import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { SupersetLogger } from "./SupersetLogger.jsx";
+import { CueList } from "./CueList.jsx";
+import { sideUnit, cleanReps } from "../../lib/unilateral.js";
 import { SwapExercise, SubstitutePicker } from "./SwapExercise.jsx";
 import { substitutesFor } from "../../lib/substitutes.js";
 import { showToast } from "../../components/ui/Toast.jsx";
@@ -632,8 +634,8 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const patch = { done: true };
     const lastSets = lastSessionSetsFor(logsBefore, entry.substitutedName || entry.name);
     const prev = lastSets[si] || {};
-    if (timed) { if (!s.duration) patch.duration = prev.duration || target?.targetReps || ""; }
-    else { if (!s.reps) patch.reps = prev.reps || target?.targetReps || ""; if (!s.load && (meta?.ex.loadType || "kg") === "kg") patch.load = prev.load || target?.targetLoad || ""; }
+    if (timed) { if (!s.duration) patch.duration = prev.duration || cleanReps(target?.targetReps) || ""; }
+    else { if (!s.reps) patch.reps = prev.reps || cleanReps(target?.targetReps) || ""; if (!s.load && (meta?.ex.loadType || "kg") === "kg") patch.load = prev.load || target?.targetLoad || ""; }
     patchSet(entry.id, si, patch);
     const restSec = parseSeconds(meta?.ex.rest || "");
     if (restSec > 0) setRest({ until: Date.now() + restSec * 1000, total: restSec });
@@ -718,6 +720,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const block = entry ? (workout?.blocks || []).find((b) => b.id === entry.blockId) : null;
   const effectiveName = entry ? (entry.substitutedName || entry.name) : "";
   const timed = isTimedExercise(effectiveName);
+  const side = entry ? sideUnit(ex, effectiveName) : null;
   const lastSets = entry ? lastSessionSetsFor(logsBefore, effectiveName) : [];
   const best = entry ? bestSetFor(logsBefore, effectiveName) : null;
   const exMeta = entry ? getExerciseMeta(effectiveName, { dbMetaByName: taxonomyMap, customItems: customExercises }) : null;
@@ -831,6 +834,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", textAlign: "right" }}>{session.workoutName || workout?.name}</div>
         </div>
         <div style={{ fontSize: 26, fontWeight: 500, textTransform: "uppercase", lineHeight: 1.05, marginTop: 6 }}>{effectiveName}</div>
+        {fmtExerciseSummary(ex) && <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 4 }}>{fmtExerciseSummary(ex)}</div>}
         {exMeta?.muscleGroup && <div style={{ marginTop: 6 }}><MuscleGroupTag muscleGroup={exMeta.muscleGroup} needsReview={exMeta.needsReview} /></div>}
         {entry.substitutedName && <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 400, marginTop: 3 }}>Substituted for {entry.name}</div>}
         {block && block.type !== "straight" && <div style={{ color: BRAND.gold, fontSize: 10, fontWeight: 500, textTransform: "uppercase", marginTop: 4 }}>{entry.tag} · {block.type}</div>}
@@ -839,8 +843,8 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         <div style={{ position: "relative", height: 168 }}><img src={thumb.thumb} alt="Exercise" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /><div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><div style={{ width: 56, height: 56, borderRadius: "50%", background: "rgba(0,0,0,.45)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", border: "1.5px solid rgba(255,255,255,.85)", display: "grid", placeItems: "center", color: "#fff", fontSize: 20, paddingLeft: 3 }}>▶</div></div></div>
         {(ex.tempo || week?.targetRpe || ex.rest) && <div style={{ display: "flex", gap: 8, padding: 12, flexWrap: "wrap" }}>{ex.tempo && <span style={{ ...chip, color: BRAND.btnInk, background: BRAND.gold }}>Tempo {ex.tempo}</span>}{week?.targetRpe && <span style={{ ...chip, color: BRAND.gold, border: `${BRAND.hairline} solid ${BRAND.gold}` }}>Target RPE {week.targetRpe}</span>}{ex.rest && <span style={{ ...chip, color: BRAND.muted, border: `${BRAND.hairline} solid ${BRAND.line}` }}>Rest {ex.rest}</span>}</div>}
       </button> : (ex.tempo || week?.targetRpe || ex.rest) ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{ex.tempo && <span style={{ ...chip, color: BRAND.btnInk, background: BRAND.gold }}>Tempo {ex.tempo}</span>}{week?.targetRpe && <span style={{ ...chip, color: BRAND.gold, border: `${BRAND.hairline} solid ${BRAND.gold}` }}>Target RPE {week.targetRpe}</span>}{ex.rest && <span style={{ ...chip, color: BRAND.muted, border: `${BRAND.hairline} solid ${BRAND.line}` }}>Rest {ex.rest}</span>}</div> : null}
-      {ex.note && <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: 10, fontSize: 13 }}><span style={{ color: BRAND.gold, fontWeight: 500 }}>Coach: </span>{ex.note}</div>}
-      <SetLogRows entry={entry} timed={timed} lastSets={lastSets} best={best} prog={displayProg} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone} />
+      <CueList note={ex.note} cues={exMeta?.cues} />
+      <SetLogRows side={side} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={displayProg} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone} />
       <SwapExercise entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(subbing ? null : entry.id)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
       </>
       )}
@@ -1077,6 +1081,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
           const name = e.substitutedName || e.name;
           const timed = isTimedExercise(name);
           const prescribed = findPrescribedExercise(day.workout, e);
+          const side = sideUnit(prescribed, name);
           const loggedSets = (e.sets || []).filter((s) => s.done || s.reps || s.load || s.duration);
           const isPb = pbNames.has(String(name).toLowerCase());
           const short = prescribed && loggedSets.length > 0 && loggedSets.length < (prescribed.sets?.length || 0);
@@ -1100,7 +1105,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
                     <div key={i} style={{ display: "grid", gridTemplateColumns: "20px 1fr auto", alignItems: "center", gap: 8, padding: "6px 0", borderTop: i === 0 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, fontSize: 13 }}>
                       <span style={{ color: BRAND.dim, fontSize: 10, fontWeight: 500 }}>{i + 1}</span>
                       <span style={{ fontWeight: 500 }}>
-                        {fmtLoggedSet(s, timed)}
+                        {fmtLoggedSet(s, timed, side)}
                         {up > 0 && <span style={{ color: BRAND.green, fontSize: 11, marginLeft: 6 }}>↑ +{up}</span>}
                         {target && <span style={{ color: BRAND.dim, fontWeight: 400, fontSize: 11, marginLeft: 8 }}>target {fmtSetTarget(target, prescribed)}</span>}
                       </span>
