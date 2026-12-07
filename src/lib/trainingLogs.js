@@ -114,11 +114,13 @@ export function setScoreV2(set, timed) {
   if (!load) return reps * 0.001;
   return load * (1 + reps / 30);
 }
-export function fmtLoggedSet(set, timed) {
-  if (timed) return set.duration || set.reps || "-";
+export function fmtLoggedSet(set, timed, side = null) {
+  const per = side ? ` per ${side}` : "";
+  if (timed) { const t = set.duration || set.reps; return t ? `${t}${per}` : "-"; }
   const load = set.load ? `${set.load}kg` : "";
   const reps = set.reps ? `${set.reps} reps` : "";
-  return [load, reps].filter(Boolean).join(" x ") || "-";
+  const out = [load, reps].filter(Boolean).join(" x ");
+  return out ? `${out}${per}` : "-";
 }
 export function suggestProgression(lastSets) {
   if (!lastSets || lastSets.length === 0) return null;
