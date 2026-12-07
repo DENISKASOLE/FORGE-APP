@@ -12,12 +12,12 @@ import { scansFor, latestWithChange, leanFrom, saveScans } from "../../lib/bodyC
 // Progress › Body composition (Nov 19 2026). One card for body weight,
 // body fat % and lean body mass - replaces the separate "Body Weight" card
 // and the AI-read "Body Analysis" uploads. Weight also includes check-in
-// and quick-log weigh-ins; body fat and lean mass come from scans the coach
+// and quick-log weigh-ins; body fat and muscle mass come from scans the coach
 // enters from an InBody/DEXA report.
 const METRICS = [
   { key: "weight", label: "Body weight", short: "Weight", unit: "kg", good: "down", color: "var(--accent)" },
   { key: "bodyFat", label: "Body fat", short: "Body fat", unit: "%", good: "down", color: "var(--orange)" },
-  { key: "leanMass", label: "Lean body mass", short: "Lean mass", unit: "kg", good: "up", color: "var(--green)" },
+  { key: "leanMass", label: "Muscle mass", short: "Muscle mass", unit: "kg", good: "up", color: "var(--green)" },
 ];
 const fmtDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "2-digit" }) : "");
 const lbl = { fontFamily: BRAND.sans, fontSize: 11, fontWeight: 600, color: BRAND.muted, letterSpacing: "0.08em", textTransform: "uppercase" };
@@ -92,7 +92,7 @@ function ScanEditor({ scan, onClose, onSave, onDelete }) {
         </label>
         {field("Body weight", weight, setWeight, "kg", "e.g. 79.2")}
         {field("Body fat", bodyFat, setBodyFat, "%", "e.g. 18.4")}
-        {field("Lean body mass", lean, setLean, "kg", autoLean != null ? `${autoLean} (worked out)` : "e.g. 64.6")}
+        {field("Muscle mass", lean, setLean, "kg", autoLean != null ? `${autoLean} (worked out)` : "e.g. 64.6")}
         {!scan && (
           <label style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 54, borderRadius: 16, border: "1.5px dashed var(--line-strong)", color: BRAND.muted, fontSize: 14, cursor: "pointer", padding: "0 14px", textAlign: "center" }}>
             {file ? `📎 ${file.name}` : "Attach the report (optional)"}
@@ -212,7 +212,7 @@ export function BodyCompositionCard({ client, updateClient, isCoach }) {
 
       {!scans.length && isCoach && (
         <div style={{ fontFamily: BRAND.sans, fontSize: 12.5, color: BRAND.dim, lineHeight: 1.5, marginTop: 12 }}>
-          Add a scan with weight, body fat and lean mass from an InBody or DEXA report.
+          Add a scan with weight, body fat and muscle mass from an InBody or DEXA report.
         </div>
       )}
 
