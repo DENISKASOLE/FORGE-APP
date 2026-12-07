@@ -396,7 +396,7 @@ export function registerAllTools(server: any, supabase: any, token = "") {
   // scan report to Claude and have the numbers filled in.
   server.registerTool("get_body_composition", {
     title: "Get body composition scans",
-    description: "A client's body composition scans (date, body weight kg, body fat %, lean body mass kg), newest first.",
+    description: "A client's body composition scans (date, body weight kg, body fat %, muscle mass kg), newest first.",
     inputSchema: z.object({ client_id: uuid() }),
     annotations: { readOnlyHint: true },
   }, async ({ client_id }: { client_id: string }) => {
@@ -407,7 +407,7 @@ export function registerAllTools(server: any, supabase: any, token = "") {
 
   server.registerTool("add_body_composition_scan", {
     title: "Add a body composition scan",
-    description: "Saves one scan from an InBody/DEXA/bioimpedance report: date plus any of body weight (kg), body fat (%) and lean body mass (kg). If lean mass is missing but weight and body fat are given, it is worked out as weight x (1 - body fat/100). A scan on the same date replaces the earlier one. Only enter numbers printed on the report - never estimate.",
+    description: "Saves one scan from an InBody/DEXA/bioimpedance report: date plus any of body weight (kg), body fat (%) and muscle mass (kg, passed as lean_body_mass_kg). If muscle mass is missing but weight and body fat are given, it is worked out as weight x (1 - body fat/100). A scan on the same date replaces the earlier one. Only enter numbers printed on the report - never estimate.",
     inputSchema: z.object({
       client_id: uuid(),
       date: isoDateStr(),
