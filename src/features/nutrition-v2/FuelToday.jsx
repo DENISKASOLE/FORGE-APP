@@ -26,23 +26,19 @@ export function CalorieGauge({ now, target }) {
   const cap = { fontSize: 12, color: FUEL.dim, fontWeight: 500 };
   return (
     <div style={{ padding: "0 6px" }}>
-      <div style={{ position: "relative", width: "100%", maxWidth: 330, margin: "0 auto" }}>
-        <svg viewBox="0 0 220 122" width="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <div style={{ position: "relative", width: "100%", maxWidth: 270, margin: "0 auto 52px" }}>
+        <svg viewBox="0 0 220 118" width="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
           <path d="M 16 110 A 94 94 0 0 1 204 110" pathLength="1" fill="none" stroke="var(--line-strong)" strokeWidth="8" strokeLinecap="round" />
           {pct > 0 && <path d="M 16 110 A 94 94 0 0 1 204 110" pathLength="1" fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${pct} 1`} />}
         </svg>
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: 4, display: "flex", justifyContent: "center", textAlign: "center" }}>
-          <div>
-            <div style={{ ...end, fontSize: 30 }}>{free ? "—" : num(Math.round(goal))}</div>
-            <div style={cap}>{free ? "No target yet" : "Target kcal"}</div>
-          </div>
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 2, textAlign: "center" }}>
+          <div style={{ ...end, fontSize: 26 }}>{free ? "—" : num(Math.round(goal))}</div>
+          <div style={cap}>{free ? "No target yet" : "Target kcal"}</div>
         </div>
+        <div style={{ position: "absolute", left: -4, bottom: -40 }}><div style={end}>{num(eaten)}</div><div style={cap}>Eaten</div></div>
+        <div style={{ position: "absolute", right: -4, bottom: -40, textAlign: "right" }}><div style={end}>{free ? "—" : num(left)}</div><div style={cap}>Left</div></div>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", margin: "10px auto 0", maxWidth: 330, padding: "0 6px" }}>
-        <div><div style={end}>{num(eaten)}</div><div style={cap}>Eaten</div></div>
-        <div style={{ textAlign: "right" }}><div style={end}>{free ? "—" : num(left)}</div><div style={cap}>Left</div></div>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginTop: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginTop: 4 }}>
         {[["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"]].map(([key, label]) => {
           const t = Math.round(target[key] || 0);
           const n = Math.round(now[key] || 0);
