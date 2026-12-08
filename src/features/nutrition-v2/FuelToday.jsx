@@ -11,48 +11,51 @@ import { DayStrip } from "../../components/ui/Screen.jsx";
 import { useCoachName } from "../../lib/useCoachName.js";
 import { screenCard, screenLabel, tint } from "../../components/ui/screenStyles.js";
 
-// Calories card (Nov 2026 restyle): a full ring like Home's, "kcal left"
-// with a plan, "kcal today" without one.
-function CaloriesCard({ kcalEaten, kcalGoal }) {
-  const free = !(kcalGoal > 0);
-  // Starts full and empties as food is logged (Denis, Nov 20 2026); stays
-  // full when there's no target to count down from.
-  const pct = free ? 1 : Math.max(0, Math.min(1, 1 - kcalEaten / kcalGoal));
-  const left = Math.max(Math.round(kcalGoal - kcalEaten), 0);
-  const size = 118, sw = 9, r = (size - sw) / 2, C = 2 * Math.PI * r;
+// Calories + macros (Dec 2026): a wide half ring with Eaten on the left end,
+// Left on the right end and the target in the middle, then three horizontal
+// macro bars with their names underneath. Ring and bars start full and
+// count down as food is logged (Denis, Nov 20 2026).
+export function CalorieGauge({ now, target }) {
+  const goal = target.kcal || 0;
+  const free = !(goal > 0);
+  const eaten = Math.round(now.kcal || 0);
+  const left = Math.max(Math.round(goal - eaten), 0);
+  const pct = free ? 1 : Math.max(0, Math.min(1, 1 - eaten / goal));
+  const num = (v) => Number(v).toLocaleString();
+  const end = { fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", lineHeight: 1.1 };
+  const cap = { fontSize: 12, color: FUEL.dim, fontWeight: 500 };
   return (
-    <div style={{ padding: "4px 6px", textAlign: "center" }}>
-      <div style={{ fontSize: 15, fontWeight: 600 }}>Calories</div>
-      <div style={{ position: "relative", width: size, height: size, margin: "8px auto 0" }}>
-        <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }} aria-hidden="true">
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line-strong)" strokeWidth={sw} />
-          {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--accent)" strokeWidth={sw} strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} />}
+    <div style={{ padding: "0 6px" }}>
+      <div style={{ position: "relative", width: "100%", maxWidth: 330, margin: "0 auto" }}>
+        <svg viewBox="0 0 220 122" width="100%" aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+          <path d="M 16 110 A 94 94 0 0 1 204 110" pathLength="1" fill="none" stroke="var(--line-strong)" strokeWidth="8" strokeLinecap="round" />
+          {pct > 0 && <path d="M 16 110 A 94 94 0 0 1 204 110" pathLength="1" fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${pct} 1`} />}
         </svg>
-        <div style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center" }}>
-          <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{(free ? Math.round(kcalEaten) : left).toLocaleString()}</div>
-          <div style={{ fontSize: 12, color: FUEL.dim }}>{free ? "kcal today" : "kcal left"}</div>
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 4, display: "flex", justifyContent: "center", textAlign: "center" }}>
+          <div>
+            <div style={{ ...end, fontSize: 30 }}>{free ? "—" : num(Math.round(goal))}</div>
+            <div style={cap}>{free ? "No target yet" : "Target kcal"}</div>
+          </div>
         </div>
       </div>
-      <div style={{ fontSize: 13, marginTop: 8, color: FUEL.dim }}>{free ? "No target yet" : <><b style={{ color: FUEL.text }}>{Math.round(kcalEaten).toLocaleString()}</b> of {Math.round(kcalGoal).toLocaleString()} kcal</>}</div>
-    </div>
-  );
-}
-function MacrosCard({ now, target }) {
-  return (
-    <div style={{ padding: "4px 6px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8 }}>
-      {[["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"]].map(([key, label]) => {
-        const t = Math.round(target[key] || 0);
-        const n = Math.round(now[key] || 0);
-        // Full at the start of the day, shrinks as grams are logged.
-        const pct = t > 0 ? Math.max(0, 100 - Math.min(100, (n / t) * 100)) : 100;
-        return (
-          <div key={key} style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>{label}</div>
-            <div style={{ height: 6, borderRadius: 9, background: "var(--line-strong)", margin: "6px 0 4px", overflow: "hidden" }}><div style={{ width: `${pct}%`, height: "100%", borderRadius: 9, background: MACRO_COLOR[key] }} /></div>
-            <div style={{ fontSize: 14, fontVariantNumeric: "tabular-nums" }}><b style={{ color: MACRO_COLOR[key] }}>{n}</b><span style={{ color: FUEL.dim }}>{t > 0 ? ` / ${t} g` : " g"}</span></div>
-          </div>
-        );
-      })}
+      <div style={{ display: "flex", justifyContent: "space-between", margin: "10px auto 0", maxWidth: 330, padding: "0 6px" }}>
+        <div><div style={end}>{num(eaten)}</div><div style={cap}>Eaten</div></div>
+        <div style={{ textAlign: "right" }}><div style={end}>{free ? "—" : num(left)}</div><div style={cap}>Left</div></div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginTop: 16 }}>
+        {[["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"]].map(([key, label]) => {
+          const t = Math.round(target[key] || 0);
+          const n = Math.round(now[key] || 0);
+          const w = t > 0 ? Math.max(0, 100 - Math.min(100, (n / t) * 100)) : 100;
+          return (
+            <div key={key} style={{ minWidth: 0 }}>
+              <div style={{ height: 6, borderRadius: 9, background: "var(--line-strong)", overflow: "hidden" }}><div style={{ width: `${w}%`, height: "100%", borderRadius: 9, background: MACRO_COLOR[key] }} /></div>
+              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 6 }}>{label}</div>
+              <div style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}><b style={{ color: MACRO_COLOR[key] }}>{n}</b><span style={{ color: FUEL.dim }}>{t > 0 ? ` / ${t} g` : " g"}</span></div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -214,10 +217,7 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
           <div style={{ ...screenCard, padding: "10px 10px 14px" }}>
             <DayStrip days={fuelStripDays(plans, logs, marks, dateISO, todayISO)} value={dateISO} todayISO={todayISO} onSelect={(d) => setDateISO(d.iso)} />
             <div style={{ height: 1, background: BRAND.line, margin: "10px 4px 12px" }} />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-              <CaloriesCard kcalEaten={totals.kcal} kcalGoal={target.kcal || 0} />
-              <MacrosCard now={totals} target={target} />
-            </div>
+            <CalorieGauge now={totals} target={target} />
           </div>
 
           {notes?.shared && (
