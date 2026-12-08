@@ -32,10 +32,10 @@ export function CalorieGauge({ now, target }) {
           {pct > 0 && <path d="M 16 110 A 94 94 0 0 1 204 110" pathLength="1" fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${pct} 1`} />}
         </svg>
         {/* Inside the ring: Eaten on the left, target in the middle, Left on the right. */}
-        <div style={{ position: "absolute", left: "12%", right: "12%", bottom: 2, display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 6, alignItems: "end" }}>
-          <div style={{ textAlign: "left" }}><div style={{ ...end, fontSize: 17 }}>{num(eaten)}</div><div style={cap}>Eaten</div></div>
-          <div style={{ textAlign: "center" }}><div style={{ ...end, fontSize: 26 }}>{free ? "—" : num(Math.round(goal))}</div><div style={cap}>{free ? "No target" : "Target"}</div></div>
-          <div style={{ textAlign: "right" }}><div style={{ ...end, fontSize: 17 }}>{free ? "—" : num(left)}</div><div style={cap}>Left</div></div>
+        <div style={{ position: "absolute", left: "18%", right: "18%", bottom: 4, display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 6, alignItems: "end" }}>
+          <div style={{ textAlign: "left" }}><div style={{ ...end, fontSize: 16 }}>{num(eaten)}</div><div style={cap}>Eaten</div></div>
+          <div style={{ textAlign: "center" }}><div style={{ ...end, fontSize: 24 }}>{free ? "—" : num(Math.round(goal))}</div><div style={cap}>{free ? "No target" : "Target"}</div></div>
+          <div style={{ textAlign: "right" }}><div style={{ ...end, fontSize: 16 }}>{free ? "—" : num(left)}</div><div style={cap}>Left</div></div>
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginTop: 4 }}>
