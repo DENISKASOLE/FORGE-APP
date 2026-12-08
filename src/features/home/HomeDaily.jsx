@@ -74,7 +74,7 @@ export function HomeDaily({ client, updateClient, goTo, openLog }) {
   const monthLabel = new Date(`${dateISO}T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" }).toUpperCase();
 
   const { trainDone, trainTotal } = workoutToday(client);
-  const { eaten, target } = dayNutrition(client, dateISO);
+  const { target } = dayNutrition(client, dateISO);
   const habits = habitsFor(client, dateISO);
   const goals = habitGoals(client);
   const weight = weightInfo(client, dateISO);
