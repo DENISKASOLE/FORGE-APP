@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_SPLIT, addTransaction, allocationForTransaction, avgRevenuePerSession,
-  breakEvenSessions, bucketBalances, clientFinanceRows, expenseCategoryTotals,
-  makeTransaction, normalizeFinanceState, owedByClients, removeTransaction,
-  renewalPipeline, sessionsDelivered, shiftMonth, summarizeAllocations,
-  summarizeMonth, updateFinanceSettings, validateSplit,
+  DEFAULT_PERSONAL_PLAN, DEFAULT_SPLIT, addTransaction, allocationForTransaction,
+  avgRevenuePerSession, breakEvenSessions, bucketBalances, clientFinanceRows,
+  effectivePersonalBucket, expenseCategoryTotals, fixedCostsPlan,
+  makeTransaction, normalizeFinanceState, owedByClients, personalBucketForCategory,
+  personalPlanForMonth, personalSummary, removeTransaction, renewalPipeline,
+  sessionsDelivered, shiftMonth, summarizeAllocations, summarizeMonth,
+  updateFinanceSettings, updatePersonalPlan, updatePersonalSettings,
+  validatePersonalPlan, validateSplit,
 } from "./finance.js";
 
 const tx = (over = {}) => makeTransaction({
@@ -266,5 +269,125 @@ describe("bucket balances + transfers (Phase 2)", () => {
     expect(t.bucket).toBe("taxReserve");
     expect(t.category).toContain("Tax");
     expect(t.split).toBeNull();
+  });
+});
+
+describe("Conscious Spending Plan settings (Phase 3)", () => {
+  it("defaults to Ramit's 55/10/10/25 with vaults and worry-free number for legacy state", () => {
+    const state = normalizeFinanceState({ settings: { split: DEFAULT_SPLIT }, transactions: [] });
+    expect(personalPlanForMonth(state.settings.personal, "2026-12")).toEqual(DEFAULT_PERSONAL_PLAN);
+    expect(state.settings.personal.vaults.map((v) => v.name)).toEqual(["Emergency fund", "Travel", "Gifts"]);
+    expect(state.settings.personal.worryFreeNumber).toBe(50);
+    expect(state.settings.personal.fixedItems.every((i) => i.amount === 0)).toBe(true);
+  });
+
+  it("validates sum to 100 and warns (without blocking) outside Ramit's ranges", () => {
+    expect(validatePersonalPlan(DEFAULT_PERSONAL_PLAN)).toMatchObject({ valid: true, warnings: [] });
+    const out = validatePersonalPlan({ fixedCosts: 70, investments: 5, savingsGoals: 5, guiltFree: 20 });
+    expect(out.valid).toBe(true);
+    expect(out.warnings.map((w) => w.key)).toEqual(["fixedCosts", "investments"]);
+    expect(validatePersonalPlan({ fixedCosts: 55, investments: 10, savingsGoals: 10, guiltFree: 20 }).valid).toBe(false);
+    const bad = updatePersonalPlan(null, { fixedCosts: 90, investments: 10, savingsGoals: 10, guiltFree: 25 }, "2026-12");
+    expect(bad.saved).toBe(false);
+  });
+
+  it("plan changes are month-effective and never rewrite past months", () => {
+    const saved = updatePersonalPlan(null, { fixedCosts: 50, investments: 15, savingsGoals: 10, guiltFree: 25 }, "2027-01");
+    expect(saved.saved).toBe(true);
+    const personal = saved.state.settings.personal;
+    expect(personalPlanForMonth(personal, "2026-12")).toEqual(DEFAULT_PERSONAL_PLAN);
+    expect(personalPlanForMonth(personal, "2027-01").fixedCosts).toBe(50);
+    expect(personalPlanForMonth(personal, "2027-06").investments).toBe(15);
+  });
+
+  it("fixed-cost plan adds Ramit's 15% buffer", () => {
+    const plan = fixedCostsPlan([
+      { id: "a", label: "Rent", amount: 4500 }, { id: "b", label: "Groceries", amount: 1500 },
+      { id: "c", label: "Utilities", amount: 1000 },
+    ]);
+    expect(plan.subtotal).toBe(7000);
+    expect(plan.buffer).toBe(1050);
+    expect(plan.total).toBe(8050);
+  });
+});
+
+describe("personal summary (Phase 3)", () => {
+  const ownerPay = (amount, date = "2026-12-10") => makeTransaction({
+    id: `op${amount}${date}`, type: "transfer", bucket: "ownerPay", amount, currency: "AED", date,
+  });
+  const personalExpense = (over = {}) => makeTransaction({
+    id: over.id || `pe${Math.random()}`, type: "expense", scope: "personal",
+    amount: 100, currency: "AED", date: "2026-12-11", category: "Rent", ...over,
+  });
+  const contribution = (over = {}) => makeTransaction({
+    id: over.id || `ct${Math.random()}`, type: "contribution", contributionBucket: "investments",
+    amount: 500, currency: "AED", date: "2026-12-12", ...over,
+  });
+
+  it("splits owner pay received into the four buckets, exactly summing to base", () => {
+    const s = personalSummary([ownerPay(15000)], null, "2026-12");
+    expect(s.projected).toBe(false);
+    expect(s.base).toBe(15000);
+    expect(s.buckets.fixedCosts.allocation).toBe(8250);
+    expect(s.buckets.investments.allocation).toBe(1500);
+    expect(s.buckets.savingsGoals.allocation).toBe(1500);
+    expect(s.buckets.guiltFree.allocation).toBe(3750);
+    expect(s.guiltFreeRemaining).toBe(3750);
+  });
+
+  it("projects from owner pay available when none was taken yet, clearly flagged", () => {
+    const rows = [tx({ id: "i1", amount: 20000 })]; // 75% owner pay = 15000 available
+    const s = personalSummary(rows, null, "2026-12");
+    expect(s.projected).toBe(true);
+    expect(s.received).toBe(0);
+    expect(s.base).toBe(15000);
+    expect(s.buckets.guiltFree.allocation).toBe(3750);
+  });
+
+  it("guilt-free remaining subtracts only guilt-free spending; legacy categories infer buckets", () => {
+    const rows = [
+      ownerPay(15000),
+      personalExpense({ id: "rent", amount: 4500, category: "Rent" }), // legacy, no bucket
+      personalExpense({ id: "dinner", amount: 725, category: "Dining out" }),
+      personalExpense({ id: "health", amount: 300, category: "Health" }), // ambiguous
+      personalExpense({ id: "gift", amount: 275, category: "Other personal", personalBucket: "guiltFree" }),
+    ];
+    const s = personalSummary(rows, null, "2026-12");
+    expect(s.buckets.fixedCosts.actual).toBe(4500);
+    expect(s.buckets.guiltFree.actual).toBe(1000);
+    expect(s.guiltFreeRemaining).toBe(2750);
+    expect(s.uncategorizedPersonal).toBe(300);
+    expect(personalBucketForCategory("Shopping")).toBe("guiltFree");
+    expect(effectivePersonalBucket(rows[3])).toBeNull();
+  });
+
+  it("contributions count toward investments/vaults without double-counting as spend", () => {
+    const state = updatePersonalSettings(null, {});
+    const vault = state.settings.personal.vaults[0];
+    const rows = [
+      ownerPay(15000),
+      contribution({ id: "inv1", amount: 1500 }),
+      contribution({ id: "inv0", amount: 1000, date: "2026-11-12" }),
+      contribution({ id: "sav1", contributionBucket: "savingsGoals", vaultId: vault.id, vaultName: vault.name, amount: 800 }),
+    ];
+    const s = personalSummary(rows, state.settings.personal, "2026-12");
+    expect(s.buckets.investments.actual).toBe(1500);
+    expect(s.buckets.investments.totalContributed).toBe(2500);
+    expect(s.buckets.savingsGoals.actual).toBe(800);
+    expect(s.vaults[0]).toMatchObject({ balance: 800, contributedMonth: 800 });
+    expect(s.vaults[0].progress).toBeCloseTo(800 / 20000);
+    expect(s.personalSpendMonth).toBe(0);
+    expect(summarizeMonth(rows, "2026-12").personalSpend).toBe(0);
+  });
+
+  it("backward compatible: Phase 1-2 state and personal expenses load unchanged", () => {
+    const state = normalizeFinanceState({
+      settings: { usdToAed: 3.67, split: DEFAULT_SPLIT },
+      transactions: [
+        { id: "old", type: "expense", scope: "personal", amount: 420, currency: "AED", date: "2026-12-03", category: "Food & groceries" },
+      ],
+    });
+    expect(state.transactions[0].personalBucket).toBeNull();
+    expect(personalSummary(state.transactions, state.settings.personal, "2026-12").buckets.fixedCosts.actual).toBe(420);
   });
 });

@@ -1,4 +1,4 @@
-// Finance ledger + business overview calculations (Phases 1-2).
+// Finance ledger + business overview calculations (Phases 1-3).
 //
 // Stored coach-only in trainer_data section "finances":
 //   { settings: { baseCurrency: "AED", usdToAed, split, reserveTargets },
@@ -51,6 +51,29 @@ export const TRANSFER_KINDS = [
   { key: "growthBuffer", label: "Growth & slow-month buffer used" },
 ];
 
+// Phase 3 personal side: Ramit Sethi's Conscious Spending Plan
+// (I Will Teach You to Be Rich). Four buckets of take-home pay - here,
+// owner pay actually received. Ranges are Ramit's guidelines: outside
+// them we warn, never hard-block (only the sum-to-100 rule blocks saving).
+export const PERSONAL_BUCKETS = [
+  { key: "fixedCosts", label: "Fixed Costs", min: 50, max: 60, rangeLabel: "50–60%" },
+  { key: "investments", label: "Investments", min: 10, max: 100, rangeLabel: "10%+" },
+  { key: "savingsGoals", label: "Savings Goals", min: 5, max: 10, rangeLabel: "5–10%" },
+  { key: "guiltFree", label: "Guilt-Free Spending", min: 20, max: 35, rangeLabel: "20–35%" },
+];
+export const DEFAULT_PERSONAL_PLAN = { fixedCosts: 55, investments: 10, savingsGoals: 10, guiltFree: 25 };
+export const DEFAULT_WORRY_FREE_NUMBER = 50;
+// Configuration defaults only - amounts start at 0, no fake money.
+export const DEFAULT_FIXED_ITEMS = [
+  "Rent", "Utilities", "Groceries", "Transport", "Phone & subscriptions", "Debt", "Insurance", "Other fixed",
+].map((label) => ({ id: `fixed-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`, label, amount: 0 }));
+export const DEFAULT_VAULTS = [
+  { id: "vault-emergency", name: "Emergency fund", target: 20000, monthlyAmount: 800 },
+  { id: "vault-travel", name: "Travel", target: 8000, monthlyAmount: 500 },
+  { id: "vault-gifts", name: "Gifts", target: 3000, monthlyAmount: 200 },
+];
+export const FIXED_COST_BUFFER_RATE = 0.15; // Ramit's +15% for forgotten costs
+
 const num = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -99,8 +122,11 @@ export function monthLabel(monthKey) {
 }
 
 export function normalizeTransaction(raw = {}) {
-  const type = raw.type === "expense" ? "expense" : (raw.type === "transfer" ? "transfer" : "income");
+  const type = ["expense", "transfer", "contribution"].includes(raw.type) ? raw.type : "income";
   const bucket = TRANSFER_KINDS.some((k) => k.key === raw.bucket) ? raw.bucket : null;
+  const contributionBucket = raw.contributionBucket === "savingsGoals" ? "savingsGoals"
+    : (raw.contributionBucket === "investments" ? "investments" : null);
+  const personalBucket = ["fixedCosts", "guiltFree"].includes(raw.personalBucket) ? raw.personalBucket : null;
   const currency = raw.currency === "USD" ? "USD" : "AED";
   const amount = round2(Math.abs(num(raw.amount)));
   const rate = num(raw.exchangeRate) > 0 ? num(raw.exchangeRate) : DEFAULT_USD_TO_AED;
@@ -114,13 +140,23 @@ export function normalizeTransaction(raw = {}) {
     // into business vs personal (personal buckets arrive in a later phase).
     // Transfers move allocated money out of a bucket (owner pay taken,
     // reserve used) and count as neither burn nor personal spend.
-    scope: type === "expense" && raw.scope === "personal" ? "personal" : "business",
+    scope: (type === "expense" && raw.scope === "personal") || type === "contribution" ? "personal" : "business",
     bucket: type === "transfer" ? (bucket || "ownerPay") : null,
+    // Phase 3: personal expenses belong to Fixed Costs or Guilt-Free;
+    // null = uncategorized (legacy entries get a category-based guess
+    // at read time, see effectivePersonalBucket). Contributions are
+    // money moved into Investments / a Savings vault - neither personal
+    // spend nor business burn, so they never double-count.
+    personalBucket: type === "expense" && raw.scope === "personal" ? personalBucket : null,
+    contributionBucket: type === "contribution" ? (contributionBucket || "investments") : null,
+    vaultId: type === "contribution" ? (raw.vaultId || null) : null,
+    vaultName: type === "contribution" ? String(raw.vaultName || "") : "",
     // Split percentages snapshotted when income was recorded; null for
     // legacy Phase 1 income (allocated with DEFAULT_SPLIT) and non-income.
     split: type === "income" ? normalizeSplit(raw.split, null) : null,
     category: String(raw.category || (type === "income" ? "Other income"
       : type === "transfer" ? (TRANSFER_KINDS.find((k) => k.key === (bucket || "ownerPay"))?.label || "Transfer")
+      : type === "contribution" ? ((contributionBucket || "investments") === "savingsGoals" ? "Savings contribution" : "Investment contribution")
       : "Other business")),
     amount,
     currency,
@@ -142,6 +178,131 @@ export function makeTransaction(input = {}) {
   return normalizeTransaction({ ...input, id: input.id || uid(), createdAt: input.createdAt || new Date().toISOString() });
 }
 
+// --- Phase 3: Conscious Spending Plan settings ---------------------------
+// Percentages are stored as a month-effective history: saving a plan
+// while viewing month M records { effectiveMonth: M, plan } and applies
+// from M onwards. Earlier months keep the plan that was in force then
+// (the frozen default before the first saved plan), so editing
+// percentages never silently rewrites past months.
+export function validatePersonalPlan(plan) {
+  const values = PERSONAL_BUCKETS.map(({ key }) => num(plan?.[key]));
+  const total = round2(values.reduce((a, v) => a + v, 0));
+  const valid = values.every((v) => v >= 0 && v <= 100) && Math.abs(total - 100) < 0.01;
+  const warnings = PERSONAL_BUCKETS
+    .filter(({ key, min, max }) => num(plan?.[key]) < min || num(plan?.[key]) > max)
+    .map(({ key, label, rangeLabel }) => ({
+      key, label, rangeLabel, value: round2(num(plan?.[key])),
+      message: `${label} at ${round2(num(plan?.[key]))}% is outside Ramit's ${rangeLabel} guideline.`,
+    }));
+  return { valid, total, warnings };
+}
+
+export function normalizePersonalPlan(raw, fallback = DEFAULT_PERSONAL_PLAN) {
+  if (!raw || typeof raw !== "object") return fallback ? { ...fallback } : null;
+  const plan = {};
+  PERSONAL_BUCKETS.forEach(({ key }) => { plan[key] = round2(num(raw[key])); });
+  return validatePersonalPlan(plan).valid ? plan : (fallback ? { ...fallback } : null);
+}
+
+export function normalizeFixedItems(raw) {
+  if (!Array.isArray(raw)) return DEFAULT_FIXED_ITEMS.map((i) => ({ ...i }));
+  return raw
+    .filter((i) => i && typeof i === "object")
+    .map((i) => ({
+      id: i.id || uid(),
+      label: String(i.label || "Fixed cost"),
+      amount: Math.max(0, round2(num(i.amount))),
+    }));
+}
+
+export function normalizeVaults(raw) {
+  if (!Array.isArray(raw)) return DEFAULT_VAULTS.map((v) => ({ ...v }));
+  return raw
+    .filter((v) => v && typeof v === "object")
+    .map((v) => ({
+      id: v.id || uid(),
+      name: String(v.name || "Savings goal"),
+      target: Math.max(0, round2(num(v.target))),
+      monthlyAmount: Math.max(0, round2(num(v.monthlyAmount))),
+    }));
+}
+
+export function normalizePersonalSettings(raw) {
+  const data = raw && typeof raw === "object" ? raw : {};
+  const history = (Array.isArray(data.planHistory) ? data.planHistory : [])
+    .filter((h) => h && /^\d{4}-\d{2}$/.test(String(h.effectiveMonth || "")) && normalizePersonalPlan(h.plan, null))
+    .map((h) => ({ effectiveMonth: h.effectiveMonth, plan: normalizePersonalPlan(h.plan, null) }))
+    .sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth));
+  return {
+    planHistory: history,
+    fixedItems: normalizeFixedItems(data.fixedItems),
+    vaults: normalizeVaults(data.vaults),
+    worryFreeNumber: data.worryFreeNumber != null && num(data.worryFreeNumber) >= 0
+      ? round2(num(data.worryFreeNumber)) : DEFAULT_WORRY_FREE_NUMBER,
+  };
+}
+
+// The plan in force for a month: latest history entry effective on or
+// before it, else the frozen Ramit default.
+export function personalPlanForMonth(personalSettings, monthKey) {
+  const history = normalizePersonalSettings(personalSettings).planHistory;
+  let plan = { ...DEFAULT_PERSONAL_PLAN };
+  history.forEach((h) => { if (h.effectiveMonth <= monthKey) plan = { ...h.plan }; });
+  return plan;
+}
+
+// Saves a plan effective from `effectiveMonth` onwards. Refuses plans
+// that don't sum to 100; out-of-range percentages save with warnings.
+export function updatePersonalPlan(state, plan, effectiveMonth) {
+  const current = normalizeFinanceState(state);
+  const nextPlan = normalizePersonalPlan(plan, null);
+  if (!nextPlan || !/^\d{4}-\d{2}$/.test(String(effectiveMonth || ""))) {
+    return { state: current, saved: false, warnings: validatePersonalPlan(plan).warnings };
+  }
+  const history = current.settings.personal.planHistory
+    .filter((h) => h.effectiveMonth !== effectiveMonth)
+    .concat({ effectiveMonth, plan: nextPlan })
+    .sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth));
+  return {
+    state: { ...current, settings: { ...current.settings, personal: { ...current.settings.personal, planHistory: history } } },
+    saved: true,
+    warnings: validatePersonalPlan(nextPlan).warnings,
+  };
+}
+
+export function updatePersonalSettings(state, { fixedItems, vaults, worryFreeNumber } = {}) {
+  const current = normalizeFinanceState(state);
+  const personal = { ...current.settings.personal };
+  if (fixedItems !== undefined) personal.fixedItems = normalizeFixedItems(fixedItems);
+  if (vaults !== undefined) personal.vaults = normalizeVaults(vaults);
+  if (worryFreeNumber !== undefined) {
+    personal.worryFreeNumber = Math.max(0, round2(num(worryFreeNumber)));
+  }
+  return { ...current, settings: { ...current.settings, personal } };
+}
+
+// Sensible bucket guess by category, used as the log-sheet default and
+// for legacy personal expenses logged before buckets existed. Ambiguous
+// categories stay uncategorized rather than being guessed into a bucket.
+export function personalBucketForCategory(category) {
+  if (["Rent", "Food & groceries", "Utilities & bills", "Transport"].includes(category)) return "fixedCosts";
+  if (["Dining out", "Shopping"].includes(category)) return "guiltFree";
+  return null;
+}
+
+export function effectivePersonalBucket(tx) {
+  if (!tx || tx.type !== "expense" || tx.scope !== "personal") return null;
+  return tx.personalBucket || personalBucketForCategory(tx.category);
+}
+
+// Fixed-cost plan total with Ramit's +15% buffer for forgotten costs.
+export function fixedCostsPlan(fixedItems) {
+  const items = normalizeFixedItems(fixedItems);
+  const subtotal = round2(items.reduce((a, i) => a + i.amount, 0));
+  const buffer = round2(subtotal * FIXED_COST_BUFFER_RATE);
+  return { items, subtotal, buffer, total: round2(subtotal + buffer) };
+}
+
 export function normalizeFinanceState(raw) {
   const data = raw && typeof raw === "object" ? raw : {};
   const settings = data.settings && typeof data.settings === "object" ? data.settings : {};
@@ -155,6 +316,7 @@ export function normalizeFinanceState(raw) {
       usdToAed: num(settings.usdToAed) > 0 ? num(settings.usdToAed) : DEFAULT_USD_TO_AED,
       split: normalizeSplit(settings.split),
       reserveTargets: normalizeReserveTargets(settings.reserveTargets),
+      personal: normalizePersonalSettings(settings.personal),
     },
     transactions,
   };
@@ -399,6 +561,89 @@ export function clientFinanceRows(clients, transactions, monthKey, usdToAed = DE
     return { clientId: client.id, clientName: client.name || "", clientType: client.clientType || "1:1", revenue, owed: owedTotal };
   }).filter((r) => r.revenue > 0 || r.owed > 0)
     .sort((a, b) => (b.owed - a.owed) || (b.revenue - a.revenue));
+}
+
+// Phase 3 personal summary for one month. Base is owner pay ACTUALLY
+// received that month (owner-pay transfer entries). If none was taken
+// yet, buckets are projected from owner pay available to take (or this
+// month's allocation) and flagged `projected` so the UI labels them.
+// Allocations always sum exactly to the base; residue goes to guilt-free.
+export function personalSummary(transactions, personalSettings, monthKey) {
+  const personal = normalizePersonalSettings(personalSettings);
+  const plan = personalPlanForMonth(personal, monthKey);
+  const rows = transactionsInMonth(transactions, monthKey);
+  const balances = bucketBalances(transactions, monthKey);
+  const received = balances.ownerPayTakenMonth;
+  const projected = !(received > 0);
+  const base = projected
+    ? round2(Math.max(0, balances.ownerPayAvailable) || balances.ownerPayAllocatedMonth)
+    : received;
+
+  const allocation = {};
+  let assigned = 0;
+  PERSONAL_BUCKETS.forEach(({ key }) => {
+    if (key === "guiltFree") return;
+    allocation[key] = round2(base * plan[key] / 100);
+    assigned = round2(assigned + allocation[key]);
+  });
+  allocation.guiltFree = round2(base - assigned);
+
+  const sumRows = (pred) => round2(rows.filter(pred).reduce((a, t) => a + num(t.baseAmount), 0));
+  const fixedActual = sumRows((t) => effectivePersonalBucket(t) === "fixedCosts");
+  const guiltActual = sumRows((t) => effectivePersonalBucket(t) === "guiltFree");
+  const uncategorized = sumRows((t) => t.type === "expense" && t.scope === "personal" && !effectivePersonalBucket(t));
+  const investmentsMonth = sumRows((t) => t.type === "contribution" && t.contributionBucket === "investments");
+  const savingsMonth = sumRows((t) => t.type === "contribution" && t.contributionBucket === "savingsGoals");
+  const totalContributed = (bucket) => round2((transactions || [])
+    .filter((t) => t.type === "contribution" && t.contributionBucket === bucket)
+    .reduce((a, t) => a + num(t.baseAmount), 0));
+
+  const vaults = personal.vaults.map((vault) => {
+    const mine = (transactions || []).filter((t) => t.type === "contribution"
+      && t.contributionBucket === "savingsGoals"
+      && (t.vaultId ? t.vaultId === vault.id : t.vaultName === vault.name));
+    const balance = round2(mine.reduce((a, t) => a + num(t.baseAmount), 0));
+    const contributedMonth = round2(mine
+      .filter((t) => String(t.date || "").startsWith(monthKey))
+      .reduce((a, t) => a + num(t.baseAmount), 0));
+    return {
+      ...vault, balance, contributedMonth,
+      progress: vault.target > 0 ? Math.max(0, Math.min(1, balance / vault.target)) : 0,
+    };
+  });
+
+  const bucket = (key, actual, extra = {}) => ({
+    key,
+    label: PERSONAL_BUCKETS.find((b) => b.key === key).label,
+    pct: plan[key],
+    allocation: allocation[key],
+    actual,
+    remaining: round2(allocation[key] - actual),
+    ...extra,
+  });
+
+  return {
+    monthKey,
+    plan,
+    warnings: validatePersonalPlan(plan).warnings,
+    base,
+    projected,
+    received,
+    ownerPayAllocatedMonth: balances.ownerPayAllocatedMonth,
+    ownerPayAvailable: balances.ownerPayAvailable,
+    worryFreeNumber: personal.worryFreeNumber,
+    fixedPlan: fixedCostsPlan(personal.fixedItems),
+    buckets: {
+      fixedCosts: bucket("fixedCosts", fixedActual),
+      investments: bucket("investments", investmentsMonth, { totalContributed: totalContributed("investments") }),
+      savingsGoals: bucket("savingsGoals", savingsMonth, { totalContributed: totalContributed("savingsGoals") }),
+      guiltFree: bucket("guiltFree", guiltActual),
+    },
+    guiltFreeRemaining: round2(allocation.guiltFree - guiltActual),
+    uncategorizedPersonal: uncategorized,
+    personalSpendMonth: sumRows((t) => t.type === "expense" && t.scope === "personal"),
+    vaults,
+  };
 }
 
 export function formatAED(n) {
