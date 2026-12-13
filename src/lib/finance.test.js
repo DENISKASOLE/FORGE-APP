@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  addTransaction, avgRevenuePerSession, breakEvenSessions, clientFinanceRows,
-  expenseCategoryTotals, makeTransaction, normalizeFinanceState, owedByClients,
-  removeTransaction, renewalPipeline, sessionsDelivered, shiftMonth, summarizeMonth,
+  DEFAULT_SPLIT, addTransaction, allocationForTransaction, avgRevenuePerSession,
+  breakEvenSessions, bucketBalances, clientFinanceRows, expenseCategoryTotals,
+  makeTransaction, normalizeFinanceState, owedByClients, removeTransaction,
+  renewalPipeline, sessionsDelivered, shiftMonth, summarizeAllocations,
+  summarizeMonth, updateFinanceSettings, validateSplit,
 } from "./finance.js";
 
 const tx = (over = {}) => makeTransaction({
@@ -146,5 +148,123 @@ describe("clientFinanceRows + shiftMonth", () => {
   it("shifts months across year boundaries", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+  });
+});
+
+describe("auto-split settings (Phase 2)", () => {
+  it("defaults to 75/15/5/5 with reserve targets for legacy Phase 1 state", () => {
+    const state = normalizeFinanceState({ settings: { usdToAed: 3.67 }, transactions: [] });
+    expect(state.settings.split).toEqual(DEFAULT_SPLIT);
+    expect(state.settings.reserveTargets.taxReserve).toBeGreaterThan(0);
+  });
+
+  it("validates percentages sum to 100 and refuses to save invalid splits", () => {
+    expect(validateSplit({ ownerPay: 70, businessExpenses: 20, taxReserve: 5, growthBuffer: 5 }).valid).toBe(true);
+    expect(validateSplit({ ownerPay: 70, businessExpenses: 20, taxReserve: 5, growthBuffer: 4 }).valid).toBe(false);
+    const bad = updateFinanceSettings(null, { split: { ownerPay: 90, businessExpenses: 20, taxReserve: 5, growthBuffer: 5 } });
+    expect(bad.saved).toBe(false);
+    expect(bad.state.settings.split).toEqual(DEFAULT_SPLIT);
+    const good = updateFinanceSettings(null, {
+      split: { ownerPay: 70, businessExpenses: 20, taxReserve: 5, growthBuffer: 5 },
+      reserveTargets: { taxReserve: 8000, growthBuffer: 4000 },
+    });
+    expect(good.saved).toBe(true);
+    expect(good.state.settings.split.ownerPay).toBe(70);
+    expect(good.state.settings.reserveTargets).toEqual({ taxReserve: 8000, growthBuffer: 4000 });
+  });
+
+  it("falls back to default split when stored settings are malformed", () => {
+    const state = normalizeFinanceState({ settings: { split: { ownerPay: 10 } }, transactions: [] });
+    expect(state.settings.split).toEqual(DEFAULT_SPLIT);
+  });
+});
+
+describe("allocations (Phase 2)", () => {
+  it("snapshots the split onto new income; changing settings does not rewrite it", () => {
+    const first = addTransaction(null, tx({ id: "1", amount: 10000 }));
+    expect(first.state.transactions[0].split).toEqual(DEFAULT_SPLIT);
+    const changed = updateFinanceSettings(first.state, {
+      split: { ownerPay: 50, businessExpenses: 30, taxReserve: 10, growthBuffer: 10 },
+    }).state;
+    // Old payment still allocates 75/15/5/5...
+    expect(allocationForTransaction(changed.transactions[0]))
+      .toEqual({ ownerPay: 7500, businessExpenses: 1500, taxReserve: 500, growthBuffer: 500 });
+    // ...while a new payment uses the new percentages.
+    const second = addTransaction(changed, tx({ id: "2", amount: 10000, date: "2026-12-06" }));
+    expect(allocationForTransaction(second.state.transactions.find((t) => t.id === "2")))
+      .toEqual({ ownerPay: 5000, businessExpenses: 3000, taxReserve: 1000, growthBuffer: 1000 });
+  });
+
+  it("allocates legacy Phase 1 income (no snapshot) with the frozen default split", () => {
+    const legacy = makeTransaction({ id: "old", type: "income", amount: 20000, date: "2026-11-15" });
+    expect(legacy.split).toBeNull();
+    expect(allocationForTransaction(legacy))
+      .toEqual({ ownerPay: 15000, businessExpenses: 3000, taxReserve: 1000, growthBuffer: 1000 });
+  });
+
+  it("allocations always sum exactly to the payment, residue to owner pay", () => {
+    const odd = tx({ amount: 333.33, split: { ownerPay: 33.33, businessExpenses: 33.33, taxReserve: 16.67, growthBuffer: 16.67 } });
+    const alloc = allocationForTransaction(odd);
+    const sum = Object.values(alloc).reduce((a, v) => a + v, 0);
+    expect(Math.round(sum * 100) / 100).toBe(333.33);
+  });
+
+  it("deleting income removes its allocations", () => {
+    const { state } = addTransaction(null, tx({ id: "1", amount: 10000 }));
+    expect(summarizeAllocations(state.transactions).ownerPay).toBe(7500);
+    expect(summarizeAllocations(removeTransaction(state, "1").transactions).ownerPay).toBe(0);
+  });
+});
+
+describe("bucket balances + transfers (Phase 2)", () => {
+  const transfer = (over = {}) => makeTransaction({
+    id: over.id || `x${Math.random()}`, type: "transfer", bucket: "ownerPay",
+    amount: 1000, currency: "AED", date: "2026-12-10", ...over,
+  });
+
+  it("owner pay available = allocated minus taken, month and all-time", () => {
+    const rows = [
+      tx({ id: "i1", amount: 20000, date: "2026-11-05" }),
+      tx({ id: "i2", amount: 10000, date: "2026-12-05" }),
+      transfer({ id: "w1", amount: 15000, date: "2026-11-20" }),
+      transfer({ id: "w2", amount: 3000, date: "2026-12-10" }),
+    ];
+    const b = bucketBalances(rows, "2026-12");
+    expect(b.ownerPayAllocatedMonth).toBe(7500);
+    expect(b.ownerPayTakenMonth).toBe(3000);
+    expect(b.ownerPayAvailable).toBe(22500 - 18000);
+  });
+
+  it("reserve use reduces the reserve balance without counting as burn or spend", () => {
+    const rows = [
+      tx({ id: "i1", amount: 20000 }),
+      transfer({ id: "r1", bucket: "taxReserve", amount: 400 }),
+      transfer({ id: "r2", bucket: "growthBuffer", amount: 1000 }),
+    ];
+    const b = bucketBalances(rows, "2026-12");
+    expect(b.taxReserveBalance).toBe(600);
+    expect(b.growthBufferBalance).toBe(0);
+    const s = summarizeMonth(rows, "2026-12");
+    expect(s.businessBurn).toBe(0);
+    expect(s.personalSpend).toBe(0);
+    expect(s.net).toBe(20000);
+  });
+
+  it("business headroom compares expenses allocation with actual burn", () => {
+    const rows = [
+      tx({ id: "i1", amount: 20000 }),
+      tx({ id: "e1", type: "expense", scope: "business", amount: 3600, category: "Gym / facility fees" }),
+    ];
+    const b = bucketBalances(rows, "2026-12");
+    expect(b.businessAllocatedMonth).toBe(3000);
+    expect(b.businessHeadroomMonth).toBe(-600);
+  });
+
+  it("normalizes transfers with a bucket and a readable category", () => {
+    const t = transfer({ bucket: "taxReserve" });
+    expect(t.type).toBe("transfer");
+    expect(t.bucket).toBe("taxReserve");
+    expect(t.category).toContain("Tax");
+    expect(t.split).toBeNull();
   });
 });

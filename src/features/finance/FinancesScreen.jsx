@@ -11,11 +11,12 @@ import { isoDate } from "../../lib/dateUtils.js";
 import { useIsMobile } from "../../lib/browser.js";
 import {
   BUSINESS_EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS,
-  PERSONAL_EXPENSE_CATEGORIES, addTransaction, avgRevenuePerSession,
-  breakEvenSessions, clientFinanceRows, expenseCategoryTotals, formatAED,
-  makeTransaction, monthKeyOf, monthLabel, normalizeFinanceState,
-  owedByClients, removeTransaction, renewalPipeline, sessionsDelivered,
-  shiftMonth, summarizeMonth,
+  PERSONAL_EXPENSE_CATEGORIES, SPLIT_BUCKETS, TRANSFER_KINDS,
+  addTransaction, avgRevenuePerSession, breakEvenSessions, bucketBalances,
+  clientFinanceRows, expenseCategoryTotals, formatAED, makeTransaction,
+  monthKeyOf, monthLabel, normalizeFinanceState, owedByClients,
+  removeTransaction, renewalPipeline, sessionsDelivered, shiftMonth,
+  summarizeMonth, updateFinanceSettings, validateSplit,
 } from "../../lib/finance.js";
 import { loadFinances, saveFinances } from "../../lib/financeStore.js";
 
@@ -25,6 +26,11 @@ const TABS = [
   { key: "personal", label: "Personal" },
   { key: "activity", label: "Activity" },
 ];
+
+const BUCKET_COLORS = {
+  ownerPay: BRAND.gold, businessExpenses: BRAND.yellow,
+  taxReserve: BRAND.blue, growthBuffer: BRAND.orange,
+};
 
 const labelStyle = { fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase" };
 const mutedStyle = { fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, lineHeight: 1.6 };
@@ -39,7 +45,142 @@ function Empty({ title, body }) {
   );
 }
 
-function LogSheet({ clients, usdToAed, onClose, onSave }) {
+function ProgressBar({ value, target, color }) {
+  const pct = target > 0 ? Math.max(0, Math.min(100, (value / target) * 100)) : 0;
+  return (
+    <div style={{ height: 8, borderRadius: 999, background: BRAND.card2, overflow: "hidden", marginTop: 10 }}>
+      <div style={{ height: "100%", width: `${pct}%`, background: color, borderRadius: 999 }} />
+    </div>
+  );
+}
+
+function SplitBar({ split }) {
+  return (
+    <div style={{ display: "flex", height: 16, borderRadius: 999, overflow: "hidden", marginTop: 12 }}>
+      {SPLIT_BUCKETS.map(({ key }) => (
+        <div key={key} style={{ width: `${split[key]}%`, background: BUCKET_COLORS[key], minWidth: split[key] > 0 ? 4 : 0 }} />
+      ))}
+    </div>
+  );
+}
+
+// Edit auto-split percentages + reserve targets. Percentages must sum to
+// 100; saving only affects future payments (past income keeps the split
+// it was recorded with).
+function SplitSheet({ settings, onClose, onSave }) {
+  const [split, setSplit] = useState(() => Object.fromEntries(
+    SPLIT_BUCKETS.map(({ key }) => [key, String(settings.split[key])]),
+  ));
+  const [targets, setTargets] = useState({
+    taxReserve: String(settings.reserveTargets.taxReserve),
+    growthBuffer: String(settings.reserveTargets.growthBuffer),
+  });
+  const [saving, setSaving] = useState(false);
+  const numeric = Object.fromEntries(SPLIT_BUCKETS.map(({ key }) => [key, Number(split[key] || 0)]));
+  const { valid, total } = validateSplit(numeric);
+
+  async function submit() {
+    if (!valid) { showToast("Percentages must add up to 100.", "warn"); return; }
+    setSaving(true);
+    try {
+      await onSave(numeric, {
+        taxReserve: Math.max(0, Number(targets.taxReserve || 0)),
+        growthBuffer: Math.max(0, Number(targets.growthBuffer || 0)),
+      });
+      onClose();
+    } catch (e) {
+      showToast(e?.message || "Could not save. Try again.", "error");
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <Sheet title="Auto-split settings" onClose={onClose}>
+      <div style={{ display: "grid", gap: 12 }}>
+        <div style={mutedStyle}>
+          Every new client payment divides itself by these percentages. Changing them only affects
+          future payments — money already logged keeps the split it arrived with.
+        </div>
+        <SplitBar split={numeric} />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          {SPLIT_BUCKETS.map(({ key, label }) => (
+            <Field key={key} label={`${label} %`} type="number" value={split[key]}
+              onChange={(v) => setSplit((s) => ({ ...s, [key]: v }))} />
+          ))}
+        </div>
+        <div style={{ ...mutedStyle, color: valid ? BRAND.green : BRAND.yellow }}>
+          Total: {total}%{valid ? " — good." : " — must add up to 100%."}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <Field label="Tax & licence target (AED)" type="number" value={targets.taxReserve}
+            onChange={(v) => setTargets((t) => ({ ...t, taxReserve: v }))} />
+          <Field label="Slow-month target (AED)" type="number" value={targets.growthBuffer}
+            onChange={(v) => setTargets((t) => ({ ...t, growthBuffer: v }))} />
+        </div>
+        <Button onClick={submit} disabled={saving || !valid} style={{ width: "100%" }}>
+          {saving ? "Saving..." : "Save split"}
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+// Record money leaving a bucket: owner pay taken, or a reserve being used.
+// A transfer, not an expense - it never counts as business burn.
+function TransferSheet({ initialBucket, balances, onClose, onSave }) {
+  const today = isoDate();
+  const [bucket, setBucket] = useState(initialBucket || "ownerPay");
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(today);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const available = bucket === "ownerPay" ? balances.ownerPayAvailable
+    : bucket === "taxReserve" ? balances.taxReserveBalance : balances.growthBufferBalance;
+  const value = Number(amount || 0);
+
+  async function submit() {
+    if (!(value > 0)) { showToast("Enter an amount first.", "warn"); return; }
+    if (value > available) {
+      const ok = await confirmDialog(
+        `That is more than the ${formatAED(available)} currently in this pot. Record it anyway? The balance will show negative until more payments arrive.`,
+        { confirmLabel: "Record anyway" },
+      );
+      if (!ok) return;
+    }
+    setSaving(true);
+    try {
+      await onSave(makeTransaction({
+        type: "transfer", bucket, amount: value, currency: "AED",
+        date: date || today, note: note.trim(), source: "manual",
+      }));
+      onClose();
+    } catch (e) {
+      showToast(e?.message || "Could not save. Try again.", "error");
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <Sheet title="Record owner pay / reserve use" onClose={onClose}>
+      <div style={{ display: "grid", gap: 12 }}>
+        <label style={{ display: "block" }}>
+          <div style={{ ...labelStyle, marginBottom: 6 }}>From</div>
+          <select value={bucket} onChange={(e) => setBucket(e.target.value)} style={inputStyle()}>
+            {TRANSFER_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+          </select>
+        </label>
+        <div style={mutedStyle}>Available in this pot: <b style={{ color: available >= 0 ? BRAND.text : BRAND.red }}>{formatAED(available)}</b></div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <Field label="Amount (AED)" type="number" value={amount} onChange={setAmount} placeholder="0" />
+          <Field label="Date" type="date" value={date} onChange={setDate} />
+        </div>
+        <Field label="Note (optional)" value={note} onChange={setNote}
+          placeholder={bucket === "ownerPay" ? "e.g. December owner pay" : "e.g. Licence renewal"} />
+        <Button onClick={submit} disabled={saving} style={{ width: "100%" }}>{saving ? "Saving..." : "Save transfer"}</Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function LogSheet({ clients, usdToAed, split, onClose, onSave }) {
   const today = isoDate();
   const [form, setForm] = useState({
     type: "income", scope: "business", amount: "", currency: "AED",
@@ -102,6 +243,11 @@ function LogSheet({ clients, usdToAed, onClose, onSave }) {
             <button type="button" style={seg(form.scope === "personal")} onClick={() => switchScope("personal")}>Personal</button>
           </div>
         )}
+        {form.type === "income" && split && (
+          <div style={{ ...mutedStyle, fontSize: 12 }}>
+            Auto-splits {split.ownerPay}% owner pay · {split.businessExpenses}% business · {split.taxReserve}% tax & licence · {split.growthBuffer}% buffer.
+          </div>
+        )}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 110px", gap: 10 }}>
           <Field label="Amount" type="number" value={form.amount} onChange={(v) => set("amount", v)} placeholder="0" />
           <label style={{ display: "block" }}>
@@ -149,7 +295,8 @@ function LogSheet({ clients, usdToAed, onClose, onSave }) {
   );
 }
 
-// Coach-only finance ledger + business overview (Phase 1). `clients` is the
+// Coach-only finances (Phases 1-2): ledger, business overview, auto-split,
+// reserves and owner pay. `clients` is the
 // already private-mode-filtered list from CoachDashboard; `allClients` is
 // only used to know which transaction rows belong to hidden online clients
 // so their revenue never shows while private mode is locked.
@@ -161,6 +308,8 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [showLog, setShowLog] = useState(false);
+  const [showSplit, setShowSplit] = useState(false);
+  const [transferBucket, setTransferBucket] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -194,6 +343,8 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     () => clientFinanceRows(clients, visibleTx, month, state.settings.usdToAed),
     [clients, visibleTx, month, state.settings.usdToAed],
   );
+  const balances = useMemo(() => bucketBalances(visibleTx, month), [visibleTx, month]);
+  const reservesTotal = balances.taxReserveBalance + balances.growthBufferBalance;
   const isCurrentMonth = month === monthKeyOf();
 
   async function persist(next) {
@@ -204,6 +355,17 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     const { state: next } = addTransaction(state, tx);
     await persist(usdRate ? { ...next, settings: { ...next.settings, usdToAed: usdRate } } : next);
     showToast("Entry saved.", "success");
+  }
+  async function handleTransfer(tx) {
+    const { state: next } = addTransaction(state, tx);
+    await persist(next);
+    showToast("Transfer recorded.", "success");
+  }
+  async function handleSplitSave(split, reserveTargets) {
+    const { state: next, saved } = updateFinanceSettings(state, { split, reserveTargets });
+    if (!saved) { showToast("Percentages must add up to 100.", "warn"); return; }
+    await persist(next);
+    showToast("Split saved. It applies to future payments.", "success");
   }
   async function handleDelete(tx) {
     const ok = await confirmDialog("Delete this entry? Totals will update straight away.", { confirmLabel: "Delete", danger: true });
@@ -243,23 +405,41 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
       {loading ? (
         <Empty title="Loading finances..." body="One moment." />
       ) : tab === "personal" ? (
-        <Empty
-          title="Personal buckets are coming in Phase 3"
-          body="This is where your owner pay will split into Ramit Sethi's Conscious Spending Plan: Fixed Costs, Investments, Savings Goals and Guilt-Free Spending. For now you can already log personal expenses from the log button - they are kept separate from business burn."
-        />
+        <>
+          <Card>
+            <div style={labelStyle}>Owner pay received · {monthLabel(month)}</div>
+            <div style={{ fontFamily: BRAND.display, fontSize: 36, fontWeight: 500, letterSpacing: "-0.02em", color: BRAND.text, marginTop: 4 }}>{formatAED(balances.ownerPayTakenMonth)}</div>
+            <div style={mutedStyle}>
+              {formatAED(balances.ownerPayAllocatedMonth)} was allocated to owner pay this month;
+              {" "}{formatAED(balances.ownerPayAvailable)} is still sitting in the business ready to take.
+              Personal spending logged this month: {formatAED(summary.personalSpend)}.
+            </div>
+            <Button onClick={() => setTransferBucket("ownerPay")} style={{ width: "100%", marginTop: 14 }}>Record owner pay</Button>
+          </Card>
+          <Empty
+            title="Personal buckets are coming in Phase 3"
+            body="This is where the owner pay above will split into Ramit Sethi's Conscious Spending Plan: Fixed Costs, Investments, Savings Goals and Guilt-Free Spending. For now you can already log personal expenses from the Business or Activity tab - they are kept separate from business burn."
+          />
+        </>
       ) : (
         <>
           {tab === "overview" && (
             <>
               <Card>
-                <div style={labelStyle}>Net this month</div>
-                <div style={{ fontFamily: BRAND.display, fontSize: 36, fontWeight: 500, letterSpacing: "-0.02em", color: summary.net >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>{formatAED(summary.net)}</div>
-                <div style={mutedStyle}>Revenue minus business burn. Personal spending is tracked separately.</div>
+                <div style={labelStyle}>Owner pay ready</div>
+                <div style={{ fontFamily: BRAND.display, fontSize: 36, fontWeight: 500, letterSpacing: "-0.02em", color: balances.ownerPayAvailable >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>{formatAED(balances.ownerPayAvailable)}</div>
+                <div style={mutedStyle}>
+                  Allocated from client payments ({state.settings.split.ownerPay}% of revenue) minus owner pay already taken.
+                  This month: {formatAED(balances.ownerPayAllocatedMonth)} allocated, {formatAED(balances.ownerPayTakenMonth)} taken.
+                </div>
                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,1fr)", gap: 10, marginTop: 14 }}>
                   <Mini label="Revenue" value={formatAED(summary.revenue)} color={BRAND.green} />
                   <Mini label="Business burn" value={formatAED(summary.businessBurn)} color={BRAND.orange} />
                   <Mini label="Owed to you" value={formatAED(owed.total)} color={owed.total > 0 ? BRAND.yellow : BRAND.text} />
-                  <Mini label="Sessions" value={String(sessions)} />
+                  <Mini label="Reserves" value={formatAED(reservesTotal)} color={BRAND.blue} />
+                </div>
+                <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
+                  Net this month {formatAED(summary.net)} · {sessions} sessions delivered.
                 </div>
               </Card>
               <Button onClick={() => setShowLog(true)} style={{ width: "100%" }}>+ Log payment or expense</Button>
@@ -297,6 +477,71 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
                 <Mini label="Avg / session" value={avg == null ? "—" : formatAED(avg)} />
                 <Mini label="Break-even" value={breakEven == null ? "—" : `${breakEven} sessions`} />
               </div>
+              <Card>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <div style={labelStyle}>Auto-split · every payment</div>
+                  <Button variant="dark" onClick={() => setShowSplit(true)} style={{ padding: "6px 12px" }}>Edit split</Button>
+                </div>
+                <SplitBar split={state.settings.split} />
+                {SPLIT_BUCKETS.map(({ key, label }) => (
+                  <div key={key} style={rowStyle}>
+                    <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>
+                      <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: BUCKET_COLORS[key], marginRight: 8 }} />
+                      {label} · {state.settings.split[key]}%
+                    </span>
+                    <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>
+                      {formatAED(balances.allocatedMonth[key])}
+                    </span>
+                  </div>
+                ))}
+                <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
+                  Amounts are this month's allocations. Payments logged before the auto-split existed
+                  use the starting 75/15/5/5 split; new payments lock in the percentages above.
+                </div>
+              </Card>
+              <Card>
+                <div style={labelStyle}>Owner pay</div>
+                <div style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 500, letterSpacing: "-0.02em", color: balances.ownerPayAvailable >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>
+                  {formatAED(balances.ownerPayAvailable)} ready
+                </div>
+                <div style={mutedStyle}>
+                  {formatAED(balances.ownerPayAllocatedMonth)} allocated this month · {formatAED(balances.ownerPayTakenMonth)} taken.
+                  Taking owner pay moves it to your personal money — it is not a business expense.
+                </div>
+                <Button onClick={() => setTransferBucket("ownerPay")} style={{ width: "100%", marginTop: 14 }}>Record owner pay</Button>
+              </Card>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
+                {[
+                  { key: "taxReserve", label: "Tax & licence reserve", balance: balances.taxReserveBalance, target: state.settings.reserveTargets.taxReserve, added: balances.allocatedMonth.taxReserve },
+                  { key: "growthBuffer", label: "Growth & slow-month buffer", balance: balances.growthBufferBalance, target: state.settings.reserveTargets.growthBuffer, added: balances.allocatedMonth.growthBuffer },
+                ].map((r) => (
+                  <Card key={r.key}>
+                    <div style={labelStyle}>{r.label}</div>
+                    <div style={{ fontFamily: BRAND.display, fontSize: 28, fontWeight: 500, letterSpacing: "-0.02em", color: r.balance >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>{formatAED(r.balance)}</div>
+                    <div style={mutedStyle}>
+                      {r.target > 0 ? `of ${formatAED(r.target)} target · ` : ""}+{formatAED(r.added)} this month
+                    </div>
+                    {r.target > 0 && <ProgressBar value={r.balance} target={r.target} color={BUCKET_COLORS[r.key]} />}
+                    <Button variant="dark" onClick={() => setTransferBucket(r.key)} style={{ width: "100%", marginTop: 14 }}>Use reserve</Button>
+                  </Card>
+                ))}
+              </div>
+              <Card>
+                <div style={labelStyle}>Business expenses pot vs actual burn</div>
+                <div style={rowStyle}>
+                  <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>Allocated this month ({state.settings.split.businessExpenses}%)</span>
+                  <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{formatAED(balances.businessAllocatedMonth)}</span>
+                </div>
+                <div style={rowStyle}>
+                  <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>Actual burn</span>
+                  <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.orange }}>{formatAED(balances.businessBurnMonth)}</span>
+                </div>
+                <div style={{ ...mutedStyle, marginTop: 12, color: balances.businessHeadroomMonth >= 0 ? BRAND.green : BRAND.red }}>
+                  {balances.businessHeadroomMonth >= 0
+                    ? `${formatAED(balances.businessHeadroomMonth)} under the pot this month.`
+                    : `${formatAED(Math.abs(balances.businessHeadroomMonth))} over the pot this month — burn is eating into other buckets.`}
+                </div>
+              </Card>
               <Card>
                 <div style={labelStyle}>Business burn by category</div>
                 {burnByCategory.length === 0 ? (
@@ -350,12 +595,13 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
                           {tx.clientName ? `${tx.clientName} · ` : ""}{tx.category}
                         </div>
                         <div style={{ ...mutedStyle, fontSize: 12 }}>
-                          {tx.date} · {tx.scope}{tx.method ? ` · ${tx.method}` : ""}{tx.note ? ` · ${tx.note}` : ""}
+                          {tx.date} · {tx.type === "transfer" ? "transfer" : tx.scope}{tx.method ? ` · ${tx.method}` : ""}{tx.note ? ` · ${tx.note}` : ""}
                           {tx.currency === "USD" ? ` · $${tx.amount.toLocaleString()}` : ""}
+                          {tx.type === "income" && tx.split ? ` · split ${tx.split.ownerPay}/${tx.split.businessExpenses}/${tx.split.taxReserve}/${tx.split.growthBuffer}` : ""}
                         </div>
                       </div>
-                      <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, whiteSpace: "nowrap", color: tx.type === "income" ? BRAND.green : BRAND.orange }}>
-                        {tx.type === "income" ? "+" : "−"}{formatAED(tx.baseAmount)}
+                      <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, whiteSpace: "nowrap", color: tx.type === "income" ? BRAND.green : tx.type === "transfer" ? BRAND.blue : BRAND.orange }}>
+                        {tx.type === "income" ? "+" : tx.type === "transfer" ? "→ " : "−"}{formatAED(tx.baseAmount)}
                       </div>
                       <Button variant="red" onClick={() => handleDelete(tx)} style={{ padding: "6px 10px" }}>x</Button>
                     </div>
@@ -368,8 +614,16 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
       )}
 
       {showLog && (
-        <LogSheet clients={clients} usdToAed={state.settings.usdToAed}
+        <LogSheet clients={clients} usdToAed={state.settings.usdToAed} split={state.settings.split}
           onClose={() => setShowLog(false)} onSave={handleLog} />
+      )}
+      {showSplit && (
+        <SplitSheet settings={state.settings}
+          onClose={() => setShowSplit(false)} onSave={handleSplitSave} />
+      )}
+      {transferBucket && (
+        <TransferSheet initialBucket={transferBucket} balances={balances}
+          onClose={() => setTransferBucket(null)} onSave={handleTransfer} />
       )}
     </div>
   );
