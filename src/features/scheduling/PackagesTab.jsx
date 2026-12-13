@@ -7,13 +7,34 @@ import { Mini } from "../../components/ui/Mini.jsx";
 import { useIsMobile } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { moneyAED, upsertSection } from "../../lib/clientData.js";
+import { isoDate } from "../../lib/dateUtils.js";
+import { recordFinanceTransaction } from "../../lib/financeStore.js";
+import { showToast } from "../../components/ui/Toast.jsx";
+
+// Finance ledger hook: a package becoming paid is dated income. Deduped by
+// package id in the ledger, and failures never block the package action.
+async function recordPackageIncome(client, pkg) {
+  if (!pkg.paid || !(Number(pkg.price) > 0) || !client.trainer_id) return;
+  try {
+    await recordFinanceTransaction(client.trainer_id, {
+      type: "income", scope: "business", category: "Package",
+      amount: Number(pkg.price), currency: "AED", date: isoDate(),
+      clientId: client.id, clientName: client.name || "", packageId: pkg.id,
+      method: "", note: pkg.name || "", source: "package",
+      dedupeKey: `package:${pkg.id}`,
+    });
+  } catch {
+    showToast("Package saved, but the finance entry could not be recorded. Log it in Finances.", "warn");
+  }
+}
 
 export function PackagesTab({ client, updateClient, isCoach }) {
   const isMobile = useIsMobile(520);
   const [packages, setPackages] = useState(client.packages || []);
   const [form, setForm] = useState({ name: "10 Session Pack", total: 10, used: 0, price: "", paid: false });
   async function save(next) { setPackages(next); await upsertSection(client.id, "packages", next); updateClient({ ...client, packages: next }); }
-  function addPackage() { const next = [{ id: uid(), ...form, total: Number(form.total || 0), used: Number(form.used || 0), price: Number(form.price || 0) }, ...packages]; save(next); setForm({ name: "10 Session Pack", total: 10, used: 0, price: "", paid: false }); }
+  function addPackage() { const pkg = { id: uid(), ...form, total: Number(form.total || 0), used: Number(form.used || 0), price: Number(form.price || 0) }; save([pkg, ...packages]); recordPackageIncome(client, pkg); setForm({ name: "10 Session Pack", total: 10, used: 0, price: "", paid: false }); }
+  function markPackagePaid(pkg) { const paidPkg = { ...pkg, paid: true }; save(packages.map((x) => x.id === pkg.id ? paidPkg : x)); recordPackageIncome(client, paidPkg); }
   const totalSessions = packages.reduce((a, p) => a + Number(p.total || 0), 0);
   const usedSessions = packages.reduce((a, p) => a + Number(p.used || 0), 0);
   return (
@@ -60,6 +81,7 @@ export function PackagesTab({ client, updateClient, isCoach }) {
                 </div>
                 {isCoach && (
                   <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                    {!p.paid && <Button variant="dark" onClick={() => markPackagePaid(p)}>Mark paid</Button>}
                     <Button variant="dark" onClick={() => save(packages.map((x) => x.id === p.id ? { ...x, used: Math.min(Number(x.used || 0) + 1, Number(x.total || 0)) } : x))}>+ Use</Button>
                     <Button variant="red" onClick={() => save(packages.filter((x) => x.id !== p.id))}>x</Button>
                   </div>
