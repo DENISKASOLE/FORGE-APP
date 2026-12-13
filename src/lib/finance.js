@@ -78,7 +78,7 @@ const num = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
-const round2 = (n) => Math.round(num(n) * 100) / 100;
+const round2 = (n) => Math.round(num(n) * 100) / 100 + 0; // +0 normalizes -0
 const validDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 // A split is only usable if every bucket is 0-100 and they sum to 100
@@ -644,6 +644,310 @@ export function personalSummary(transactions, personalSettings, monthKey) {
     personalSpendMonth: sumRows((t) => t.type === "expense" && t.scope === "personal"),
     vaults,
   };
+}
+
+// --- Phase 4: insights, forecast, simulator, export, reconciliation ---
+// Everything here is computed from the ledger + existing client data.
+// Estimates are labelled as estimates in the UI and carry their
+// assumptions; nothing here invents money that was not logged.
+
+const pctChange = (current, previous) => (previous > 0
+  ? round2(((current - previous) / previous) * 100)
+  : null);
+
+function monthMetrics(transactions, clients, personalSettings, monthKey) {
+  const summary = summarizeMonth(transactions, monthKey);
+  const balances = bucketBalances(transactions, monthKey);
+  const personal = personalSummary(transactions, personalSettings, monthKey);
+  const sessions = sessionsDelivered(clients, monthKey);
+  const contributions = round2(personal.buckets.investments.actual + personal.buckets.savingsGoals.actual);
+  const revenueByClient = new Map();
+  summary.transactions
+    .filter((t) => t.type === "income" && (t.clientId || t.clientName))
+    .forEach((t) => {
+      const key = t.clientId || t.clientName;
+      const row = revenueByClient.get(key) || { clientId: t.clientId || null, clientName: t.clientName || "Client", revenue: 0 };
+      row.revenue = round2(row.revenue + num(t.baseAmount));
+      revenueByClient.set(key, row);
+    });
+  const bestClient = [...revenueByClient.values()].sort((a, b) => b.revenue - a.revenue)[0] || null;
+  const expenseTotals = new Map();
+  summary.transactions
+    .filter((t) => t.type === "expense")
+    .forEach((t) => {
+      const key = `${t.scope}:${t.category}`;
+      const row = expenseTotals.get(key) || { category: t.category, scope: t.scope, total: 0 };
+      row.total = round2(row.total + num(t.baseAmount));
+      expenseTotals.set(key, row);
+    });
+  const biggestExpense = [...expenseTotals.values()].sort((a, b) => b.total - a.total)[0] || null;
+  return {
+    monthKey,
+    revenue: summary.revenue,
+    businessBurn: summary.businessBurn,
+    personalSpend: summary.personalSpend,
+    net: summary.net,
+    ownerPayAllocated: balances.ownerPayAllocatedMonth,
+    ownerPayTaken: balances.ownerPayTakenMonth,
+    investmentsContributed: personal.buckets.investments.actual,
+    savingsContributed: personal.buckets.savingsGoals.actual,
+    contributions,
+    // Share of owner pay actually received that went to investments +
+    // savings. Null when no owner pay was taken (no honest denominator).
+    savingsRate: balances.ownerPayTakenMonth > 0
+      ? round2((contributions / balances.ownerPayTakenMonth) * 100) : null,
+    guiltFreeSpent: personal.buckets.guiltFree.actual,
+    guiltFreeRemaining: personal.projected ? null : personal.guiltFreeRemaining,
+    guiltFreeProjected: personal.projected,
+    sessions,
+    avgRevenuePerSession: avgRevenuePerSession(summary.revenue, sessions),
+    bestClient: bestClient && bestClient.revenue > 0 ? bestClient : null,
+    biggestExpense: biggestExpense && biggestExpense.total > 0 ? biggestExpense : null,
+    hasData: summary.transactions.length > 0 || sessions > 0,
+  };
+}
+
+// Selected month vs the month before it. Change percentages are null
+// when the previous month is zero - "up infinity percent" helps nobody.
+export function monthlyMoneyReport(transactions, clients, personalSettings, monthKey) {
+  const current = monthMetrics(transactions, clients, personalSettings, monthKey);
+  const previous = monthMetrics(transactions, clients, personalSettings, shiftMonth(monthKey, -1));
+  const change = (key) => ({
+    delta: round2(num(current[key]) - num(previous[key])),
+    pct: pctChange(num(current[key]), num(previous[key])),
+  });
+  return {
+    monthKey,
+    previousMonthKey: previous.monthKey,
+    current,
+    previous,
+    changes: {
+      revenue: change("revenue"),
+      businessBurn: change("businessBurn"),
+      net: change("net"),
+      ownerPayTaken: change("ownerPayTaken"),
+      contributions: change("contributions"),
+      sessions: change("sessions"),
+    },
+    hasData: current.hasData,
+    hasPreviousData: previous.hasData,
+  };
+}
+
+// Average business burn across the most recent complete months (before
+// `monthKey`) that actually have business expenses logged. Null when
+// there is no expense history to average - never a guessed number.
+export function recentMonthlyBurn(transactions, monthKey, maxMonths = 3) {
+  const months = [];
+  for (let i = 1; i <= 12 && months.length < maxMonths; i += 1) {
+    const key = shiftMonth(monthKey, -i);
+    const burn = summarizeMonth(transactions, key).businessBurn;
+    if (burn > 0) months.push({ monthKey: key, burn });
+  }
+  if (!months.length) return { average: null, months: [] };
+  return {
+    average: round2(months.reduce((a, m) => a + m.burn, 0) / months.length),
+    months,
+  };
+}
+
+// Expected income over the next 30/60/90 days. Assumptions (shown in UI):
+// monthly clients keep paying every 30 days at their current price,
+// starting from their next due date (overdue counts as due now);
+// packages with <= 2 sessions left renew once, inside 30 days, at the
+// same price. Expected burn uses the recent-months average when it
+// exists, scaled by horizon; otherwise net is null, not invented.
+export function incomeForecast(clients, transactions, {
+  today = isoDate(), horizons = [30, 60, 90], usdToAed = DEFAULT_USD_TO_AED,
+} = {}) {
+  const burn = recentMonthlyBurn(transactions, monthKeyOf(today));
+  const monthlyDues = [];
+  const packageRenewals = [];
+  (clients || []).forEach((client) => {
+    if (num(client.price) > 0 && validDate(client.paymentDueDate)) {
+      monthlyDues.push({
+        clientId: client.id, clientName: client.name || "",
+        baseAmount: toBase(client.price, "USD", usdToAed),
+        // Paid-up clients next pay on their due date; unpaid/overdue
+        // clients are expected now, then every 30 days after.
+        firstDueInDays: Math.max(0, Math.round(
+          (new Date(`${client.paymentDueDate}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000,
+        )),
+      });
+    }
+    (Array.isArray(client.packages) ? client.packages : []).forEach((p) => {
+      const total = num(p.total);
+      const left = Math.max(0, total - num(p.used));
+      if (total > 0 && left <= 2 && num(p.price) > 0) {
+        packageRenewals.push({
+          clientId: client.id, clientName: client.name || "",
+          label: p.name || "Package", sessionsLeft: left,
+          baseAmount: toBase(p.price, "AED", usdToAed),
+        });
+      }
+    });
+  });
+  const rows = horizons.map((days) => {
+    let monthlyIncome = 0;
+    monthlyDues.forEach((due) => {
+      for (let d = due.firstDueInDays; d <= days; d += 30) monthlyIncome = round2(monthlyIncome + due.baseAmount);
+    });
+    const packageIncome = days >= 30
+      ? round2(packageRenewals.reduce((a, p) => a + p.baseAmount, 0)) : 0;
+    const expectedIncome = round2(monthlyIncome + packageIncome);
+    const expectedBurn = burn.average == null ? null : round2(burn.average * days / 30);
+    return {
+      days,
+      monthlyIncome,
+      packageIncome,
+      expectedIncome,
+      expectedBurn,
+      expectedNet: expectedBurn == null ? null : round2(expectedIncome - expectedBurn),
+    };
+  });
+  return {
+    today,
+    horizons: rows,
+    monthlyClientCount: monthlyDues.length,
+    packageRenewals,
+    burnAverage: burn.average,
+    burnMonths: burn.months,
+    hasData: monthlyDues.length > 0 || packageRenewals.length > 0,
+    assumptions: [
+      "Monthly clients keep paying every 30 days at their current price; overdue counts as due now.",
+      "Packages with 2 or fewer sessions left renew once within 30 days at the same price.",
+      burn.average == null
+        ? "No business-expense history yet, so expected burn and net are not shown."
+        : `Expected burn is your average business burn from ${burn.months.length} recent month${burn.months.length === 1 ? "" : "s"} with expenses logged, scaled to each horizon.`,
+    ],
+  };
+}
+
+// Average sessions delivered per month over the last `months` months
+// ending at (and including) monthKey. Months with no sessions count as
+// zero - this is recent volume, not a best month.
+export function recentSessionVolume(clients, monthKey, months = 3) {
+  const counts = [];
+  for (let i = months - 1; i >= 0; i -= 1) {
+    const key = shiftMonth(monthKey, -i);
+    counts.push({ monthKey: key, sessions: sessionsDelivered(clients, key) });
+  }
+  const total = counts.reduce((a, c) => a + c.sessions, 0);
+  return { months: counts, total, averagePerMonth: months > 0 ? round2(total / months) : 0 };
+}
+
+// What a session-price change does at current volume. Pure estimate:
+// assumes the same number of sessions still sell at the new price.
+export function simulatePriceChange({ sessionsPerMonth, currentPrice, newPrice, businessBurnMonthly = 0 } = {}) {
+  const sessions = Math.max(0, num(sessionsPerMonth));
+  const current = Math.max(0, num(currentPrice));
+  const next = Math.max(0, num(newPrice));
+  const deltaPerSession = round2(next - current);
+  const monthlyDelta = round2(deltaPerSession * sessions);
+  return {
+    sessionsPerMonth: sessions,
+    currentPrice: current,
+    newPrice: next,
+    deltaPerSession,
+    monthlyDelta,
+    annualDelta: round2(monthlyDelta * 12),
+    projectedMonthlyRevenue: round2(next * sessions),
+    currentMonthlyRevenue: round2(current * sessions),
+    breakEvenBefore: breakEvenSessions(businessBurnMonthly, current),
+    breakEvenAfter: breakEvenSessions(businessBurnMonthly, next),
+  };
+}
+
+// CSV for the ledger rows given (the UI passes only visible/filtered
+// rows, so private-mode-hidden money never leaves in an export).
+// Escapes quotes/commas/newlines and neutralizes spreadsheet formula
+// injection from notes/names starting with = + - @.
+export function transactionsToCsv(transactions) {
+  const cell = (value) => {
+    let text = value == null ? "" : String(value);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const header = [
+    "date", "type", "scope", "category", "client", "method", "note",
+    "currency", "amount", "exchange_rate", "base_amount_aed",
+    "personal_bucket", "contribution_bucket", "vault", "source", "id",
+  ];
+  const lines = (transactions || []).map((t) => [
+    t.date, t.type, t.scope, t.category, t.clientName || "", t.method || "", t.note || "",
+    t.currency, t.amount, t.exchangeRate, t.baseAmount,
+    effectivePersonalBucket(t) || "", t.contributionBucket || "", t.vaultName || "",
+    t.source || "", t.id || "",
+  ].map(cell).join(","));
+  return [header.join(","), ...lines].join("\r\n");
+}
+
+// Paid-but-unrecorded payments: clients/packages marked paid with no
+// matching ledger income. This is how PayPal checkout payments (which
+// run in the client's session and must not write the coach ledger)
+// surface for one-tap recording by Denis. Each item carries the exact
+// transaction input to record, reusing the existing dedupe keys so a
+// payment can never be recorded twice.
+export function unrecordedPayments(clients, transactions, { today = isoDate(), usdToAed = DEFAULT_USD_TO_AED } = {}) {
+  const rows = transactions || [];
+  const hasDedupe = (key) => rows.some((t) => t.dedupeKey === key);
+  const items = [];
+  (clients || []).forEach((client) => {
+    (Array.isArray(client.packages) ? client.packages : [])
+      .filter((p) => p.paid && num(p.price) > 0 && p.id)
+      .forEach((p) => {
+        if (hasDedupe(`package:${p.id}`)) return;
+        if (rows.some((t) => t.type === "income" && t.packageId === p.id)) return;
+        items.push({
+          key: `package:${p.id}`,
+          clientId: client.id, clientName: client.name || "", kind: "package",
+          label: `${p.name || "Package"} · marked paid, no ledger entry`,
+          amount: num(p.price), currency: "AED", baseAmount: toBase(p.price, "AED", usdToAed),
+          transaction: {
+            type: "income", scope: "business", category: "Package",
+            amount: num(p.price), currency: "AED", date: today,
+            clientId: client.id, clientName: client.name || "", packageId: p.id,
+            method: "", note: p.name || "", source: "reconciliation",
+            dedupeKey: `package:${p.id}`,
+          },
+        });
+      });
+    if (num(client.price) > 0 && client.paymentPaid) {
+      const lastPaidDate = validDate(String(client.profile?.lastPaidAt || client.lastPaidAt || "").slice(0, 10))
+        ? String(client.profile?.lastPaidAt || client.lastPaidAt).slice(0, 10) : "";
+      const dueDate = validDate(client.paymentDueDate) ? client.paymentDueDate : "";
+      const expectedKeys = [
+        dueDate ? `monthly:${client.id}:${dueDate}` : null,
+        lastPaidDate ? `monthly:${client.id}:${lastPaidDate}` : null,
+      ].filter(Boolean);
+      const recorded = expectedKeys.some(hasDedupe)
+        // A manually logged monthly payment for this client around the
+        // paid date also counts as recorded.
+        || rows.some((t) => t.type === "income" && t.clientId === client.id
+          && t.category === "Monthly coaching"
+          && Math.abs(num(t.amount) - num(client.price)) < 0.01
+          && Math.abs(
+            (new Date(`${t.date}T12:00:00`) - new Date(`${lastPaidDate || today}T12:00:00`)) / 86400000,
+          ) <= 45);
+      if (!recorded) {
+        const date = lastPaidDate || today;
+        items.push({
+          key: `monthly:${client.id}:${lastPaidDate || dueDate || today}`,
+          clientId: client.id, clientName: client.name || "", kind: "monthly",
+          label: `Monthly coaching · marked paid${lastPaidDate ? ` ${lastPaidDate}` : ""}, no ledger entry (e.g. PayPal checkout)`,
+          amount: num(client.price), currency: "USD", baseAmount: toBase(client.price, "USD", usdToAed),
+          transaction: {
+            type: "income", scope: "business", category: "Monthly coaching",
+            amount: num(client.price), currency: "USD", exchangeRate: usdToAed, date,
+            clientId: client.id, clientName: client.name || "",
+            method: "PayPal", note: client.profile?.packageName || "", source: "reconciliation",
+            dedupeKey: `monthly:${client.id}:${lastPaidDate || dueDate || today}`,
+          },
+        });
+      }
+    }
+  });
+  return { total: round2(items.reduce((a, i) => a + i.baseAmount, 0)), items };
 }
 
 export function formatAED(n) {

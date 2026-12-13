@@ -5,7 +5,9 @@ import {
   effectivePersonalBucket, expenseCategoryTotals, fixedCostsPlan,
   makeTransaction, normalizeFinanceState, owedByClients, personalBucketForCategory,
   personalPlanForMonth, personalSummary, removeTransaction, renewalPipeline,
-  sessionsDelivered, shiftMonth, summarizeAllocations, summarizeMonth,
+  incomeForecast, monthlyMoneyReport, recentMonthlyBurn, recentSessionVolume,
+  sessionsDelivered, shiftMonth, simulatePriceChange, summarizeAllocations,
+  summarizeMonth, transactionsToCsv, unrecordedPayments,
   updateFinanceSettings, updatePersonalPlan, updatePersonalSettings,
   validatePersonalPlan, validateSplit,
 } from "./finance.js";
@@ -389,5 +391,159 @@ describe("personal summary (Phase 3)", () => {
     });
     expect(state.transactions[0].personalBucket).toBeNull();
     expect(personalSummary(state.transactions, state.settings.personal, "2026-12").buckets.fixedCosts.actual).toBe(420);
+  });
+});
+
+describe("monthly money report (Phase 4)", () => {
+  const clients = [{ id: "c1", name: "Sara", sessionLedger: { events: [
+    { type: "used", date: "2026-12-02" }, { type: "used", date: "2026-12-09" },
+    { type: "used", date: "2026-11-04" },
+  ] } }];
+  const rows = [
+    tx({ id: "r1", amount: 3600, clientId: "c1", clientName: "Sara" }),
+    tx({ id: "r0", amount: 2400, date: "2026-11-05", clientId: "c1", clientName: "Sara" }),
+    tx({ id: "b1", type: "expense", scope: "business", amount: 1200, category: "Gym / facility fees" }),
+    tx({ id: "b0", type: "expense", scope: "business", amount: 1000, date: "2026-11-06", category: "Transport" }),
+    tx({ id: "op1", type: "transfer", bucket: "ownerPay", amount: 2000, date: "2026-12-10" }),
+    tx({ id: "inv1", type: "contribution", contributionBucket: "investments", amount: 200, date: "2026-12-11" }),
+    tx({ id: "sav1", type: "contribution", contributionBucket: "savingsGoals", amount: 300, date: "2026-12-11" }),
+    tx({ id: "g1", type: "expense", scope: "personal", personalBucket: "guiltFree", amount: 150, category: "Dining out" }),
+  ];
+
+  it("compares months with honest deltas and derived rates", () => {
+    const report = monthlyMoneyReport(rows, clients, null, "2026-12");
+    expect(report.current.revenue).toBe(3600);
+    expect(report.previous.revenue).toBe(2400);
+    expect(report.changes.revenue).toEqual({ delta: 1200, pct: 50 });
+    expect(report.current.net).toBe(2400);
+    expect(report.current.ownerPayTaken).toBe(2000);
+    expect(report.current.contributions).toBe(500);
+    expect(report.current.savingsRate).toBe(25);
+    expect(report.current.sessions).toBe(2);
+    expect(report.current.avgRevenuePerSession).toBe(1800);
+    expect(report.current.bestClient).toMatchObject({ clientName: "Sara", revenue: 3600 });
+    expect(report.current.biggestExpense).toMatchObject({ category: "Gym / facility fees", total: 1200 });
+    expect(report.current.guiltFreeSpent).toBe(150);
+    expect(report.current.guiltFreeRemaining).toBe(350); // 25% of 2000 - 150
+  });
+
+  it("returns null percentages/rates instead of fake precision with no history", () => {
+    const report = monthlyMoneyReport([], [], null, "2026-12");
+    expect(report.hasData).toBe(false);
+    expect(report.changes.revenue.pct).toBeNull();
+    expect(report.current.savingsRate).toBeNull();
+    expect(report.current.avgRevenuePerSession).toBeNull();
+    expect(report.current.bestClient).toBeNull();
+    expect(report.current.guiltFreeRemaining).toBeNull();
+  });
+});
+
+describe("forecast (Phase 4)", () => {
+  it("projects monthly dues every 30 days and low packages once within 30 days", () => {
+    const clients = [
+      { id: "c1", name: "Sara", packages: [{ id: "p1", name: "12-pack", total: 12, used: 11, price: 3600, paid: true }] },
+      { id: "c2", name: "Online", clientType: "Online", price: 100, paymentPaid: false, paymentDueDate: "2026-12-20", packages: [] },
+      { id: "c3", name: "Paid online", clientType: "Online", price: 100, paymentPaid: true, paymentDueDate: "2027-01-05", packages: [] },
+    ];
+    const rows = [
+      tx({ id: "b1", type: "expense", amount: 900, date: "2026-11-10", category: "Transport" }),
+      tx({ id: "b2", type: "expense", amount: 1100, date: "2026-10-10", category: "Transport" }),
+    ];
+    const f = incomeForecast(clients, rows, { today: "2026-12-13", usdToAed: 3.67 });
+    const [d30, d60, d90] = f.horizons;
+    expect(d30.packageIncome).toBe(3600);
+    expect(d30.monthlyIncome).toBe(734); // due in 7d and 23d, next cycle beyond 30
+    expect(d30.expectedIncome).toBe(4334);
+    expect(f.burnAverage).toBe(1000);
+    expect(d30.expectedBurn).toBe(1000);
+    expect(d30.expectedNet).toBe(3334);
+    expect(d60.packageIncome).toBe(3600); // not repeated
+    expect(d60.expectedBurn).toBe(2000);
+    expect(d90.expectedIncome).toBeGreaterThan(d60.expectedIncome);
+    expect(f.assumptions.length).toBeGreaterThan(0);
+  });
+
+  it("shows no burn/net without expense history and no income without clients", () => {
+    const f = incomeForecast([], [], { today: "2026-12-13" });
+    expect(f.hasData).toBe(false);
+    expect(f.horizons[0].expectedIncome).toBe(0);
+    expect(f.horizons[0].expectedBurn).toBeNull();
+    expect(f.horizons[0].expectedNet).toBeNull();
+    expect(recentMonthlyBurn([], "2026-12").average).toBeNull();
+  });
+});
+
+describe("price simulator (Phase 4)", () => {
+  it("projects monthly/annual impact and break-even change", () => {
+    const s = simulatePriceChange({ sessionsPerMonth: 60, currentPrice: 300, newPrice: 350, businessBurnMonthly: 3000 });
+    expect(s.monthlyDelta).toBe(3000);
+    expect(s.annualDelta).toBe(36000);
+    expect(s.projectedMonthlyRevenue).toBe(21000);
+    expect(s.breakEvenBefore).toBe(10);
+    expect(s.breakEvenAfter).toBe(9);
+  });
+
+  it("handles price cuts and zero volume", () => {
+    expect(simulatePriceChange({ sessionsPerMonth: 0, currentPrice: 300, newPrice: 250 }).monthlyDelta).toBe(0);
+    expect(simulatePriceChange({ sessionsPerMonth: 40, currentPrice: 300, newPrice: 250 }).monthlyDelta).toBe(-2000);
+    const clients = [{ sessionLedger: { events: [
+      { type: "used", date: "2026-10-02" }, { type: "used", date: "2026-12-02" }, { type: "used", date: "2026-12-03" },
+    ] } }];
+    expect(recentSessionVolume(clients, "2026-12", 3)).toMatchObject({ total: 3, averagePerMonth: 1 });
+  });
+});
+
+describe("CSV export (Phase 4)", () => {
+  it("escapes commas, quotes, newlines and formula injection", () => {
+    const csv = transactionsToCsv([
+      tx({ id: "1", clientName: 'Sara "S", Jr.', note: "=SUM(A1:A2)\nhello", amount: 100, currency: "USD", exchangeRate: 3.67 }),
+    ]);
+    const lines = csv.split("\r\n");
+    expect(lines[0]).toContain("base_amount_aed");
+    expect(csv).toContain('"Sara ""S"", Jr."');
+    expect(csv).toContain("'=SUM(A1:A2)");
+    expect(csv).toContain("367");
+  });
+
+  it("exports header only for no rows", () => {
+    expect(transactionsToCsv([]).split("\r\n")).toHaveLength(1);
+  });
+});
+
+describe("unrecorded payments reconciliation (Phase 4)", () => {
+  const clients = [
+    { id: "c1", name: "Sara", packages: [
+      { id: "p1", name: "12-pack", total: 12, used: 4, price: 3600, paid: true },
+      { id: "p2", name: "8-pack", total: 8, used: 0, price: 2800, paid: true },
+      { id: "p3", name: "Unpaid", total: 8, used: 0, price: 2000, paid: false },
+    ] },
+    { id: "c2", name: "Online Omar", clientType: "Online", price: 250, paymentPaid: true,
+      paymentDueDate: "2027-01-10", profile: { lastPaidAt: "2026-12-11T10:00:00.000Z" }, packages: [] },
+    { id: "c3", name: "Coach marked", clientType: "Online", price: 200, paymentPaid: true,
+      paymentDueDate: "2026-12-20", packages: [] },
+  ];
+
+  it("finds paid packages/monthly with no ledger entry, with deduped record inputs", () => {
+    const rows = [
+      tx({ id: "x1", dedupeKey: "package:p2", packageId: "p2", amount: 2800 }),
+      tx({ id: "x2", dedupeKey: "monthly:c3:2026-12-20", clientId: "c3", amount: 200, currency: "USD", category: "Monthly coaching" }),
+    ];
+    const found = unrecordedPayments(clients, rows, { today: "2026-12-13", usdToAed: 3.67 });
+    expect(found.items.map((i) => i.key)).toEqual(["package:p1", "monthly:c2:2026-12-11"]);
+    expect(found.total).toBe(3600 + 917.5);
+    expect(found.items[1].transaction).toMatchObject({
+      date: "2026-12-11", method: "PayPal", dedupeKey: "monthly:c2:2026-12-11",
+    });
+    // Recording then re-checking clears the item (no double count).
+    const after = addTransaction({ transactions: rows }, found.items[0].transaction);
+    expect(after.added).toBe(true);
+    expect(unrecordedPayments(clients, after.state.transactions, { today: "2026-12-13" }).items.map((i) => i.key))
+      .toEqual(["monthly:c2:2026-12-11"]);
+  });
+
+  it("does not flag a manually logged monthly payment near the paid date", () => {
+    const rows = [tx({ id: "m1", clientId: "c2", amount: 250, currency: "USD", date: "2026-12-11", category: "Monthly coaching" })];
+    const found = unrecordedPayments([clients[1]], rows, { today: "2026-12-13" });
+    expect(found.items).toEqual([]);
   });
 });

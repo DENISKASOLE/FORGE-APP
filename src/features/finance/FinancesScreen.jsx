@@ -14,11 +14,12 @@ import {
   PERSONAL_BUCKETS, PERSONAL_EXPENSE_CATEGORIES, SPLIT_BUCKETS, TRANSFER_KINDS,
   addTransaction, avgRevenuePerSession, breakEvenSessions, bucketBalances,
   clientFinanceRows, effectivePersonalBucket, expenseCategoryTotals, formatAED,
-  makeTransaction, monthKeyOf, monthLabel, normalizeFinanceState, owedByClients,
-  personalBucketForCategory, personalPlanForMonth, personalSummary,
-  removeTransaction, renewalPipeline, sessionsDelivered, shiftMonth,
-  summarizeMonth, updateFinanceSettings, updatePersonalPlan,
-  updatePersonalSettings, validatePersonalPlan, validateSplit,
+  incomeForecast, makeTransaction, monthKeyOf, monthLabel, monthlyMoneyReport,
+  normalizeFinanceState, owedByClients, personalBucketForCategory,
+  personalPlanForMonth, personalSummary, recentSessionVolume, removeTransaction,
+  renewalPipeline, sessionsDelivered, shiftMonth, simulatePriceChange,
+  summarizeMonth, transactionsToCsv, unrecordedPayments, updateFinanceSettings,
+  updatePersonalPlan, updatePersonalSettings, validatePersonalPlan, validateSplit,
 } from "../../lib/finance.js";
 import { loadFinances, saveFinances } from "../../lib/financeStore.js";
 
@@ -489,7 +490,179 @@ function ContributionSheet({ initial, vaults, onClose, onSave }) {
   );
 }
 
-// Coach-only finances (Phases 1-3): ledger, business overview, auto-split,
+// Phase 4 insights: monthly report, forecast, price simulator and the
+// unrecorded-payments checklist. All figures come from the already
+// private-mode-filtered transactions/clients passed in, so locked mode
+// never leaks online-client or personal amounts here.
+function changeText(change, format = formatAED) {
+  if (!change || change.delta === 0) return "same as last month";
+  const arrow = change.delta > 0 ? "▲" : "▼";
+  const pct = change.pct == null ? "" : ` (${Math.abs(change.pct)}%)`;
+  return `${arrow} ${format(Math.abs(change.delta))}${pct} vs last month`;
+}
+
+function MoneyReportCard({ report, privateUnlocked }) {
+  const c = report.current;
+  if (!report.hasData) {
+    return (
+      <Empty
+        title="Monthly money report"
+        body="Once you log payments and expenses, this becomes your monthly check-in: revenue, burn, savings rate and your best client, compared with last month."
+      />
+    );
+  }
+  const rows = [
+    ["Revenue", formatAED(c.revenue), changeText(report.changes.revenue)],
+    ["Business burn", formatAED(c.businessBurn), changeText(report.changes.businessBurn)],
+    ["Net (revenue − burn)", formatAED(c.net), changeText(report.changes.net)],
+    ["Owner pay allocated / taken", `${formatAED(c.ownerPayAllocated)} / ${formatAED(c.ownerPayTaken)}`, changeText(report.changes.ownerPayTaken)],
+    ["Sessions delivered", String(c.sessions), changeText(report.changes.sessions, (n) => `${n} session${n === 1 ? "" : "s"}`)],
+    ["Avg revenue / session", c.avgRevenuePerSession == null ? "—" : formatAED(c.avgRevenuePerSession), c.sessions ? "from logged revenue" : "no sessions logged"],
+  ];
+  if (privateUnlocked) {
+    rows.push(
+      ["Investments + savings", formatAED(c.contributions),
+        c.savingsRate == null ? "record owner pay to see your savings rate" : `${c.savingsRate}% of owner pay received`],
+      ["Guilt-free spent / left",
+        c.guiltFreeRemaining == null ? formatAED(c.guiltFreeSpent) : `${formatAED(c.guiltFreeSpent)} / ${formatAED(c.guiltFreeRemaining)}`,
+        c.guiltFreeProjected ? "left is projected until owner pay is recorded" : "spend the rest with zero guilt"],
+    );
+  }
+  return (
+    <Card>
+      <div style={labelStyle}>Monthly money report · {monthLabel(report.monthKey)}</div>
+      {rows.map(([label, value, note]) => (
+        <div key={label} style={rowStyle}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>{label}</div>
+            <div style={{ ...mutedStyle, fontSize: 12 }}>{note}</div>
+          </div>
+          <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text, whiteSpace: "nowrap" }}>{value}</div>
+        </div>
+      ))}
+      {c.bestClient && (
+        <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
+          Best client: <b style={{ color: BRAND.text }}>{c.bestClient.clientName}</b> · {formatAED(c.bestClient.revenue)} logged.
+          {c.biggestExpense && <> Biggest expense: {c.biggestExpense.category} · {formatAED(c.biggestExpense.total)}.</>}
+        </div>
+      )}
+      {!report.hasPreviousData && (
+        <div style={{ ...mutedStyle, fontSize: 12, marginTop: 8 }}>No data last month yet, so comparisons start next month.</div>
+      )}
+    </Card>
+  );
+}
+
+function ForecastCard({ forecast }) {
+  return (
+    <Card>
+      <div style={labelStyle}>Forecast · estimate, not a promise</div>
+      {!forecast.hasData ? (
+        <div style={{ ...mutedStyle, marginTop: 8 }}>
+          Set monthly prices/due dates or session packages and this projects the next 30, 60 and 90 days.
+        </div>
+      ) : (
+        <>
+          {forecast.horizons.map((h) => (
+            <div key={h.days} style={rowStyle}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>Next {h.days} days</div>
+                <div style={{ ...mutedStyle, fontSize: 12 }}>
+                  {formatAED(h.monthlyIncome)} monthly dues{h.packageIncome > 0 ? ` + ${formatAED(h.packageIncome)} package renewals` : ""}
+                  {h.expectedBurn != null ? ` − ${formatAED(h.expectedBurn)} expected burn` : ""}
+                </div>
+              </div>
+              <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.green }}>{formatAED(h.expectedIncome)}</div>
+                {h.expectedNet != null && (
+                  <div style={{ ...mutedStyle, fontSize: 12 }}>net ≈ {formatAED(h.expectedNet)}</div>
+                )}
+              </div>
+            </div>
+          ))}
+          {forecast.assumptions.map((a) => (
+            <div key={a} style={{ ...mutedStyle, fontSize: 12, marginTop: 8 }}>{a}</div>
+          ))}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function PriceSimulatorCard({ avgPerSession, sessionsPerMonth, businessBurn }) {
+  const [change, setChange] = useState("50");
+  const [sessions, setSessions] = useState("");
+  const [price, setPrice] = useState("");
+  const currentPrice = price === "" ? (avgPerSession || 0) : Number(price || 0);
+  const volume = sessions === "" ? sessionsPerMonth : Number(sessions || 0);
+  const sim = simulatePriceChange({
+    sessionsPerMonth: volume,
+    currentPrice,
+    newPrice: Math.max(0, currentPrice + Number(change || 0)),
+    businessBurnMonthly: businessBurn,
+  });
+  return (
+    <Card>
+      <div style={labelStyle}>Price simulator · estimate</div>
+      <div style={{ ...mutedStyle, marginTop: 8 }}>
+        What happens if your session price moves, assuming the same number of sessions still sell?
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 12 }}>
+        <Field label="Current AED / session" type="number" value={price}
+          onChange={setPrice} placeholder={avgPerSession ? String(Math.round(avgPerSession)) : "300"} />
+        <Field label="Change (+/− AED)" type="number" value={change} onChange={setChange} />
+        <Field label="Sessions / month" type="number" value={sessions}
+          onChange={setSessions} placeholder={String(Math.round(sessionsPerMonth) || 0)} />
+      </div>
+      {currentPrice > 0 && volume > 0 ? (
+        <div style={{ ...mutedStyle, marginTop: 12 }}>
+          <b style={{ color: sim.monthlyDelta >= 0 ? BRAND.green : BRAND.red }}>
+            {sim.monthlyDelta >= 0 ? "+" : "−"}{formatAED(Math.abs(sim.monthlyDelta))}/month
+          </b>
+          {" "}({sim.annualDelta >= 0 ? "+" : "−"}{formatAED(Math.abs(sim.annualDelta))}/year) at {volume} sessions.
+          Projected revenue {formatAED(sim.projectedMonthlyRevenue)}/month.
+          {sim.breakEvenBefore != null && sim.breakEvenAfter != null && businessBurn > 0 && (
+            <> Break-even moves from {sim.breakEvenBefore} to {sim.breakEvenAfter} sessions against this month's burn.</>
+          )}
+        </div>
+      ) : (
+        <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
+          Enter a session price and monthly volume — your recent session average fills in automatically once sessions are logged.
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function ReconciliationCard({ items, total, onRecord, recordingKey }) {
+  if (!items.length) return null;
+  return (
+    <Card>
+      <div style={labelStyle}>Unrecorded payments · {formatAED(total)}</div>
+      <div style={{ ...mutedStyle, marginTop: 8 }}>
+        Marked paid in the app but missing from your ledger — for example PayPal checkout,
+        which runs in the client's session and can't write your private finances. One tap records each.
+      </div>
+      {items.map((item) => (
+        <div key={item.key} style={rowStyle}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{item.clientName}</div>
+            <div style={{ ...mutedStyle, fontSize: 12 }}>{item.label}</div>
+          </div>
+          <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.green, whiteSpace: "nowrap" }}>
+            {item.currency === "USD" ? `$${item.amount.toLocaleString()}` : formatAED(item.baseAmount)}
+          </div>
+          <Button variant="dark" disabled={recordingKey === item.key}
+            onClick={() => onRecord(item)} style={{ padding: "8px 12px", flexShrink: 0 }}>
+            {recordingKey === item.key ? "Saving..." : "Record"}
+          </Button>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+// Coach-only finances (Phases 1-4): ledger, business overview, auto-split,
 // reserves, owner pay and Ramit's personal buckets. `clients` is the
 // already private-mode-filtered list from CoachDashboard; `allClients` is
 // only used to know which transaction rows belong to hidden online clients
@@ -553,6 +726,21 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     [visibleTx, state.settings.personal, month],
   );
   const reservesTotal = balances.taxReserveBalance + balances.growthBufferBalance;
+  // Phase 4 insights, all from the private-mode-filtered rows/clients.
+  const report = useMemo(
+    () => monthlyMoneyReport(visibleTx, clients, state.settings.personal, month),
+    [visibleTx, clients, state.settings.personal, month],
+  );
+  const forecast = useMemo(
+    () => incomeForecast(clients, visibleTx, { usdToAed: state.settings.usdToAed }),
+    [clients, visibleTx, state.settings.usdToAed],
+  );
+  const sessionVolume = useMemo(() => recentSessionVolume(clients, month, 3), [clients, month]);
+  const unrecorded = useMemo(
+    () => unrecordedPayments(clients, visibleTx, { usdToAed: state.settings.usdToAed }),
+    [clients, visibleTx, state.settings.usdToAed],
+  );
+  const [recordingKey, setRecordingKey] = useState(null);
   const isCurrentMonth = month === monthKeyOf();
 
   async function persist(next) {
@@ -595,6 +783,33 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     if (!ok) return;
     try { await persist(removeTransaction(state, tx.id)); }
     catch (e) { showToast(e?.message || "Could not delete. Try again.", "error"); }
+  }
+  async function handleRecordUnrecorded(item) {
+    setRecordingKey(item.key);
+    try {
+      const { state: next, added } = addTransaction(state, makeTransaction(item.transaction));
+      if (added) await persist(next);
+      showToast(added ? "Payment recorded in your ledger." : "Already recorded — no double count.", "success");
+    } catch (e) {
+      showToast(e?.message || "Could not record. Try again.", "error");
+    } finally { setRecordingKey(null); }
+  }
+  // CSV export of visible rows only: while private mode is locked,
+  // online-client and personal rows are already filtered out of
+  // visibleTx, so they cannot leak into a downloaded file.
+  function handleExport(scope) {
+    const rows = scope === "month" ? summary.transactions : visibleTx;
+    if (!rows.length) { showToast("Nothing to export yet.", "warn"); return; }
+    const blob = new Blob([transactionsToCsv(rows)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = scope === "month" ? `forge-finances-${month}.csv` : "forge-finances-all.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${rows.length} entr${rows.length === 1 ? "y" : "ies"} as CSV.`, "success");
   }
 
   const tabBtn = (active) => ({
@@ -791,6 +1006,13 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
                   <div style={{ ...mutedStyle, fontSize: 12, marginTop: 10 }}>Estimated renewal value: {formatAED(pipeline.total)} if everyone renews at the same price.</div>
                 )}
               </Card>
+              <ReconciliationCard items={unrecorded.items} total={unrecorded.total}
+                onRecord={handleRecordUnrecorded} recordingKey={recordingKey} />
+              <MoneyReportCard report={report} privateUnlocked={privateUnlocked} />
+              <ForecastCard forecast={forecast} />
+              <PriceSimulatorCard avgPerSession={avg}
+                sessionsPerMonth={sessionVolume.averagePerMonth}
+                businessBurn={summary.businessBurn} />
             </>
           )}
 
@@ -908,6 +1130,19 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
           {tab === "activity" && (
             <>
               <Button onClick={() => openLog()} style={{ width: "100%" }}>+ Log payment or expense</Button>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Button variant="dark" onClick={() => handleExport("month")} style={{ flex: 1 }}>
+                  Export {monthLabel(month)} CSV
+                </Button>
+                <Button variant="dark" onClick={() => handleExport("all")} style={{ flex: 1 }}>
+                  Export all CSV
+                </Button>
+              </div>
+              {!privateUnlocked && (
+                <div style={{ ...mutedStyle, fontSize: 12 }}>
+                  Exports include only what is visible while private mode is locked — online-client and personal rows stay out.
+                </div>
+              )}
               {summary.transactions.length === 0 ? (
                 <Empty title="No activity this month" body="Every payment and expense you log will appear here, dated and linked to a client where relevant." />
               ) : (
