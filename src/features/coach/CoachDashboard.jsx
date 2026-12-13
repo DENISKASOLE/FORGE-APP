@@ -39,6 +39,7 @@ import { loadTodaysAgenda } from "./coachHelpers.js";
 import { CoachSidebarShell } from "./CoachSidebarShell.jsx";
 import { WhatsAppHomeCard, WhatsAppMessagesScreen } from "./WhatsAppMessages.jsx";
 import { CoachChallengesScreen } from "../challenges/ChallengeScreens.jsx";
+import { FinancesScreen } from "../finance/FinancesScreen.jsx";
 import { CoachSessionsToday } from "../sessions/SessionsScreens.jsx";
 import { COACH_NAV, TOOLS } from "./coachNav.js";
 import { timeLabel } from "../../lib/clientData.js";
@@ -939,6 +940,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   else if (screen === "challenges") body = <CoachChallengesScreen clients={clients} updateClient={updateClientLocal} coachName={trainer?.name ? `Coach ${String(trainer.name).split(" ")[0]}` : ""} onBack={goHome} />;
   else if (screen === "buddypairs") body = <BuddyPairsScreen user={user} clients={clients} updateClient={updateClientLocal} onBack={goHome} />;
   else if (screen === "packages") body = <PackageDesigner user={user} clients={clients} updateClient={updateClientLocal} onBack={goHome} />;
+  else if (screen === "finances") body = <FinancesScreen user={user} clients={clients} allClients={allClients} privateUnlocked={privateOn} selectClient={selectClient} onBack={goHome} />;
   else if (screen === "foods") body = <FoodsLibraryScreen trainerId={user.id} onBack={goHome} />;
   else if (screen === "whatsapp") body = <WhatsAppMessagesScreen trainerId={user.id} clients={clients} updateClient={updateClientLocal} onBack={goHome} />;
   else if (screen === "nutrition_dashboard") body = <CoachNutritionDashboard clients={clients} selectClient={selectClient} updateClient={updateClientLocal} onBack={goHome} />;

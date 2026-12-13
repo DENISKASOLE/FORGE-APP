@@ -27,6 +27,7 @@ export const TOOLS = [
   { key: "buddypairs", name: "Buddy Pairs", meta: "Two clients, one slot", icon: "buddypairs", color: BRAND.orange },
   { key: "content", name: "Content", meta: "Forge Academy articles", icon: "content", color: BRAND.blue },
   { key: "packages", name: "Packages", meta: "Design your offers", icon: "packages", color: BRAND.violet },
+  { key: "finances", name: "Finances", meta: "Income, burn & owed", icon: "payments", color: BRAND.green },
   { key: "forms", name: "Intake Forms", meta: "Onboarding & health", icon: "forms", color: BRAND.yellow },
   { key: "broadcast", name: "Broadcast", meta: "Message every client", icon: "broadcast", color: BRAND.red },
   { key: "automations", name: "Automations", meta: "Reminders & nudges", icon: "automations", color: BRAND.orange },

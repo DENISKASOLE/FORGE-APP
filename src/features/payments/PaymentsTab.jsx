@@ -8,6 +8,28 @@ import { useIsMobile } from "../../lib/browser.js";
 import { isoDate } from "../../lib/dateUtils.js";
 import { paymentStatus, upsertSection } from "../../lib/clientData.js";
 import { markBuddyPairPaid } from "../coach/BuddyPairs.jsx";
+import { recordFinanceTransaction } from "../../lib/financeStore.js";
+import { showToast } from "../../components/ui/Toast.jsx";
+
+// Finance ledger hook for coach-side "mark paid" actions. Only called on
+// the unpaid -> paid transition and deduped by client + due date, so
+// repeated taps can't double count. Client-side PayPal checkout is NOT
+// hooked here: it runs in the client's session, which must not write the
+// coach's trainer_data finance ledger. Failures never block marking paid.
+async function recordMonthlyIncome(client) {
+  if (!(Number(client.price) > 0) || !client.trainer_id) return;
+  try {
+    await recordFinanceTransaction(client.trainer_id, {
+      type: "income", scope: "business", category: "Monthly coaching",
+      amount: Number(client.price), currency: "USD", date: isoDate(),
+      clientId: client.id, clientName: client.name || "",
+      method: "", note: client.profile?.packageName || "", source: "monthly",
+      dedupeKey: `monthly:${client.id}:${client.paymentDueDate || isoDate()}`,
+    });
+  } catch {
+    showToast("Marked paid, but the finance entry could not be recorded. Log it in Finances.", "warn");
+  }
+}
 
 const PAYPAL_CLIENT_ID = "BAAZplCHKuyy27Zt231EShn67OIL9PM4OxNA_3m53HMV06ZrFkwT0YJFYOMA2XcMaqAIAH3_beCDJporPI"; // live
 
@@ -279,8 +301,8 @@ export function PaymentsTab({ client, updateClient, isCoach }) {
     updateClient({ ...client, ...next, profile: { ...client.profile, ...next } });
   }
   async function saveDueDate() { setSaving(true); await persist({ paymentDueDate: dueDate, paymentPaid: false }); setSaving(false); }
-  async function markPaid() { await persist({ paymentPaid: true }); await markBuddyPairPaid(client.id); }
-  async function renew30() { const next = new Date(); next.setDate(next.getDate() + 30); const nextDate = isoDate(next); setDueDate(nextDate); await persist({ paymentDueDate: nextDate, paymentPaid: false }); }
+  async function markPaid() { const wasUnpaid = !client.paymentPaid; await persist({ paymentPaid: true }); if (wasUnpaid) await recordMonthlyIncome(client); await markBuddyPairPaid(client.id); }
+  async function renew30() { const wasUnpaid = !client.paymentPaid; const next = new Date(); next.setDate(next.getDate() + 30); const nextDate = isoDate(next); setDueDate(nextDate); await persist({ paymentDueDate: nextDate, paymentPaid: false }); if (wasUnpaid) await recordMonthlyIncome(client); }
   async function savePrice() { setSaving(true); await persist({ price }); setSaving(false); }
   async function savePackage() { setSavingPackage(true); await persist({ packageName, packageFeatures: textToFeatures(featuresText) }); setSavingPackage(false); }
   async function onPaid() { await markClientPaidAfterCheckout(client, updateClient); }
