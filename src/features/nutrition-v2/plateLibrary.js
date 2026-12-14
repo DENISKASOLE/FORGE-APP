@@ -30,6 +30,7 @@ export const PLATE_LIBRARY = [
   plate("plate-dinner-salmon-quinoa", "Salmon and quinoa", ["salmon", "quinoa"]),
   plate("plate-dinner-cod-basmati", "Cod and basmati", ["cod", "basmati"]),
   plate("plate-dinner-chicken-lentils", "Chicken and lentils", ["chicken", "lentils"]),
+  plate("plate-cheat-burger", "Cheat meal", ["cheat", "burger", "pizza", "free meal"]),
 ];
 
 const byId = Object.fromEntries(PLATE_LIBRARY.map((p) => [p.id, p]));
@@ -38,6 +39,7 @@ const byId = Object.fromEntries(PLATE_LIBRARY.map((p) => [p.id, p]));
 // cottage-cheese breakfast also mentions eggs, coconut curry also
 // mentions basmati, so the distinguishing food must win.
 const RULES = [
+  [/\bcheat\b|burger|pizza|\bfree meal\b/, "plate-cheat-burger"],
   [/soya|upma/, "plate-breakfast-soya-upma"],
   [/paneer/, "plate-breakfast-paneer-bhurji"],
   [/yogh?urt/, "plate-swap-yogurt-bowl"],
@@ -65,7 +67,11 @@ export function mealPlateText(meal) {
 // Best library plate for a meal, or null when nothing matches (empty
 // snack, free-log meal, a food we have no plate for yet). Never throws.
 export function matchPlateForMeal(meal) {
-  if (!meal || !Array.isArray(meal.items) || meal.items.length === 0) return null;
+  if (!meal || typeof meal !== "object") return null;
+  // A cheat meal may carry no items, just a note. It still gets its
+  // picture. Other empty slots (no-snack placeholder) match nothing
+  // because their note names no food.
+  if ((!Array.isArray(meal.items) || meal.items.length === 0) && !meal.note) return null;
   const text = mealPlateText(meal);
   for (const [re, id] of RULES) if (re.test(text)) return byId[id];
   return null;

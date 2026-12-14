@@ -4,6 +4,7 @@ import { DAYS } from "../../lib/dateUtils.js";
 import { planVersionForDate, resolvePlanDayNum, dayOfWeekISO, mealTotals, itemMacros, addDaysISO } from "./nutritionV2Math.js";
 import { FUEL, fuelLbl, MACRO_COLOR } from "./fuelTheme.js";
 import { MealPlate } from "./MealPlate.jsx";
+import { PlanDownloadButtons } from "./PlanDownloadButtons.jsx";
 
 function fmtDate(iso) {
   return iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
@@ -25,7 +26,7 @@ function dayInfo(plans, dISO) {
   return { dISO, date: new Date(`${dISO}T00:00:00`), label: r?.dayLabel || "", meals, kcal };
 }
 
-export function FuelPlanView({ plans, dateISO, todayISO, coach = false }) {
+export function FuelPlanView({ plans, dateISO, todayISO, coach = false, clientName = "" }) {
   const today = todayISO || dateISO;
   const [sel, setSel] = useState(dateISO);
   const version = planVersionForDate(plans, sel) || planVersionForDate(plans, dateISO);
@@ -56,6 +57,8 @@ export function FuelPlanView({ plans, dateISO, todayISO, coach = false }) {
           ))}
         </div>
       </div>
+
+      <PlanDownloadButtons plan={version} clientName={clientName} />
 
       {/* Calendar */}
       <div style={{ background: FUEL.card, border: "1px solid var(--line-strong)", borderRadius: 20, padding: "12px 10px 12px" }}>
