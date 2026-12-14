@@ -37,7 +37,7 @@ const BUCKET_COLORS = {
   savingsGoals: BRAND.green, guiltFree: BRAND.orange,
 };
 
-const labelStyle = { fontFamily: BRAND.sans, color: BRAND.eyebrow, fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" };
+const labelStyle = { fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase" };
 const mutedStyle = { fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, lineHeight: 1.6 };
 const rowStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, paddingTop: 10, marginTop: 10 };
 
@@ -850,9 +850,9 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
           />
         ) : (
           <>
-            <Card hero>
+            <Card>
               <div style={labelStyle}>Guilt-free left · {monthLabel(month)}{personal.projected ? " · projected" : ""}</div>
-              <div style={{ fontFamily: BRAND.display, fontSize: 38, fontWeight: 700, letterSpacing: "-0.04em", fontVariantNumeric: "tabular-nums", color: personal.guiltFreeRemaining >= 0 ? BRAND.heroInk : BRAND.red, marginTop: 6 }}>{formatAED(personal.guiltFreeRemaining)}</div>
+              <div style={{ fontFamily: BRAND.display, fontSize: 36, fontWeight: 500, letterSpacing: "-0.02em", color: personal.guiltFreeRemaining >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>{formatAED(personal.guiltFreeRemaining)}</div>
               <div style={mutedStyle}>
                 {personal.projected
                   ? <>Projected from {formatAED(personal.base)} owner pay available — record owner pay and this becomes your real plan for the month.</>
@@ -963,9 +963,9 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
         <>
           {tab === "overview" && (
             <>
-              <Card hero>
+              <Card>
                 <div style={labelStyle}>Owner pay ready</div>
-                <div style={{ fontFamily: BRAND.display, fontSize: 38, fontWeight: 700, letterSpacing: "-0.04em", fontVariantNumeric: "tabular-nums", color: balances.ownerPayAvailable >= 0 ? BRAND.heroInk : BRAND.red, marginTop: 6 }}>{formatAED(balances.ownerPayAvailable)}</div>
+                <div style={{ fontFamily: BRAND.display, fontSize: 36, fontWeight: 500, letterSpacing: "-0.02em", color: balances.ownerPayAvailable >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>{formatAED(balances.ownerPayAvailable)}</div>
                 <div style={mutedStyle}>
                   Allocated from client payments ({state.settings.split.ownerPay}% of revenue) minus owner pay already taken.
                   This month: {formatAED(balances.ownerPayAllocatedMonth)} allocated, {formatAED(balances.ownerPayTakenMonth)} taken.

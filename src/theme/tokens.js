@@ -1,9 +1,8 @@
 // BRAND/T hold the app's color values as CSS var() references rather than
 // hex literals, so every component that already imports them (nearly all
 // of them - this predates the CSS variable system) picks up the central
-// token system in src/styles/theme.css automatically, across all five
-// premium themes. `gold` is the legacy name for the theme accent (clay /
-// slate / copper / forest / ocean); `hero` is the sand centre surface.
+// token system in src/styles/theme.css automatically. See DECISIONS.md for
+// the mapping from the old hex palette to the new tokens.
 export const BRAND = {
   bg: "var(--page)",
   panel: "var(--card-soft)",
@@ -16,13 +15,7 @@ export const BRAND = {
   muted: "var(--ink-2)",
   dim: "var(--ink-3)",
   gold: "var(--accent)",
-  accent: "var(--accent)",
   accentDeep: "var(--accent-deep)",
-  eyebrow: "var(--eyebrow)",
-  active: "var(--active)",
-  hero: "var(--hero)",
-  heroInk: "var(--hero-ink)",
-  heroMuted: "var(--hero-muted)",
   red: "var(--red)",
   redBg: "var(--red-bg)",
   green: "var(--green)",
@@ -41,7 +34,6 @@ export const BRAND = {
   btnInk: "var(--btn-ink)",
   display: "var(--display)",
   sans: "var(--sans)",
-  radiusHero: "var(--radius-hero)",
   radiusCard: "var(--radius-card)",
   radiusControl: "var(--radius-control)",
   hairline: "var(--hairline)",
@@ -52,8 +44,6 @@ export const T = {
   line: "var(--line)", lineSoft: "var(--line-soft)", lineStrong: "var(--line-strong)",
   muted: "var(--ink-2)", dim: "var(--ink-3)", accent: "var(--ink)",
   gold: "var(--accent)", accentDeep: "var(--accent-deep)",
-  eyebrow: "var(--eyebrow)", active: "var(--active)",
-  hero: "var(--hero)", heroInk: "var(--hero-ink)", heroMuted: "var(--hero-muted)",
   meal: { breakfast: "var(--orange)", lunch: "var(--blue)", dinner: "var(--violet)", snacks: "var(--green)" },
   good: "var(--green)", goodBg: "var(--green-bg)",
   warn: "var(--yellow)", warnBg: "var(--yellow-bg)",
@@ -63,5 +53,5 @@ export const T = {
   orange: "var(--orange)", orangeBg: "var(--orange-bg)",
   btnBg: "var(--btn-bg)", btnInk: "var(--btn-ink)",
   display: "var(--display)", sans: "var(--sans)",
-  radiusHero: "var(--radius-hero)", radiusCard: "var(--radius-card)", radiusControl: "var(--radius-control)", hairline: "var(--hairline)",
+  radiusCard: "var(--radius-card)", radiusControl: "var(--radius-control)", hairline: "var(--hairline)",
 };

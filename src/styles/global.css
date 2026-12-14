@@ -1,8 +1,8 @@
 @import './theme.css';
 
 .label {
-  font: 700 11px/1 var(--sans);
-  letter-spacing: 0.12em;
+  font: 500 11px/1 var(--sans);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--eyebrow);
+  color: var(--ink-3);
 }
