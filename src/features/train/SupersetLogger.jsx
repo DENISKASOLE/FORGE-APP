@@ -73,7 +73,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
       )}
 
       <div>
-        <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em", lineHeight: 1.1 }}>{effectiveName}</div>
+        <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.1 }}>{effectiveName}</div>
         <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 4 }}>{fmtExerciseSummary(ex) || "—"}</div>
         {exMeta?.muscleGroup && <div style={{ marginTop: 6 }}><MuscleGroupTag muscleGroup={exMeta.muscleGroup} needsReview={exMeta.needsReview} /></div>}
       </div>
@@ -83,7 +83,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
           const enActive = i === active;
           const done = en.sets.filter((s) => s.done).length;
           return (
-            <button key={en.id} onClick={() => selectTab(i)} style={{ flex: 1, minWidth: 0, display: "grid", gap: 6, justifyItems: "center", padding: "10px 8px", borderRadius: BRAND.radiusControl, cursor: "pointer", background: enActive ? `color-mix(in srgb, ${BRAND.blue} 18%, transparent)` : BRAND.card2, border: `1.5px solid ${enActive ? BRAND.blue : BRAND.line}` }}>
+            <button key={en.id} onClick={() => selectTab(i)} style={{ flex: 1, minWidth: 0, display: "grid", gap: 6, justifyItems: "center", padding: "10px 8px", borderRadius: "var(--radius-control-v2)", cursor: "pointer", background: enActive ? `color-mix(in srgb, ${BRAND.blue} 18%, transparent)` : BRAND.card2, border: `1.5px solid ${enActive ? BRAND.blue : BRAND.line}` }}>
               <div style={{ fontFamily: BRAND.sans, color: enActive ? BRAND.blue : BRAND.muted, fontWeight: 500, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{letters[i]} · {en.substitutedName || en.name}</div>
               <div style={{ display: "flex", gap: 4 }}>
                 {en.sets.map((s, si) => (

@@ -8,7 +8,7 @@ import { CoachIcon } from "./CoachIcon.jsx";
 
 export function SettingsTitle({ children }) {
   return (
-    <div style={{ fontFamily: BRAND.display, fontSize: 27, fontWeight: 600, letterSpacing: "-0.02em", color: BRAND.text }}>
+    <div style={{ fontFamily: BRAND.display, fontSize: 27, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>
       {children}
     </div>
   );
@@ -21,12 +21,12 @@ export function SettingsProfileHeader({ avatar, name, lines = [], onClick }) {
       style={{
         fontFamily: BRAND.sans, textAlign: "left", cursor: onClick ? "pointer" : "default",
         background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`,
-        borderRadius: 20, padding: 15, display: "flex", alignItems: "center", gap: 13, width: "100%",
+        borderRadius: "var(--radius-card-v2)", padding: 15, display: "flex", alignItems: "center", gap: 13, width: "100%", boxSizing: "border-box",
       }}
     >
       {avatar}
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontWeight: 700, fontSize: 16, color: BRAND.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+        <span style={{ display: "block", fontFamily: BRAND.display, fontWeight: 700, fontSize: 16, letterSpacing: "-0.02em", color: BRAND.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
         {lines.filter(Boolean).map((line) => (
           <span key={line} style={{ display: "block", color: BRAND.muted, fontSize: 12, fontWeight: 500, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{line}</span>
         ))}
@@ -44,7 +44,7 @@ export function SettingsGroup({ label, children }) {
           {label}
         </div>
       )}
-      <div style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 18, overflow: "hidden" }}>
+      <div style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", overflow: "hidden" }}>
         {children}
       </div>
     </div>
@@ -67,7 +67,7 @@ export function SettingsRow({ icon, coachIcon, color = BRAND.gold, title, sub, v
     >
       {(icon || coachIcon) && (
         <span style={{
-          width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: "grid", placeItems: "center",
+          width: 34, height: 34, borderRadius: 11, flexShrink: 0, display: "grid", placeItems: "center",
           background: `color-mix(in srgb, ${color} 16%, transparent)`,
         }}>
           {coachIcon
@@ -95,7 +95,7 @@ export function SettingsLogout({ onClick, busy = false }) {
       disabled={busy}
       style={{
         width: "100%", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`,
-        borderRadius: 16, padding: 14, color: BRAND.red, fontFamily: BRAND.sans,
+        borderRadius: "var(--radius-card-v2)", padding: 14, color: BRAND.red, fontFamily: BRAND.sans,
         fontWeight: 700, fontSize: 14, cursor: busy ? "not-allowed" : "pointer",
       }}
     >

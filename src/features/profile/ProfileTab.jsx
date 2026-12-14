@@ -17,7 +17,7 @@ import { HealthScreeningSection } from "../screening/HealthScreeningSection.jsx"
 import { inkOn } from "../../lib/colorUtils.js";
 
 const labelStyle = { fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, fontWeight: 500, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.14em" };
-const sectionHeadStyle = { fontFamily: BRAND.sans, color: BRAND.dim, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 20, marginBottom: 10, borderTop: `${BRAND.hairline} solid ${BRAND.line}`, paddingTop: 16 };
+const sectionHeadStyle = { fontFamily: BRAND.display, color: BRAND.text, fontWeight: 700, fontSize: 15, letterSpacing: "-0.02em", marginTop: 20, marginBottom: 10, borderTop: `${BRAND.hairline} solid ${BRAND.line}`, paddingTop: 16 };
 
 function TrialLinkModal({ client, onClose, onLinked }) {
   const [trials, setTrials] = useState([]);
@@ -108,7 +108,7 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
   }, [profile, name, weight]);
 
   return (
-    <Card style={{ padding: isMobile ? 14 : 18 }}>
+    <Card style={{ padding: isMobile ? 15 : 18, borderRadius: "var(--radius-card-v2)" }}>
       <div style={{ marginBottom: 14 }}><HealthScreeningSection client={client} isCoach={isCoach} /></div>
 
       {isCoach ? (
@@ -128,15 +128,15 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
         </div>
       ) : null}
 
-      <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 14, textAlign: isMobile ? "center" : "left" }}>Client profile</div>
+      <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 27, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text, marginBottom: 14, textAlign: isMobile ? "center" : "left" }}>Client profile</div>
 
       <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
-        <button type="button" onClick={() => fileRef.current?.click()} title="Tap to change profile picture" style={{ width: 88, height: 88, borderRadius: 28, background: currentColor, overflow: "hidden", display: "grid", placeItems: "center", color: inkOn(currentColor), fontFamily: BRAND.display, fontWeight: 500, fontSize: 22, border: `${BRAND.hairline} solid ${BRAND.line}`, cursor: "pointer", padding: 0 }}>
+        <button type="button" onClick={() => fileRef.current?.click()} title="Tap to change profile picture" style={{ width: 88, height: 88, borderRadius: 19, background: currentColor, overflow: "hidden", display: "grid", placeItems: "center", color: inkOn(currentColor), fontFamily: BRAND.display, fontWeight: 500, fontSize: 22, border: `${BRAND.hairline} solid ${BRAND.line}`, cursor: "pointer", padding: 0 }}>
           {photoUrl ? <img src={photoUrl} alt="client" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(client.name || client.avatar)}
         </button>
         <input ref={fileRef} type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} style={{ display: "none" }} />
         <div style={{ flex: 1, minWidth: 190 }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Client name" style={{ fontFamily: BRAND.display, background: "transparent", border: "none", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, color: BRAND.text, fontWeight: 500, fontSize: 18, padding: "2px 0", outline: "none", width: "100%" }} />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Client name" style={{ fontFamily: BRAND.display, background: "transparent", border: "none", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, color: BRAND.text, fontWeight: 700, letterSpacing: "-0.02em", fontSize: 18, padding: "2px 0", outline: "none", width: "100%" }} />
           <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 4 }}>Tap the picture to change it. Tap the name to rename.</div>
           {isCoach && <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Button variant="dark" onClick={() => setShowColorPicker((v) => !v)}>{showColorPicker ? "Hide client color" : "Change client color"}</Button>

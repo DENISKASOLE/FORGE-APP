@@ -254,12 +254,12 @@ function InstallPrompt({ color = BRAND.gold }) {
     else setShowIOSHelp(true);
   }
   return (
-    <Card style={{ padding: 14, borderLeft: `3px solid ${color}`, marginBottom: 4 }}>
+    <Card style={{ padding: 15, borderRadius: "var(--radius-card-v2)", borderLeft: `3px solid ${color}`, marginBottom: 4 }}>
       {!showIOSHelp ? (
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ fontSize: 22 }}>&#128241;</div>
           <div style={{ flex: 1 }}>
-            <div style={{ color: BRAND.text, fontWeight: 500, fontSize: 14 }}>Add Forge to your home screen</div>
+            <div style={{ fontFamily: BRAND.display, color: BRAND.text, fontWeight: 700, fontSize: 15, letterSpacing: "-0.02em" }}>Add Forge to your home screen</div>
             <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 2 }}>One tap, and you'll never need the link again.</div>
           </div>
           <button onClick={dismiss} style={{ background: "transparent", border: "none", color: BRAND.dim, fontWeight: 500, fontSize: 16, cursor: "pointer", padding: 4 }}>&times;</button>
