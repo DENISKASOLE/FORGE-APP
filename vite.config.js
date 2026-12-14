@@ -67,7 +67,7 @@ export default defineConfig({
             // once a client has seen a plate it stays on the phone.
             urlPattern: ({ url }) => url.pathname.startsWith("/plates/"),
             handler: "CacheFirst",
-            options: { cacheName: "forge-plates", expiration: { maxEntries: 64, maxAgeSeconds: 180 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },
+            options: { cacheName: "forge-plates-v2", expiration: { maxEntries: 64, maxAgeSeconds: 180 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },
           },
           {
             urlPattern: ({ url }) => /(^|\.)ytimg\.com$|^img\.youtube\.com$/.test(url.hostname),
