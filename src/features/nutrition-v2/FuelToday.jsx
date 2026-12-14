@@ -10,7 +10,6 @@ import { PlusIcon, CheckIcon } from "./fuelUi.jsx";
 import { DayStrip } from "../../components/ui/Screen.jsx";
 import { useCoachName } from "../../lib/useCoachName.js";
 import { screenCard, screenLabel, tint } from "../../components/ui/screenStyles.js";
-import { HeroCard, SegmentedControl, SectionCard, ProgressBar } from "../../components/ui/DesignSystem.jsx";
 
 // Calories + macros (Dec 2026): Eaten on the left, an open ring with "kcal
 // left" in the middle, Goal on the right, then three macro bars with their
@@ -109,11 +108,11 @@ function MealRow({ meal, outcome, isNext, mealEntries, onOpen, free = false }) {
   const planned = mealTotals(meal);
   const loggedTime = mealEntries.find((e) => e.time)?.time || "";
   return (
-    <div style={{ ...screenCard, borderRadius: "var(--radius-card-v2)", padding: 15 }}>
+    <div style={{ ...screenCard, padding: 14 }}>
       <button onClick={onOpen} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: "none", border: "none", padding: 0, color: FUEL.text, cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em" }}>{cap(meal.name)}</span>
+            <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.01em" }}>{cap(meal.name)}</span>
             {outcome === "swapped" && <span style={pill(FUEL.proteinTrack, FUEL.protein)}>Swapped</span>}
             {!free && outcome === "offplan" && logged && <span style={pill("var(--orange-bg)", FUEL.amber)}>Off-plan</span>}
             {!free && isNext && !logged && <span style={pill("var(--btn-bg)", "var(--btn-ink)")}>Next</span>}
@@ -195,11 +194,16 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
       {/* Nov 20 2026 (Denis): big bold "Nutrition", no "Today"; Log/Plan
           back in one switch; Week became Progress, on the right. */}
       <div>
-        <div style={{ fontFamily: BRAND.display, fontSize: 27, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.1, color: FUEL.text }}>Nutrition</div>
-        <div style={{ fontSize: 12.5, fontWeight: 500, color: BRAND.muted, marginTop: 3 }}>{sub}</div>
+        <div style={{ fontFamily: BRAND.display, fontSize: 32, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1, color: FUEL.text }}>Nutrition</div>
+        <div style={{ fontSize: 14, color: BRAND.muted, marginTop: 3 }}>{sub}</div>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <SegmentedControl options={[{ key: "log", label: "Log" }, { key: "plan", label: "Plan" }]} value={view} onChange={setView} style={{ minWidth: 150 }} />
+        <div role="tablist" style={{ display: "flex", background: BRAND.card2, border: `1px solid ${BRAND.line}`, borderRadius: 999, padding: 3 }}>
+          {[["log", "Log"], ["plan", "Plan"]].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
+              style={{ padding: "8px 18px", borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".12em", background: view === k ? BRAND.btnBg : "transparent", color: view === k ? BRAND.btnInk : BRAND.muted }}>{label}</button>
+          ))}
+        </div>
         <button type="button" onClick={onOpenWeek}
           style={{ padding: "10px 16px", borderRadius: 999, border: `1px solid ${BRAND.line}`, background: BRAND.card2, color: BRAND.muted, cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".12em" }}>Progress</button>
       </div>
@@ -208,32 +212,12 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
         <FuelPlanView plans={plans} dateISO={dateISO} todayISO={todayISO} />
       ) : (
         <>
-          <div style={{ ...screenCard, borderRadius: "var(--radius-card-v2)", padding: "10px 10px 6px" }}>
+          {/* One box: the days on top, calories + macros under them. */}
+          <div style={{ ...screenCard, padding: "10px 10px 14px" }}>
             <DayStrip days={fuelStripDays(plans, logs, marks, dateISO, todayISO)} value={dateISO} todayISO={todayISO} onSelect={(d) => setDateISO(d.iso)} />
+            <div style={{ height: 1, background: BRAND.line, margin: "10px 4px 12px" }} />
+            <CalorieGauge now={totals} target={target} />
           </div>
-          <HeroCard
-            eyebrow={dateISO === todayISO ? "Fuel today" : "Fuel"}
-            value={target.kcal > 0 ? `${Math.max(Math.round(target.kcal - totals.kcal), 0).toLocaleString()} kcal left` : `${Math.round(totals.kcal).toLocaleString()} kcal`}
-            support={target.kcal > 0 ? `${Math.round(totals.kcal).toLocaleString()} of ${Math.round(target.kcal).toLocaleString()} kcal eaten` : "No calorie goal yet — logging still counts."}
-            stats={[
-              { label: "Protein", value: target.protein > 0 ? `${Math.round(totals.protein)}/${Math.round(target.protein)}g` : `${Math.round(totals.protein)}g` },
-              { label: "Carbs", value: target.carbs > 0 ? `${Math.round(totals.carbs)}/${Math.round(target.carbs)}g` : `${Math.round(totals.carbs)}g` },
-              { label: "Fat", value: target.fat > 0 ? `${Math.round(totals.fat)}/${Math.round(target.fat)}g` : `${Math.round(totals.fat)}g` },
-            ]}
-          />
-          <SectionCard title="Macros" sub={target.kcal > 0 ? "Progress toward today's targets" : "Logged so far"}>
-            <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-              {[["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"]].map(([key, label]) => (
-                <div key={key}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, fontWeight: 700, marginBottom: 5 }}>
-                    <span style={{ color: BRAND.muted }}>{label}</span>
-                    <span style={{ fontFamily: BRAND.display, color: BRAND.text, fontVariantNumeric: "tabular-nums" }}>{Math.round(totals[key] || 0)}{target[key] > 0 ? ` / ${Math.round(target[key])}g` : "g"}</span>
-                  </div>
-                  <ProgressBar value={totals[key] || 0} max={target[key] > 0 ? target[key] : Math.max(totals[key] || 0, 1)} color={MACRO_COLOR[key]} />
-                </div>
-              ))}
-            </div>
-          </SectionCard>
 
           {notes?.shared && (
             <div style={{ ...screenCard, padding: "10px 14px", display: "flex", gap: 10, alignItems: "center" }}>

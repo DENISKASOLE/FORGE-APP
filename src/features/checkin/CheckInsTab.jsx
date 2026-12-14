@@ -9,7 +9,7 @@ import { upsertSection } from "../../lib/clientData.js";
 import { compressImage } from "../../lib/compressImage.js";
 import { uploadClientPhoto, usePhotoUrl } from "../../lib/storage.js";
 import { showToast } from "../../components/ui/Toast.jsx";
-import { EmptyState, HeroCard } from "../../components/ui/DesignSystem.jsx";
+import { HeroCard } from "../../components/ui/DesignSystem.jsx";
 import {
   FEEL_SCALES, TRAINING_FEEL, ADHERENCE, PHOTO_SLOTS,
   emptyCheckinForm, thisWeeksCheckin, weekLabel, sessionsThisWeek, previousWeight,
@@ -18,17 +18,17 @@ import {
 
 const C = {
   kick: { fontSize: 11, fontWeight: 600, letterSpacing: ".12em", textTransform: "uppercase", color: "var(--accent)" },
-  h1: { fontFamily: "var(--display)", fontSize: 19, fontWeight: 700, letterSpacing: "-.03em", margin: "6px 0 4px", color: "var(--ink)" },
-  h2: { fontFamily: "var(--display)", fontSize: 22, fontWeight: 700, letterSpacing: "-.03em", letterSpacing: "-.02em", margin: "4px 0 16px", lineHeight: 1.2, color: "var(--ink)" },
+  h1: { fontSize: 26, fontWeight: 700, letterSpacing: "-.02em", margin: "6px 0 4px", color: "var(--ink)" },
+  h2: { fontSize: 21, fontWeight: 700, letterSpacing: "-.02em", margin: "4px 0 16px", lineHeight: 1.2, color: "var(--ink)" },
   sub: { fontSize: 14, color: "var(--ink-2)", lineHeight: 1.45 },
-  card: { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 19, padding: 15 },
+  card: { background: "var(--card)", border: "1px solid var(--line-strong)", borderRadius: 20, padding: 16 },
   lab: { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 6 },
   q: { fontSize: 15, fontWeight: 600, margin: "16px 0 8px", color: "var(--ink)" },
-  btn: { height: 52, borderRadius: 15, background: "var(--accent)", color: "#fff", border: "none", width: "100%", fontWeight: 600, fontSize: 16, cursor: "pointer", fontFamily: "inherit" },
+  btn: { height: 52, borderRadius: 999, background: "var(--accent)", color: "#fff", border: "none", width: "100%", fontWeight: 600, fontSize: 16, cursor: "pointer", fontFamily: "inherit" },
   ta: { width: "100%", boxSizing: "border-box", minHeight: 70, borderRadius: 16, border: "1.5px solid var(--line-strong)", background: "var(--card)", padding: "12px 14px", fontSize: 15, color: "var(--ink)", fontFamily: "inherit", resize: "vertical", outline: "none" },
 };
 const tile = (on) => ({
-  borderRadius: 15, background: on ? "color-mix(in srgb, var(--accent) 10%, var(--card))" : "var(--card)",
+  borderRadius: 14, background: on ? "color-mix(in srgb, var(--accent) 10%, var(--card))" : "var(--card)",
   border: `1.5px solid ${on ? "var(--accent)" : "var(--line-strong)"}`, cursor: "pointer", fontFamily: "inherit", color: on ? "var(--accent)" : "var(--ink)",
 });
 const DRAFT_KEY = (id) => `forge_checkin_draft_${id}`;
@@ -326,17 +326,12 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
       )}
 
       {!isCoach && (
-        <>
-        <HeroCard eyebrow={`This week · ${weekLabel()}`}
-          value={current ? "You're checked in ✓" : "Ready when you are"}
-          support={current ? `Sent ${fmtDay(current.date)}. Something changed? Update it any time this week.` : "Best done Saturday or Sunday morning."}
-          stats={[
-            { label: "Total sent", value: String(submissions.length) },
-            { label: "This week", value: current ? "In" : "Waiting" },
-            { label: "Weight", value: current && weightOf(current) ? `${weightOf(current)}kg` : "—" },
-          ]} />
-        <button type="button" onClick={() => setFlow(true)} style={{ ...C.btn, marginTop: 12 }}>{current ? "Update check-in" : "Start check-in"}</button>
-        </>
+        <div style={{ background: "linear-gradient(140deg, var(--accent), var(--accent-deep))", color: "#fff", borderRadius: 22, padding: 18 }}>
+          <div style={{ fontSize: 12, opacity: 0.85, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase" }}>This week · {weekLabel()}</div>
+          <div style={{ fontSize: 22, fontWeight: 700, margin: "6px 0 4px" }}>{current ? "You're checked in ✓" : "Ready when you are"}</div>
+          <div style={{ fontSize: 13, opacity: 0.85, lineHeight: 1.45 }}>{current ? `Sent ${fmtDay(current.date)}. Something changed? Update it any time this week.` : "Best done Saturday or Sunday morning."}</div>
+          <button type="button" onClick={() => setFlow(true)} style={{ ...C.btn, background: "#fff", color: "var(--accent)", marginTop: 16 }}>{current ? "Update check-in" : "Start check-in"}</button>
+        </div>
       )}
 
       {v2Count >= 2 && (
@@ -352,7 +347,7 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
 
       <div style={{ ...C.lab, marginTop: 22 }}>History</div>
       <div style={{ ...C.card, padding: "4px 16px" }}>
-        {history.length === 0 && <EmptyState title="No check-ins yet" sub="Completed check-ins will appear here." />}
+        {history.length === 0 && <div style={{ padding: "14px 0", color: "var(--ink-3)", fontSize: 14 }}>No check-ins yet.</div>}
         {history.map((s, i) => {
           const wt = weightOf(s);
           const overall = s.values?.overall;

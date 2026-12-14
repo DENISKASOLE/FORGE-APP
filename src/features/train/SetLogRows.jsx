@@ -17,7 +17,7 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
       {entry.sets.map((s, si) => {
         const prev = lastSets[si] || {};
         return (
-          <div key={si} style={{ display: "grid", gridTemplateColumns: "28px 1fr 1fr 0.7fr 38px", gap: 6, alignItems: "center", padding: "13px 6px", marginBottom: 8, borderRadius: "var(--radius-control-v2)", background: s.done ? `color-mix(in srgb, ${doneColor} 12%, ${BRAND.card})` : BRAND.card, border: `1px solid ${s.done ? doneColor : "var(--line-strong)"}` }}>
+          <div key={si} style={{ display: "grid", gridTemplateColumns: "28px 1fr 1fr 0.7fr 38px", gap: 6, alignItems: "center", padding: "13px 6px", marginBottom: 8, borderRadius: BRAND.radiusControl, background: s.done ? `color-mix(in srgb, ${doneColor} 12%, ${BRAND.card})` : BRAND.card, border: `1px solid ${s.done ? doneColor : "var(--line-strong)"}` }}>
             <div style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, textAlign: "center", color: BRAND.text }}>{si + 1}</div>
             <input className="set-input" inputMode="decimal" placeholder={prev.load || (timed ? "load" : "kg")} value={s.load || ""} onChange={(e) => patchSet(entry.id, si, { load: e.target.value })} style={{ fontFamily: BRAND.sans, width: "100%", minWidth: 0, background: "transparent", border: "none", color: BRAND.text, fontWeight: 600, fontSize: 17, textAlign: "center", outline: "none", fontVariantNumeric: "tabular-nums" }} />
             <input className="set-input" inputMode="numeric" placeholder={timed ? (prev.duration || "s") : (prev.reps || "reps")} value={timed ? (s.duration || "") : (s.reps || "")} onChange={(e) => patchSet(entry.id, si, timed ? { duration: e.target.value } : { reps: e.target.value })} style={{ fontFamily: BRAND.sans, width: "100%", minWidth: 0, background: "transparent", border: "none", color: BRAND.text, fontWeight: 600, fontSize: 17, textAlign: "center", outline: "none", fontVariantNumeric: "tabular-nums" }} />
@@ -37,7 +37,7 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
           </div>
         );
       })}
-      <button onClick={() => addSet(entry.id)} style={{ fontFamily: BRAND.sans, width: "100%", marginTop: 2, padding: "12px", borderRadius: "var(--radius-control-v2)", border: `1.5px dashed var(--line-strong)`, background: "transparent", color: BRAND.gold, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", cursor: "pointer" }}>+ Add set</button>
+      <button onClick={() => addSet(entry.id)} style={{ fontFamily: BRAND.sans, width: "100%", marginTop: 2, padding: "12px", borderRadius: BRAND.radiusControl, border: `1.5px dashed var(--line-strong)`, background: "transparent", color: BRAND.gold, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", cursor: "pointer" }}>+ Add set</button>
       {prog && (
         <div style={{ fontFamily: BRAND.sans, color: prog.reason === "plateau" ? BRAND.gold : BRAND.muted, fontSize: 12, fontWeight: 500, marginTop: 12, textAlign: "center" }}>
           {prog.ai
