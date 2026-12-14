@@ -4,8 +4,15 @@
 // lib/nutritionPlan.js (loadFoodLibrary/saveFoodLibrary,
 // loadMealPresets/saveMealPresets), not duplicated here.
 import { upsertSection } from "./clientData.js";
+import { normalizePlanVersion } from "../features/nutrition-v2/nutritionV2Model.js";
 
-export function normalizePlans(raw) { return Array.isArray(raw) ? raw : []; }
+// Deep-normalizes every stored version (targets/meals/items/days) so a
+// legacy or half-written plan can never crash a screen that reads
+// meal.items. Garbage entries are dropped. See normalizePlanVersion.
+export function normalizePlans(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((p, i) => normalizePlanVersion(p, i + 1)).filter(Boolean);
+}
 export async function savePlans(clientId, plans) { return await upsertSection(clientId, "nutrition_v2_plans", plans); }
 
 export function normalizeLogs(raw) { return raw && typeof raw === "object" ? raw : {}; }
