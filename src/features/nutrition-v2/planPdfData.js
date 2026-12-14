@@ -32,15 +32,25 @@ export function isCheatDayLabel(label) {
 // ("Eggs, whites and oats. 2 eggs, 4 whites, ..."). The rest of the
 // note is the ingredient detail. Meals without a note fall back to
 // their slot name and item list.
+// Imported notes often end "..., 1 apple. 38g protein." The PDF
+// prints kcal/protein on its own line under the ingredients, so a
+// trailing protein figure in the detail would show protein twice
+// (and waste a wrapped line). Strip only that trailing figure.
+export function stripTrailingProtein(detail) {
+  return String(detail || "")
+    .replace(/[.\s]*\d+(?:\.\d+)?\s*g\s+protein\.?\s*$/i, "")
+    .trim();
+}
+
 export function mealTitleAndDetail(meal) {
   const note = String(meal?.note || "").trim();
   const items = (meal?.items || []).map((it) => `${trimQty(it.qty)}${it.unit && it.unit !== "piece" ? it.unit : ""} ${it.name}`.trim());
-  if (!note) return { title: meal?.name || "Meal", detail: items.join(", ") };
+  if (!note) return { title: meal?.name || "Meal", detail: stripTrailingProtein(items.join(", ")) };
   const dot = note.indexOf(". ");
   if (dot > 0 && dot < 80) {
-    return { title: note.slice(0, dot).trim(), detail: note.slice(dot + 2).trim() };
+    return { title: note.slice(0, dot).trim(), detail: stripTrailingProtein(note.slice(dot + 2).trim()) };
   }
-  return { title: meal?.name || "Meal", detail: note };
+  return { title: meal?.name || "Meal", detail: stripTrailingProtein(note) };
 }
 
 function trimQty(qty) {

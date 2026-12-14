@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildWeekRows, buildGroceryList, freshnessNotes, planTargetBoxes, isCheatMeal, mealTitleAndDetail, groceryLabel } from "./planPdfData.js";
+import { buildWeekRows, buildGroceryList, freshnessNotes, planTargetBoxes, isCheatMeal, mealTitleAndDetail, stripTrailingProtein, groceryLabel } from "./planPdfData.js";
 
 const item = (name, qty, unit = "g", kcal = 100, protein = 10) => ({
   id: name, name, qty, unit, unitGrams: 1,
@@ -75,6 +75,13 @@ describe("plan PDF week rows", () => {
 
   it("derives training/rest/protein target boxes", () => {
     expect(planTargetBoxes(plan)).toEqual({ trainingKcal: 1785, restKcal: 1695, protein: 155, hasTrainingRest: true });
+  });
+
+  it("strips duplicated trailing protein from detail", () => {
+    expect(stripTrailingProtein("2 eggs, 40g oats, 1 apple. 38g protein.")).toBe("2 eggs, 40g oats, 1 apple");
+    expect(stripTrailingProtein("220g chicken, 1/2 tsp oil.")).toBe("220g chicken, 1/2 tsp oil.");
+    expect(mealTitleAndDetail({ name: "Breakfast", note: "Eggs and oats. 2 eggs, 40g oats. 38g protein.", items: [] }).detail)
+      .toBe("2 eggs, 40g oats");
   });
 
   it("splits note title from ingredient detail", () => {
