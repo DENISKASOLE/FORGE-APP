@@ -7,10 +7,11 @@ import { currentProgramWeek, workoutForDay, exerciseCountOf } from "../../lib/pr
 import { sessionForWorkout, parseSeconds } from "../../lib/trainingLogs.js";
 import { ChallengeHomeCard } from "../challenges/ChallengeScreens.jsx";
 import { NotificationBell } from "./NotificationBell.jsx";
+import { HeroCard, InsightCard } from "../../components/ui/DesignSystem.jsx";
 import { MOODS, weekOf, dayNutrition, habitsFor, habitGoals, weightInfo, measurementInfo, bodyFatInfo, proteinStreak, energyInfo, shortDate } from "./homeData.js";
 
-const card = { background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 20, boxSizing: "border-box", minWidth: 0 };
-const h4 = { fontSize: 15, fontWeight: 600, color: BRAND.text };
+const card = { background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", boxSizing: "border-box", minWidth: 0 };
+const h4 = { fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text };
 const sub = { fontSize: 12, color: BRAND.dim, marginTop: 4, lineHeight: 1.35 };
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "—" : Number(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 }));
 
@@ -73,7 +74,7 @@ export function HomeDaily({ client, updateClient, goTo, openLog }) {
   const days = weekOf(dateISO);
   const monthLabel = new Date(`${dateISO}T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" }).toUpperCase();
 
-  const { trainDone, trainTotal } = workoutToday(client);
+  const { workout, exCount, estMin, trainDone, trainTotal } = workoutToday(client);
   const { target } = dayNutrition(client, dateISO);
   const habits = habitsFor(client, dateISO);
   const goals = habitGoals(client);
@@ -125,6 +126,23 @@ export function HomeDaily({ client, updateClient, goTo, openLog }) {
           );
         })}
       </div>
+
+      {isToday && (workout || trainTotal > 0) && (
+        <HeroCard
+          eyebrow={workout ? "Today's session" : "This week"}
+          value={workout ? workout.name : `${trainDone}/${trainTotal} sessions`}
+          support={workout ? `${exCount} exercises${estMin ? ` · about ${estMin} min` : ""}` : "No session scheduled today — recovery counts too."}
+          stats={[
+            { label: "Training", value: trainTotal ? `${trainDone}/${trainTotal}` : "—" },
+            { label: "Protein streak", value: `${streak} day${streak === 1 ? "" : "s"}` },
+            { label: "Steps", value: steps ? fmt(steps) : "—" },
+          ]}
+          onClick={goTo ? () => goTo("program") : undefined}
+        />
+      )}
+      {isToday && streak >= 3 && (
+        <InsightCard lead="Streak:">{streak} protein days in a row. Keep the chain going today.</InsightCard>
+      )}
 
       <div style={{ ...card, padding: 16, textAlign: "center", marginTop: 2 }}>
         <div style={{ fontSize: 16, fontWeight: 600 }}>{isToday ? `Hi ${firstName}, how are you feeling today?` : `How you felt · ${shortDate(dateISO, todayISO)}`}</div>

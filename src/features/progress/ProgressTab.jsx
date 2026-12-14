@@ -13,6 +13,8 @@ import { BodyCompositionCard } from "./BodyComposition.jsx";
 import { MeasurementsEditor } from "../progress-report/MeasurementsEditor.jsx";
 import { ProgressReportBuilder } from "../progress-report/ProgressReportBuilder.jsx";
 import { HabitsTab } from "./HabitsTab.jsx";
+import { HeroCard, KpiRow, SectionCard, ListRow, PaceChart, SegmentedControl, InsightCard } from "../../components/ui/DesignSystem.jsx";
+import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
 
 function AITrainingInsightCard({ client }) {
   const [insight, setInsight] = useState(null);
@@ -263,6 +265,11 @@ export function ProgressTab({ client, updateClient, isCoach }) {
   const volNow = volumeTrend.volumes[volumeTrend.volumes.length - 1];
   const volumeDeltaPct = volPrev > 0 ? Math.round(((volNow - volPrev) / volPrev) * 100) : null;
   const measurementEntries = MEASUREMENT_FIELDS.filter(([k]) => client.measurements?.[k]).slice(0, 3);
+  const adherence = overallAdherence(client.program, logs);
+  const completedSessions = (logs?.sessions || []).filter((s) => s.status === "completed").length;
+  const weightPts = weightHistoryFromCheckins(client.checkIns, client.measurementsHistory);
+  const weightChange = weightPts.length >= 2 ? Math.round((weightPts[weightPts.length - 1].value - weightPts[0].value) * 10) / 10 : null;
+  const strength = computePerformanceMetrics(logs).filter((m) => m.best);
 
   // Coach "Habits" (Nov 2026): the client's steps / sleep / water, opened
   // from the button next to Measurements and Progress Report.
@@ -288,13 +295,45 @@ export function ProgressTab({ client, updateClient, isCoach }) {
       )}
     </div>
 
+    <HeroCard
+      eyebrow="Your progress"
+      value={adherence.total ? `${adherence.pct}% adherence` : completedSessions ? `${completedSessions} sessions done` : "Just getting started"}
+      support={adherence.total ? `${adherence.done} of ${adherence.total} programmed sessions completed` : completedSessions ? "Every logged session builds the trend below." : "Complete a session or check-in and your trends appear here."}
+      stats={[
+        { label: "Sessions", value: String(completedSessions) },
+        { label: "PBs", value: String(pbs.length) },
+        { label: "Weight", value: weightPts.length ? `${weightPts[weightPts.length - 1].value}kg` : "—" },
+      ]}
+    />
+    <KpiRow items={[
+      { label: "Adherence", value: adherence.total ? `${adherence.pct}%` : "—", delta: adherence.total ? `${adherence.done}/${adherence.total} sessions` : undefined },
+      { label: "Volume / wk", value: volNow ? `${Math.round(volNow).toLocaleString()}kg` : "—", delta: volumeDeltaPct != null ? `${volumeDeltaPct >= 0 ? "↑" : "↓"} ${Math.abs(volumeDeltaPct)}% vs last wk` : undefined, deltaTone: volumeDeltaPct != null && volumeDeltaPct < 0 ? "warn" : "good" },
+      { label: "Weight change", value: weightChange != null ? `${weightChange > 0 ? "+" : ""}${weightChange}kg` : "—", delta: weightPts.length >= 2 ? `since ${weightPts[0].date}` : undefined },
+      { label: "Check-ins", value: String((client.checkIns || []).length) },
+    ]} />
+    {weightPts.length >= 2 && (
+      <SectionCard title="Weight trend" sub={`${weightPts[0].value}kg → ${weightPts[weightPts.length - 1].value}kg across ${weightPts.length} weigh-ins`}>
+        <PaceChart values={weightPts.slice(-12).map((p) => p.value)} label="Weight trend" />
+      </SectionCard>
+    )}
+    {strength.length > 0 && (
+      <SectionCard title="Strength" sub="Best logged set per anchor lift">
+        <div style={{ marginTop: 4 }}>
+          {strength.map((m, i) => (
+            <ListRow key={m.name} title={m.name} sub={m.trend ? `${m.trend > 0 ? "+" : ""}${Math.round(m.trend * 10) / 10}${m.timed ? "s" : "kg"} since first log` : "First logs in"}
+              value={metricDisplay(m.best, m.timed)} last={i === strength.length - 1} />
+          ))}
+        </div>
+      </SectionCard>
+    )}
+    {pbs.length > 0 && <InsightCard lead="Latest PB:">{pbs[0].name} — {pbs[0].detail}. That is the work showing up.</InsightCard>}
+
     {isCoach && <AIClientSummaryCard client={client} />}
 
     <BodyCompositionCard client={client} updateClient={updateClient} isCoach={isCoach} />
 
-    <div>
-      <div style={{ fontFamily: BRAND.sans, fontSize: 8, fontWeight: 500, color: BRAND.muted, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 7 }}>Personal Records</div>
-      <div className="glass" style={{ padding: 14 }}>
+    <SectionCard title="Personal records" sub="Most recent personal bests">
+      <div>
         {pbs.length === 0 && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13 }}>No PBs yet - complete a few sessions and they'll show up here.</div>}
         {pbs.slice(0, 3).map((pb, i) => (
           <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderTop: i === 0 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
@@ -306,7 +345,7 @@ export function ProgressTab({ client, updateClient, isCoach }) {
           </div>
         ))}
       </div>
-    </div>
+    </SectionCard>
 
     {measurementEntries.length > 0 && (
       <div>
@@ -315,9 +354,9 @@ export function ProgressTab({ client, updateClient, isCoach }) {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${measurementEntries.length}, minmax(0,1fr))`, gap: 8 }}>
           {measurementEntries.map(([key, label]) => (
-            <div key={key} className="glass-soft" style={{ borderRadius: 10, padding: 9, textAlign: "center" }}>
-              <div style={{ fontFamily: BRAND.sans, fontWeight: 700, fontSize: 14, color: BRAND.text }}>{client.measurements[key]}</div>
-              <div style={{ fontFamily: BRAND.sans, fontWeight: 400, fontSize: 8, color: BRAND.muted, marginTop: 3 }}>{label}</div>
+            <div key={key} style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", padding: 12, textAlign: "center" }}>
+              <div style={{ fontFamily: BRAND.display, fontWeight: 700, fontSize: 17, color: BRAND.text, fontVariantNumeric: "tabular-nums" }}>{client.measurements[key]}</div>
+              <div style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 10, color: BRAND.muted, marginTop: 3 }}>{label}</div>
             </div>
           ))}
         </div>
@@ -331,7 +370,7 @@ export function ProgressTab({ client, updateClient, isCoach }) {
           <span style={{ fontFamily: BRAND.sans, fontWeight: 700, fontSize: 10, color: volumeDeltaPct >= 0 ? BRAND.green : BRAND.red }}>{volumeDeltaPct >= 0 ? "↑" : "↓"} {Math.abs(volumeDeltaPct)}% vs last week</span>
         )}
       </div>
-      <div style={{ background: "color-mix(in srgb, var(--card) 70%, transparent)", backdropFilter: "blur(16px)", border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 16, padding: "14px 14px 4px" }}>
+      <div style={{ background: "color-mix(in srgb, var(--card) 70%, transparent)", backdropFilter: "blur(16px)", border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", padding: "14px 14px 4px" }}>
         <VolumeTrendChart volumes={volumeTrend.volumes} />
         <div style={{ display: "flex", marginTop: 6, paddingBottom: 4 }}>
           {volumeTrend.labels.map((_, i) => (
@@ -353,7 +392,7 @@ export function ProgressHub({ client, updateClient, isCoach }) {
   const [sub, setSub] = useState("trends");
   const tabs = [["trends", "Trends"], ["photos", "Photos"], ["checkins", "Check-in"], ["habits", "Habits"]];
   return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-    <div style={{ display: "flex", gap: 6, overflowX: "auto", minWidth: 0 }}>{tabs.map(([k, l]) => <button key={k} onClick={() => setSub(k)} style={{ fontFamily: BRAND.sans, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", whiteSpace: "nowrap", padding: "9px 15px", borderRadius: 999, cursor: "pointer", color: sub === k ? BRAND.btnInk : BRAND.muted, background: sub === k ? BRAND.gold : BRAND.card2, border: `${BRAND.hairline} solid ${sub === k ? "transparent" : BRAND.line}` }}>{l}</button>)}</div>
+    <SegmentedControl options={tabs.map(([k, l]) => ({ key: k, label: l }))} value={sub} onChange={setSub} />
     {sub === "trends" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     {sub === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
     {sub === "checkins" && <CheckInsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
