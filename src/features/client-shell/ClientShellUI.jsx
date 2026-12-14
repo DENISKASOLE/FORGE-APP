@@ -158,9 +158,9 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0 }) {
         {tabs.map((item, i) => {
           const active = i === activeIndex;
           return (
-            <button key={item.key} onClick={() => setTab(item.key)} aria-current={active ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? "var(--accent)" : BRAND.muted }}>
-              {item.key === "me_hub" ? <NavAvatar client={client} unread={unread} active={active} /> : <NavIcon name={item.icon} size={22} color={active ? "var(--accent)" : BRAND.muted} />}
-              <span style={{ fontSize: 11, fontWeight: active ? 800 : 500, whiteSpace: "nowrap" }}>{item.label}</span>
+            <button key={item.key} onClick={() => setTab(item.key)} aria-current={active ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? BRAND.gold : BRAND.muted }}>
+              {item.key === "me_hub" ? <NavAvatar client={client} unread={unread} active={active} /> : <NavIcon name={item.icon} size={22} color={active ? BRAND.gold : BRAND.muted} />}
+              <span style={{ fontSize: 11, fontWeight: active ? 600 : 500, whiteSpace: "nowrap" }}>{item.label}</span>
             </button>
           );
         })}
@@ -172,7 +172,7 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0 }) {
 function NavAvatar({ client, unread, active }) {
   const photoUrl = usePhotoUrl(client?.photo);
   return (
-    <span style={{ position: "relative", width: 24, height: 24, borderRadius: "50%", border: `1.5px solid ${active ? "var(--accent)" : "transparent"}`, background: photoUrl ? BRAND.card2 : (client?.color || BRAND.card2), color: inkOn(client?.color || "#888"), display: "grid", placeItems: "center", fontSize: 10, fontWeight: 700, boxSizing: "border-box" }}>
+    <span style={{ position: "relative", width: 24, height: 24, borderRadius: "50%", border: `1.5px solid ${active ? BRAND.gold : "transparent"}`, background: photoUrl ? BRAND.card2 : (client?.color || BRAND.card2), color: inkOn(client?.color || "#888"), display: "grid", placeItems: "center", fontSize: 10, fontWeight: 700, boxSizing: "border-box" }}>
       <span style={{ width: "100%", height: "100%", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center" }}>
         {photoUrl ? <img src={photoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (client?.avatar || client?.name?.[0] || "?")}
       </span>
@@ -197,17 +197,17 @@ export function HubScreen({ title, subtitle, cards, onOpen, header = null }) {
   const isMobile = useIsMobile(520);
   return (
     <div>
-      <div style={{ fontFamily: BRAND.display, fontSize: 27, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text, marginBottom: 2 }}>{title}</div>
-      <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginBottom: 14 }}>{subtitle}</div>
+      <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", marginBottom: 2 }}>{title}</div>
+      <div style={{ color: BRAND.muted, fontSize: 14, fontWeight: 400, marginBottom: 16 }}>{subtitle}</div>
       {header}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fit,minmax(150px,1fr))", gap: isMobile ? 12 : 14 }}>
         {cards.map((c) => (
-          <button key={c.key} onClick={() => onOpen(c.key)} style={{ fontFamily: BRAND.sans, textAlign: "left", cursor: "pointer", padding: 15, color: BRAND.text, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)" }}>
-            <div style={{ width: 34, height: 34, borderRadius: 11, background: `color-mix(in srgb, ${c.color} 16%, transparent)`, display: "grid", placeItems: "center", marginBottom: 10 }}>
-              <NavIcon name={c.icon} size={18} color={c.color} />
+          <button key={c.key} onClick={() => onOpen(c.key)} className="glass" style={{ fontFamily: BRAND.sans, textAlign: "left", cursor: "pointer", padding: 14, color: BRAND.text }}>
+            <div style={{ width: 40, height: 40, borderRadius: BRAND.radiusControl, background: `color-mix(in srgb, ${c.color} 20%, transparent)`, display: "grid", placeItems: "center", marginBottom: 10 }}>
+              <NavIcon name={c.icon} size={20} color={c.color} />
             </div>
-            <div style={{ fontFamily: BRAND.display, color: BRAND.text, fontWeight: 700, fontSize: 14, letterSpacing: "-0.02em" }}>{c.title}</div>
-            <div style={{ color: c.alert ? BRAND.yellow : BRAND.muted, fontWeight: 500, fontSize: 11, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.sub}</div>
+            <div style={{ color: BRAND.text, fontWeight: 500, fontSize: 13 }}>{c.title}</div>
+            <div style={{ color: c.alert ? BRAND.yellow : BRAND.muted, fontWeight: 400, fontSize: 11, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.sub}</div>
           </button>
         ))}
       </div>

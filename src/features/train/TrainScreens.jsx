@@ -44,7 +44,6 @@ import { MuscleGroupTag, MovementPatternTag } from "./ExerciseTag.jsx";
 import { ExerciseDetailModal } from "./ExerciseDetailModal.jsx";
 import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
 import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
-import { HeroCard, ProgressBar, SegmentedControl } from "../../components/ui/DesignSystem.jsx";
 
 // Coach's own exercises. Last copy kept on the device so the library and
 // workout swaps still work offline.
@@ -737,14 +736,13 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const fStats = sessionStatsV2(finished);
     const pbs = detectSessionPBs(finished, logsBefore);
     return (
-      <div style={{ display: "grid", gap: 12 }}>
-        <HeroCard eyebrow="Session complete" value={finished.workoutName || "Workout done"} support={`Week ${finished.weekNum} · logged and saved`}
-          stats={[
-            { label: "Duration", value: fStats.durationSec ? fmtClock(fStats.durationSec) : "—" },
-            { label: "Volume", value: `${fStats.volume.toLocaleString()}kg` },
-            { label: "Sets", value: `${fStats.setsDone}/${fStats.setsTotal}` },
-          ]} />
-        <Card style={{ padding: isMobile ? 14 : 18, borderRadius: "var(--radius-card-v2)" }}>
+      <Card style={{ padding: isMobile ? 14 : 18 }}>
+        <div style={{ textAlign: "center", marginBottom: 14 }}><div style={{ fontSize: 30, fontWeight: 500, color: BRAND.gold }}>Session Complete</div><div style={{ color: BRAND.muted }}>{finished.workoutName} · Week {finished.weekNum}</div></div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginBottom: 14 }}>
+          <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12, textAlign: "center", overflow: "hidden" }}><div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>DURATION</div><div style={{ fontWeight: 500, fontSize: 20 }}>{fStats.durationSec ? fmtClock(fStats.durationSec) : "-"}</div></div>
+          <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12, textAlign: "center", overflow: "hidden" }}><div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>VOLUME</div><div style={{ fontWeight: 500, fontSize: 20 }}>{fStats.volume.toLocaleString()}kg</div></div>
+          <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12, textAlign: "center", overflow: "hidden" }}><div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>SETS</div><div style={{ fontWeight: 500, fontSize: 20 }}>{fStats.setsDone}/{fStats.setsTotal}</div></div>
+        </div>
         {pbs.length > 0 && <div style={{ background: BRAND.greenBg, border: `${BRAND.hairline} solid ${BRAND.green}`, borderRadius: BRAND.radiusCard, padding: 12, marginBottom: 14 }}><div style={{ color: BRAND.green, fontWeight: 500, marginBottom: 6 }}>Personal bests</div>{pbs.map((pb) => <div key={pb.name} style={{ fontWeight: 500 }}>{pb.name}: <span style={{ color: BRAND.green }}>{pb.detail}</span></div>)}</div>}
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, minmax(0, 1fr))", gap: 10, marginBottom: 10 }}>
           <Field label="Session RPE (1-10)" value={finished.sessionRpe} onChange={(v) => { const next = { ...finished, sessionRpe: v }; setFinished(next); onUpdate(next); }} />
@@ -756,8 +754,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         {/* Coach only: ask before using a session - never automatic (Nov 28 2026). */}
         {isCoach && updateClient && <div style={{ marginTop: 12 }}><UseSessionPrompt client={client} updateClient={updateClient} date={finished.date || isoDate(new Date())} /></div>}
         <Button onClick={() => onFinish(finished)} style={{ width: "100%", marginTop: 12 }}>Done</Button>
-        </Card>
-      </div>
+      </Card>
     );
   }
   // Coach-only (Nov 2026, Denis): clients follow the planned session and
@@ -836,8 +833,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Exercise {cur + 1} of {total}</div>
           <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", textAlign: "right" }}>{session.workoutName || workout?.name}</div>
         </div>
-        <div style={{ fontFamily: BRAND.display, fontSize: 27, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.05, marginTop: 6 }}>{effectiveName}</div>
-        <ProgressBar value={cur + 1} max={total} style={{ marginTop: 10 }} />
+        <div style={{ fontSize: 26, fontWeight: 500, textTransform: "uppercase", lineHeight: 1.05, marginTop: 6 }}>{effectiveName}</div>
         {fmtExerciseSummary(ex) && <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 4 }}>{fmtExerciseSummary(ex)}</div>}
         {exMeta?.muscleGroup && <div style={{ marginTop: 6 }}><MuscleGroupTag muscleGroup={exMeta.muscleGroup} needsReview={exMeta.needsReview} /></div>}
         {entry.substitutedName && <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 400, marginTop: 3 }}>Substituted for {entry.name}</div>}
@@ -852,7 +848,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       <SwapExercise entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(subbing ? null : entry.id)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
       </>
       )}
-      <Card style={{ display: "flex", alignItems: "center", gap: 14, borderRadius: "var(--radius-card-v2)" }}>
+      <Card style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <div style={{ position: "relative", width: 60, height: 60, flexShrink: 0 }}><svg width="60" height="60" style={{ transform: "rotate(-90deg)" }}><circle cx="30" cy="30" r="26" fill="none" stroke={BRAND.card2} strokeWidth="5" /><circle cx="30" cy="30" r="26" fill="none" stroke={BRAND.gold} strokeWidth="5" strokeLinecap="round" strokeDasharray={ringC} strokeDashoffset={ringC * (1 - restPct)} /></svg><div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 13, fontWeight: 500 }}>{rest && restLeft > 0 ? fmtClock(restLeft) : fmtClock(restTotal)}</div></div>
         <div style={{ flex: 1 }}><div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Rest timer</div>
           <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
@@ -955,11 +951,13 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen }) 
         <div style={{ display: "flex", justifyContent: "space-between", color: BRAND.dim, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 6 }}>
           <span>This week</span><span>{done} of {training.length}</span>
         </div>
-        <ProgressBar value={done} max={training.length || 1} height={8} />
+        <div style={{ height: 4, background: BRAND.card2, borderRadius: 3, overflow: "hidden" }}>
+          <div style={{ height: "100%", width: `${training.length ? (done / training.length) * 100 : 0}%`, background: BRAND.gold }} />
+        </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: isMobile ? 4 : 6 }}>
         {weekDaysList.map((d) => (
-          <button key={d.key} onClick={() => onOpen(d)} style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${dayBorder(d)}`, borderRadius: "var(--radius-control-v2)", padding: "8px 3px", minHeight: 88, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, cursor: "pointer", minWidth: 0 }}>
+          <button key={d.key} onClick={() => onOpen(d)} style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${dayBorder(d)}`, borderRadius: BRAND.radiusControl, padding: "8px 3px", minHeight: 88, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, cursor: "pointer", minWidth: 0 }}>
             <div style={{ color: BRAND.dim, fontSize: 9, fontWeight: 500 }}>{DOW_LETTER[d.dow - 1]}</div>
             <div style={{ fontSize: 14, fontWeight: 500, color: d.state === "today" ? BRAND.gold : BRAND.text }}>{d.date.getDate()}</div>
             <DayPill day={d} compact />
@@ -975,17 +973,17 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen }) 
 export function DaySection({ title, days, onOpen }) {
   return (
     <div>
-      <div style={{ fontFamily: BRAND.display, color: BRAND.text, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 8 }}>{title}</div>
+      <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>{title}</div>
       {days.map((d) => {
         const stats = d.session?.status === "completed" ? sessionStatsV2(d.session) : null;
         return (
-          <button key={d.key} onClick={() => onOpen(d)} style={{ width: "100%", textAlign: "left", background: d.isRest ? "transparent" : BRAND.card, border: `${BRAND.hairline} ${d.isRest ? "dashed" : "solid"} ${dayBorder(d)}`, borderRadius: "var(--radius-card-v2)", padding: 15, marginBottom: 8, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+          <button key={d.key} onClick={() => onOpen(d)} style={{ width: "100%", textAlign: "left", background: d.isRest ? "transparent" : BRAND.card, border: `${BRAND.hairline} ${d.isRest ? "dashed" : "solid"} ${dayBorder(d)}`, borderRadius: BRAND.radiusCard, padding: 13, marginBottom: 8, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
             <div style={{ width: 38, textAlign: "center", flexShrink: 0 }}>
               <div style={{ color: BRAND.dim, fontSize: 9, fontWeight: 500 }}>{DOW_LABEL[d.dow - 1].toUpperCase()}</div>
               <div style={{ fontSize: 16, fontWeight: 500, color: d.state === "today" ? BRAND.gold : BRAND.text }}>{d.date.getDate()}</div>
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontFamily: BRAND.display, fontWeight: 700, fontSize: 15, letterSpacing: "-0.02em", color: d.isRest ? BRAND.muted : BRAND.text }}>{d.isRest ? "Rest day" : d.workout.name}</div>
+              <div style={{ fontWeight: 500, fontSize: 15, color: d.isRest ? BRAND.muted : BRAND.text }}>{d.isRest ? "Rest day" : d.workout.name}</div>
               <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 2 }}>
                 {d.isRest
                   ? (d.note || "Recovery")
@@ -1149,18 +1147,28 @@ export function DayDetail({ day, onBack, onStart, canStart }) {
     return (
       <div style={{ display: "grid", gap: 14 }}>
         <Button variant="ghost" onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px" }}>‹ Back</Button>
-        <HeroCard eyebrow={day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-          value="Rest day" support={day.note || "No session scheduled. Recover well."} />
+        <Card>
+          <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>
+            {day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+          </div>
+          <div style={{ fontSize: 24, fontWeight: 500, marginTop: 4 }}>Rest day</div>
+          <div style={{ color: BRAND.muted, fontSize: 14, marginTop: 10, lineHeight: 1.5 }}>{day.note || "No session scheduled. Recover well."}</div>
+        </Card>
       </div>
     );
   }
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <Button variant="ghost" onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px" }}>‹ Back</Button>
-      <HeroCard eyebrow={`${day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · Week ${day.weekNum}`}
-        value={day.workout.name} support={day.workout.note || `${exerciseCountOf(day.workout)} exercises planned`}
-        stats={[{ label: "Exercises", value: String(exerciseCountOf(day.workout)) }, { label: "Week", value: String(day.weekNum) }, { label: "Status", value: day.state === "in_progress" ? "Started" : day.state === "completed" ? "Done" : "Planned" }]} />
-      <Card style={{ borderRadius: "var(--radius-card-v2)" }}>
+      <Card>
+        <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>
+          {day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · Week {day.weekNum}
+        </div>
+        <div style={{ fontSize: 24, fontWeight: 500, marginTop: 4 }}>{day.workout.name}</div>
+        <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 3 }}>{exerciseCountOf(day.workout)} exercises</div>
+        {day.workout.note && <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 8 }}>{day.workout.note}</div>}
+      </Card>
+      <Card>
         {(day.workout.blocks || []).map((b, bi) => (b.exercises || []).map((ex, ei) => {
           const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap });
           return (
@@ -1246,19 +1254,10 @@ export function ProgramTab({ client, updateClient, isCoach }) {
   const todayISO = isoDate(new Date());
   return (
     <div style={{ display: "grid", gap: isMobile ? 10 : 14 }}>
-      {!isCoach && program ? (
-        <HeroCard eyebrow="Train" value={program.goal || "Your program"}
-          support={`${program.weeks?.length || 0} weeks${program.startDate ? ` · starts ${program.startDate}` : ""}`}
-          stats={[
-            { label: "Week", value: `${weekNum}/${program.weeks.length}` },
-            { label: "Done", value: String(days.filter((d) => d.state === "completed").length) },
-            { label: "Sessions", value: String(days.filter((d) => !d.isRest).length) },
-          ]} />
-      ) : (
-      <Card style={{ padding: isMobile ? 12 : 16, borderRadius: "var(--radius-card-v2)" }}>
+      <Card style={{ padding: isMobile ? 12 : 16 }}>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto", gap: 10, alignItems: "center" }}>
           <div>
-            <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 700, letterSpacing: "-0.03em" }}>{program ? `${client.name}'s Program` : "No program yet"}</div>
+            <div style={{ fontSize: 22, fontWeight: 500 }}>{program ? `${client.name}'s Program` : "No program yet"}</div>
             {program && <div style={{ color: BRAND.muted, fontSize: 13 }}>{program.goal} · {program.weeks?.length || 0} weeks{program.startDate ? ` · starts ${program.startDate}` : ""}</div>}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1268,8 +1267,7 @@ export function ProgramTab({ client, updateClient, isCoach }) {
           </div>
         </div>
       </Card>
-      )}
-      {!program && <Card style={{ borderRadius: "var(--radius-card-v2)" }}><div style={{ color: BRAND.muted }}>{isCoach ? "No program assigned. Click Build Program to design one." : "Your coach hasn't assigned a program yet."}</div></Card>}
+      {!program && <Card><div style={{ color: BRAND.muted }}>{isCoach ? "No program assigned. Click Build Program to design one." : "Your coach hasn't assigned a program yet."}</div></Card>}
       {program && openDay && (
         openDay.state === "completed"
           ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => setOpenKey(null)} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
@@ -1281,7 +1279,10 @@ export function ProgramTab({ client, updateClient, isCoach }) {
             <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>
               Week {weekNum} of {program.weeks.length}
             </div>
-            <SegmentedControl options={[{ key: "week", label: "Week" }, { key: "month", label: "Month" }]} value={mode} onChange={setMode} style={{ minWidth: 150 }} />
+            <div style={{ display: "flex", gap: 6 }}>
+              <Button variant={mode === "week" ? "gold" : "dark"} onClick={() => setMode("week")} style={{ fontSize: 12, padding: "7px 14px" }}>Week</Button>
+              <Button variant={mode === "month" ? "gold" : "dark"} onClick={() => setMode("month")} style={{ fontSize: 12, padding: "7px 14px" }}>Month</Button>
+            </div>
           </div>
           {mode === "week"
             ? <ProgramWeekView program={program} days={days} weekNum={weekNum} setWeekNum={setWeekNum} onOpen={(d) => setOpenKey(d.key)} />
