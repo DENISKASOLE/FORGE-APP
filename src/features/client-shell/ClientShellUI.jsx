@@ -5,7 +5,7 @@ import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
-import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
+import { ThemePicker } from "../../components/ui/ThemePicker.jsx";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { useIsMobile } from "../../lib/browser.js";
@@ -156,8 +156,8 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0 }) {
         {tabs.map((item, i) => {
           const active = i === activeIndex;
           return (
-            <button key={item.key} onClick={() => setTab(item.key)} aria-current={active ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? BRAND.gold : BRAND.muted }}>
-              {item.key === "me_hub" ? <NavAvatar client={client} unread={unread} active={active} /> : <NavIcon name={item.icon} size={22} color={active ? BRAND.gold : BRAND.muted} />}
+            <button key={item.key} onClick={() => setTab(item.key)} aria-current={active ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? BRAND.active : BRAND.muted }}>
+              {item.key === "me_hub" ? <NavAvatar client={client} unread={unread} active={active} /> : <NavIcon name={item.icon} size={22} color={active ? BRAND.active : BRAND.muted} />}
               <span style={{ fontSize: 11, fontWeight: active ? 600 : 500, whiteSpace: "nowrap" }}>{item.label}</span>
             </button>
           );
@@ -170,7 +170,7 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0 }) {
 function NavAvatar({ client, unread, active }) {
   const photoUrl = usePhotoUrl(client?.photo);
   return (
-    <span style={{ position: "relative", width: 24, height: 24, borderRadius: "50%", border: `1.5px solid ${active ? BRAND.gold : "transparent"}`, background: photoUrl ? BRAND.card2 : (client?.color || BRAND.card2), color: inkOn(client?.color || "#888"), display: "grid", placeItems: "center", fontSize: 10, fontWeight: 700, boxSizing: "border-box" }}>
+    <span style={{ position: "relative", width: 24, height: 24, borderRadius: "50%", border: `1.5px solid ${active ? BRAND.active : "transparent"}`, background: photoUrl ? BRAND.card2 : (client?.color || BRAND.card2), color: inkOn(client?.color || "#888"), display: "grid", placeItems: "center", fontSize: 10, fontWeight: 700, boxSizing: "border-box" }}>
       <span style={{ width: "100%", height: "100%", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center" }}>
         {photoUrl ? <img src={photoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (client?.avatar || client?.name?.[0] || "?")}
       </span>
@@ -183,7 +183,7 @@ function NavAvatar({ client, unread, active }) {
 export function MeAvatarButton({ client, unread = 0, onClick, size = 42 }) {
   const photoUrl = usePhotoUrl(client?.photo);
   return (
-    <button onClick={onClick} aria-label={unread ? `Me, ${unread} unread messages` : "Me"} style={{ position: "relative", width: size, height: size, borderRadius: "50%", padding: 0, border: `2px solid ${BRAND.gold}`, background: photoUrl ? BRAND.card2 : (client?.color || BRAND.card2), color: inkOn(client?.color), cursor: "pointer", flexShrink: 0, display: "grid", placeItems: "center", fontFamily: BRAND.display, fontWeight: 600, fontSize: size * 0.4 }}>
+    <button onClick={onClick} aria-label={unread ? `Me, ${unread} unread messages` : "Me"} style={{ position: "relative", width: size, height: size, borderRadius: "50%", padding: 0, border: `2px solid ${BRAND.hero}`, background: photoUrl ? BRAND.card2 : (client?.color || BRAND.card2), color: inkOn(client?.color), cursor: "pointer", flexShrink: 0, display: "grid", placeItems: "center", fontFamily: BRAND.display, fontWeight: 600, fontSize: size * 0.4 }}>
       <span style={{ width: "100%", height: "100%", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center" }}>
         {photoUrl ? <img src={photoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (client?.avatar || client?.name?.[0] || "?")}
       </span>
@@ -263,8 +263,9 @@ export function ClientSettingsModal({ client, onClose }) {
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
           <SettingsSection label="Appearance">
             <div style={{ padding: "12px 14px" }}>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 12, fontWeight: 500, color: BRAND.text, marginBottom: 10 }}>Theme</div>
-              <ThemeToggle />
+              <div style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: 700, color: BRAND.text }}>Theme</div>
+              <div style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, margin: "3px 0 12px" }}>Applies instantly on this device.</div>
+              <ThemePicker />
             </div>
           </SettingsSection>
           <SettingsSection label="Account">
