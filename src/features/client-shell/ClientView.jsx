@@ -33,7 +33,7 @@ import { QuickLogMenu } from "../quicklog/QuickLogMenu.jsx";
 import { HomeDaily } from "../home/HomeDaily.jsx";
 import { useEdgeSwipeBack, useTabScrollMemory } from "../../lib/gestures.js";
 import { CoachSidebarShell } from "../coach/CoachSidebarShell.jsx";
-import { inkOn } from "../../lib/colorUtils.js";
+import { HeroCard } from "../../components/ui/DesignSystem.jsx";
 
 // `tab`/`setTab` are optionally controlled: pass them (e.g. from a router
 // route) to drive navigation externally, or omit them to fall back to
@@ -116,32 +116,50 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
         <header style={{ borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "8px 10px" : 14, display: "flex", gap: 9, alignItems: "center", position: "sticky", top: 0, background: "color-mix(in srgb, var(--page) 96%, transparent)", backdropFilter: "blur(16px)", zIndex: 80, maxWidth: "100%", overflow: "hidden" }}>
           <Button variant="ghost" onClick={back} style={{ padding: isMobile ? "8px 10px" : undefined }}>Back</Button>
           <ClientAvatar client={client} size={isMobile ? 44 : 56} />
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 19 : 23, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div><div style={{ color: client.color, fontWeight: 500, fontSize: 12 }}>{client.goals?.join(" + ") || client.goal}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 17 : 19, fontWeight: 700, letterSpacing: "-0.03em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div><div style={{ color: BRAND.muted, fontWeight: 600, fontSize: 11.5 }}>{client.goals?.join(" + ") || client.goal}</div></div>
           <Button variant="red" onClick={delClient} style={{ padding: isMobile ? "8px 10px" : undefined }}>Delete</Button>
         </header>
         <InjuryBanner client={client} />
         <main style={{ width: "100%", maxWidth: isMobile ? 430 : isDesktop ? 1180 : 960, margin: "0 auto", padding: isMobile ? "6px 8px 12px" : 16, boxSizing: "border-box", overflowX: "hidden" }}>
+          {tab === "profile" && (
+            <div style={{ marginBottom: 12 }}>
+              <HeroCard
+                eyebrow={isOnline ? "Online client" : "In-person client"}
+                value={client.name}
+                support={client.goals?.join(" + ") || client.goal || "General Fitness"}
+                stats={[
+                  { label: "Sessions", value: sessionsSub(client).split(" · ")[0] },
+                  { label: "Payment", value: paymentStatus(client).label },
+                  { label: "Age / weight", value: `${client.age || "—"} yrs · ${client.weight || "—"}kg` },
+                ]}
+              />
+            </div>
+          )}
           <div style={{
             display: "flex",
-            gap: isMobile ? 6 : 8,
+            gap: 3,
             flexWrap: isDesktop ? "wrap" : "nowrap",
             overflowX: isDesktop ? "visible" : "auto",
             marginBottom: isMobile ? 8 : 14,
-            padding: isMobile ? "2px 0 6px" : "0 0 6px",
+            padding: 3,
+            background: "var(--seg-track)",
+            borderRadius: 13,
             WebkitOverflowScrolling: "touch",
             scrollbarWidth: "none",
           }}>
             {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{
+              fontFamily: BRAND.sans,
               minWidth: isMobile ? 64 : 96,
-              height: isMobile ? 34 : 48,
-              borderRadius: 999,
-              border: `${BRAND.hairline} solid ${tab === k ? client.color : BRAND.line}`,
-              background: tab === k ? client.color : BRAND.card2,
-              color: tab === k ? inkOn(client.color) : BRAND.text,
-              fontSize: isMobile ? 11 : 14,
-              fontWeight: 500,
+              height: isMobile ? 34 : 40,
+              borderRadius: 10,
+              border: "none",
+              background: tab === k ? "var(--accent)" : "transparent",
+              color: tab === k ? "#fff" : BRAND.muted,
+              fontSize: isMobile ? 11 : 12.5,
+              fontWeight: 800,
               whiteSpace: "nowrap",
-              flex: "0 0 auto",
+              flex: isDesktop ? "1 1 auto" : "0 0 auto",
+              cursor: "pointer",
             }}>{l}</button>)}
           </div>
           {content}

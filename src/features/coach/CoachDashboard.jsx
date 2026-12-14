@@ -4,11 +4,10 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle, textareaStyle } from "../../components/ui/Field.jsx";
-import { Mini } from "../../components/ui/Mini.jsx";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
 import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
-import { HeroCard, SectionCard, ListRow, KpiRow, InsightCard } from "../../components/ui/DesignSystem.jsx";
+import { HeroCard, SectionCard, ListRow, KpiRow, InsightCard, SegmentedControl, ProgressBar } from "../../components/ui/DesignSystem.jsx";
 import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { useIsMobile } from "../../lib/browser.js";
@@ -265,42 +264,46 @@ export function NotificationsTab({ notifications, selectClient }) {
   const [handled, setHandled] = useState(() => new Set());
   const [filter, setFilter] = useState("all");
   const unhandled = notifications.filter((n) => !handled.has(n.id));
+  const urgent = unhandled.filter((n) => n.severity === 0).length;
   const shown = filter === "unhandled" ? unhandled : filter === "handled" ? notifications.filter((n) => handled.has(n.id)) : notifications;
   function markHandled(id) { setHandled((s) => new Set(s).add(id)); }
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text }}>Alerts</div>
-        {unhandled.length > 0 && <div style={{ background: BRAND.redBg, border: "1px solid rgba(220,80,70,0.25)", borderRadius: 20, padding: "4px 10px", fontFamily: BRAND.sans, fontWeight: 700, fontSize: 11, color: BRAND.red }}>{unhandled.length} unhandled</div>}
-      </div>
-      <div style={{ display: "flex", gap: 6 }}>
-        {[["all", "All"], ["unhandled", "Unhandled"], ["handled", "Handled"]].map(([k, label]) => (
-          // BRAND.gold is var(--accent) = white in dark mode, so "#fff" text
-          // on it made the selected filter unreadable. btnInk is the ink
-          // token meant to sit on an accent fill.
-          <button key={k} onClick={() => setFilter(k)} style={{ background: filter === k ? BRAND.gold : BRAND.card, color: filter === k ? BRAND.btnInk : BRAND.muted, border: filter === k ? "none" : `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 20, padding: "6px 14px", fontFamily: BRAND.sans, fontWeight: filter === k ? 600 : 500, fontSize: 11, cursor: "pointer" }}>{label}</button>
-        ))}
-      </div>
-      {shown.length === 0 && <Card><div style={{ color: BRAND.muted }}>{filter === "unhandled" ? "You're all caught up. No unhandled alerts." : "Nothing here."}</div></Card>}
-      <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(320px,1fr))" : "minmax(0,1fr)", gap: 12 }}>
+      <HeroCard
+        eyebrow="Alerts"
+        value={unhandled.length ? `${unhandled.length} waiting` : "All clear"}
+        support={unhandled.length ? `${urgent ? `${urgent} urgent · ` : ""}Highest priority first. Open a client or mark handled as you go.` : "Nothing needs you right now. New alerts land here first."}
+        stats={[
+          { label: "Unhandled", value: String(unhandled.length) },
+          { label: "Urgent", value: String(urgent) },
+          { label: "Handled", value: String(handled.size) },
+        ]}
+      />
+      <SegmentedControl
+        options={[{ key: "all", label: "All" }, { key: "unhandled", label: "Unhandled" }, { key: "handled", label: "Handled" }]}
+        value={filter}
+        onChange={setFilter}
+      />
+      {shown.length === 0 && (
+        <SectionCard title={filter === "unhandled" ? "You're all caught up" : "Nothing here"} sub={filter === "unhandled" ? "No unhandled alerts." : "No alerts in this view."} />
+      )}
+      <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(320px,1fr))" : "minmax(0,1fr)", gap: 12, alignItems: "start" }}>
       {shown.map((n) => {
         const tone = notifTone(n);
         const isHandled = handled.has(n.id);
         return (
-          <div key={n.id} style={{ background: tone.bg, border: `1px solid ${tone.border}`, borderRadius: 16, padding: "13px 14px", opacity: isHandled ? 0.55 : 1 }}>
-            <div style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 10 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 11, background: tone.bg, display: "grid", placeItems: "center", flexShrink: 0, fontSize: 18 }}>{NOTIF_ICONS[n.type]}</div>
+          <div key={n.id} style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", padding: 15, opacity: isHandled ? 0.55 : 1, boxSizing: "border-box" }}>
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 12 }}>
+              <div style={{ width: 34, height: 34, borderRadius: 11, background: tone.bg, display: "grid", placeItems: "center", flexShrink: 0, fontSize: 16 }}>{NOTIF_ICONS[n.type]}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 13, color: BRAND.text }}>{n.client.name}</div>
-                <div style={{ fontFamily: BRAND.sans, fontWeight: 400, fontSize: 11, color: BRAND.muted, marginTop: 4, lineHeight: 1.4 }}>{n.text}</div>
+                <div style={{ fontFamily: BRAND.display, fontWeight: 700, fontSize: 14, letterSpacing: "-0.02em", color: BRAND.text }}>{n.client.name}</div>
+                <div style={{ fontWeight: 500, fontSize: 11.5, color: BRAND.muted, marginTop: 3, lineHeight: 1.5 }}>{n.text}</div>
               </div>
+              {n.severity === 0 && !isHandled && <span style={{ background: BRAND.redBg, color: BRAND.red, borderRadius: 999, padding: "5px 8px", fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" }}>Urgent</span>}
             </div>
             <div style={{ display: "flex", gap: 7 }}>
-              {/* btnInk rather than #fff: these tone colours are light tints
-                  in dark mode (#FFC94A, #FF6B61...), where white text barely
-                  reads. btnInk inverts with the theme and works on all five. */}
-              <button onClick={() => selectClient(n.client)} style={{ flex: 1, background: tone.fg, border: "none", borderRadius: 10, padding: 9, fontFamily: BRAND.sans, fontWeight: 600, fontSize: 11, color: BRAND.btnInk, cursor: "pointer" }}>Open Client</button>
-              {!isHandled && <button onClick={() => markHandled(n.id)} style={{ flex: 1, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 10, padding: 9, fontFamily: BRAND.sans, fontWeight: 500, fontSize: 11, color: BRAND.muted, cursor: "pointer" }}>Mark Handled</button>}
+              <button onClick={() => selectClient(n.client)} style={{ flex: 1, background: "var(--accent)", border: "none", borderRadius: 15, padding: 11, fontFamily: BRAND.sans, fontWeight: 800, fontSize: 12, color: "#fff", cursor: "pointer" }}>Open client</button>
+              {!isHandled && <button onClick={() => markHandled(n.id)} style={{ flex: 1, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: 11, fontFamily: BRAND.sans, fontWeight: 700, fontSize: 12, color: BRAND.muted, cursor: "pointer" }}>Mark handled</button>}
             </div>
           </div>
         );
@@ -318,24 +321,39 @@ export function CoachPaymentsScreen({ clients, selectClient, onBack }) {
   const overdue = withDue.filter((c) => !c.paymentPaid && daysUntil(c.paymentDueDate) < 0).length;
   const dueSoon = withDue.filter((c) => !c.paymentPaid && daysUntil(c.paymentDueDate) >= 0 && daysUntil(c.paymentDueDate) <= 5).length;
   const paid = withDue.filter((c) => c.paymentPaid).length;
-  return <div style={{ display: "grid", gap: 14 }}>
+  const needsChase = overdue + dueSoon;
+  return <div style={{ display: "grid", gap: 12 }}>
     <Button variant="ghost" onClick={onBack} style={{ padding: "8px 14px", justifySelf: "start" }}>‹ Back</Button>
-    <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Payments</div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10 }}>
-      <Mini label="Overdue" value={String(overdue)} color={overdue ? BRAND.yellow : BRAND.text} />
-      <Mini label="Due soon" value={String(dueSoon)} color={dueSoon ? BRAND.yellow : BRAND.text} />
-      <Mini label="Paid" value={String(paid)} color={BRAND.green} />
-    </div>
-    <Card>
-      <div style={{ fontWeight: 500, fontSize: 16, marginBottom: 4 }}>By client</div>
-      {sorted.length === 0 && <div style={{ color: BRAND.muted }}>No payment dates set yet. Add a due date on a client to track it here.</div>}
-      <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(280px,1fr))" : "minmax(0,1fr)", columnGap: 20 }}>
-      {sorted.map((c) => { const st = paymentStatus(c); return <div key={c.id} onClick={() => selectClient(c)} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, paddingTop: 10, marginTop: 10, cursor: "pointer" }}>
-        <div><div style={{ fontWeight: 500 }}>{c.name}</div><div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500 }}>{c.paymentDueDate}</div></div>
-        <div style={{ color: st.color, fontWeight: 500, fontSize: 13, textAlign: "right" }}>{st.label}</div>
-      </div>; })}
+    <HeroCard
+      eyebrow="Payments"
+      value={needsChase ? `${needsChase} to chase` : "All paid up"}
+      support={withDue.length ? `${paid} of ${withDue.length} tracked client${withDue.length === 1 ? " is" : "s are"} paid. Overdue first, then due soon.` : "No payment dates set yet. Add a due date on a client to track it here."}
+      stats={[
+        { label: "Overdue", value: String(overdue) },
+        { label: "Due soon", value: String(dueSoon) },
+        { label: "Paid", value: String(paid) },
+      ]}
+    />
+    {overdue > 0 && <InsightCard>{overdue} payment{overdue === 1 ? " is" : "s are"} overdue. Online clients lock out 5 days after the due date — chase these first.</InsightCard>}
+    <SectionCard title="By client" sub="Tap a client to open their profile" pill={withDue.length ? `${withDue.length} tracked` : undefined}>
+      {sorted.length === 0 && <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 8 }}>No payment dates set yet. Add a due date on a client to track it here.</div>}
+      <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(280px,1fr))" : "minmax(0,1fr)", columnGap: 24, marginTop: 4 }}>
+      {sorted.map((c, i) => { const st = paymentStatus(c); return (
+        <ListRow
+          key={c.id}
+          icon={initials(c.name)}
+          iconBg={st.color === BRAND.red ? BRAND.redBg : st.color === BRAND.green ? BRAND.greenBg : BRAND.yellowBg}
+          iconColor={st.color}
+          title={c.name}
+          sub={`Due ${c.paymentDueDate}`}
+          value={st.label}
+          valueColor={st.color}
+          onClick={() => selectClient(c)}
+          last={!isDesktop && i === sorted.length - 1}
+        />
+      ); })}
       </div>
-    </Card>
+    </SectionCard>
   </div>;
 }
 export function CoachBroadcastScreen({ clients, refresh, onBack }) {
@@ -449,13 +467,17 @@ export function CoachAutomationsScreen({ user, onBack }) {
 
 export function CoachToolsTab({ onOpen }) {
   const isMobile = useIsMobile(520);
-  return <div style={{ display: "grid", gap: 14 }}>
-    <div><div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em" }}>Tools</div><div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>Everything you run your coaching with</div></div>
-    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fit,minmax(150px,1fr))", gap: isMobile ? 12 : 14 }}>
-      {TOOLS.map((t) => <button key={t.key} onClick={() => onOpen(t.key)} className="glass" style={{ fontFamily: BRAND.sans, textAlign: "left", cursor: "pointer", padding: 14, color: BRAND.text }}>
-        <div style={{ width: 34, height: 34, borderRadius: BRAND.radiusControl, background: `color-mix(in srgb, ${t.color} 18%, transparent)`, display: "grid", placeItems: "center", marginBottom: 10 }}><CoachIcon name={t.icon} size={18} color={t.color} /></div>
-        <div style={{ color: BRAND.text, fontSize: 13, fontWeight: 500 }}>{t.name}</div>
-        <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 400, marginTop: 3 }}>{t.meta}</div>
+  return <div style={{ display: "grid", gap: 12 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+      <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>Tools</div>
+      <span style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontSize: 11, fontWeight: 800, color: BRAND.text, whiteSpace: "nowrap" }}>{TOOLS.length} tools</span>
+    </div>
+    <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: -6 }}>Everything you run your coaching with</div>
+    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
+      {TOOLS.map((t) => <button key={t.key} onClick={() => onOpen(t.key)} style={{ fontFamily: BRAND.sans, textAlign: "left", cursor: "pointer", padding: 15, color: BRAND.text, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", boxSizing: "border-box", minWidth: 0 }}>
+        <div style={{ width: 34, height: 34, borderRadius: 11, background: `color-mix(in srgb, ${t.color} 18%, transparent)`, display: "grid", placeItems: "center", marginBottom: 10 }}><CoachIcon name={t.icon} size={18} color={t.color} /></div>
+        <div style={{ fontFamily: BRAND.display, color: BRAND.text, fontSize: 14, fontWeight: 700, letterSpacing: "-0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</div>
+        <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, marginTop: 3, lineHeight: 1.45 }}>{t.meta}</div>
       </button>)}
     </div>
   </div>;
@@ -723,40 +745,43 @@ export function CoachAnalytics({ clients, selectClient, onBack }) {
     .map((c) => ({ client: c, adherence: overallAdherence(c.program, c.trainingLogs), last: lastSessionOf(c) }))
     .sort((a, b) => (a.adherence.pct || 0) - (b.adherence.pct || 0));
   return (
-    <div style={{ display: "grid", gap: 14 }}>
+    <div style={{ display: "grid", gap: 12 }}>
       <Button variant="ghost" onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px" }}>‹ Back</Button>
-      <div>
-        <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Analytics</div>
-        <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>Client activity, last 8 weeks</div>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3,minmax(0,1fr))" : "repeat(auto-fit,minmax(130px,1fr))", gap: 10 }}>
-        <Mini label="Sessions" value={String(total)} />
-        <Mini label="Avg adherence" value={adherence != null ? `${adherence}%` : "-"} color={BRAND.green} />
-        <Mini label="Going cold" value={String(cold.length)} color={cold.length > 0 ? BRAND.yellow : BRAND.text} />
-        <Mini label="PBs this month" value={String(pbsThisMonth)} color={BRAND.blue} />
-        <Mini label="Payments overdue" value={String(overduePayments)} color={overduePayments > 0 ? BRAND.yellow : BRAND.text} />
-      </div>
+      <HeroCard
+        eyebrow="Analytics · last 8 weeks"
+        value={`${total} sessions`}
+        support={`Completed across ${clients.length} client${clients.length === 1 ? "" : "s"}${cold.length ? ` · ${cold.length} going cold` : " · nobody going cold"}.`}
+        stats={[
+          { label: "Adherence", value: adherence != null ? `${adherence}%` : "—" },
+          { label: "PBs this month", value: String(pbsThisMonth) },
+          { label: "Overdue", value: String(overduePayments) },
+        ]}
+      />
+      <KpiRow columns={isMobile ? 2 : 4} items={[
+        { label: "Sessions", value: String(total), delta: "Last 8 weeks" },
+        { label: "Avg adherence", value: adherence != null ? `${adherence}%` : "—", delta: adherence != null ? "Program average" : "No program data yet" },
+        { label: "Going cold", value: String(cold.length), delta: cold.length ? "7+ days quiet" : "All active", deltaTone: cold.length ? "warn" : "good" },
+        { label: "Payments overdue", value: String(overduePayments), delta: overduePayments ? "Chase first" : "All paid up", deltaTone: overduePayments ? "warn" : "good" },
+      ]} />
       <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "1fr 1fr" : "minmax(0,1fr)", gap: 14, alignItems: "start" }}>
-      <div>
-        <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>Sessions completed per week</div>
-        <Card style={{ padding: 16 }}>
+      <SectionCard title="Sessions per week" sub="Completed, last 8 weeks" pill={weeks.length ? `${weeks[weeks.length - 1].count} this week` : undefined}>
+          <div style={{ marginTop: 12 }}>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 110 }}>
             {weeks.map((w, i) => {
               const isLast = i === weeks.length - 1;
               return (
                 <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: 4 }}>
-                  <div style={{ color: isLast ? BRAND.text : BRAND.dim, fontSize: 10, fontWeight: 500 }}>{w.count}</div>
-                  <div style={{ width: "100%", height: `${Math.max(3, (w.count / maxWeek) * 70)}%`, background: isLast ? BRAND.green : BRAND.lineSoft, borderRadius: "4px 4px 0 0" }} />
+                  <div style={{ fontFamily: BRAND.display, color: isLast ? BRAND.text : BRAND.dim, fontSize: 11, fontWeight: 700 }}>{w.count}</div>
+                  <div style={{ width: "100%", height: `${Math.max(3, (w.count / maxWeek) * 70)}%`, background: isLast ? "var(--accent)" : "var(--chip)", borderRadius: "6px 6px 0 0" }} />
                   <div style={{ color: BRAND.dim, fontSize: 9, fontWeight: 400 }}>{isLast ? "Now" : `-${weeks.length - 1 - i}`}</div>
                 </div>
               );
             })}
           </div>
-        </Card>
-      </div>
-      <div>
-        <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>Adherence by client · lowest first</div>
-        <Card style={{ padding: 16 }}>
+          </div>
+      </SectionCard>
+      <SectionCard title="Adherence by client" sub="Lowest first — tap to open">
+          <div style={{ marginTop: 4 }}>
           {rows.length === 0 && <div style={{ color: BRAND.muted, fontSize: 13 }}>No clients yet.</div>}
           {rows.map(({ client, adherence: a, last }, i) => {
             const pct = a.total ? a.pct : 0;
@@ -770,14 +795,12 @@ export function CoachAnalytics({ clients, selectClient, onBack }) {
                     {a.total ? `${pct}%` : "No program"}{days !== null ? ` · ${days}d ago` : ""}
                   </span>
                 </div>
-                <div style={{ height: 4, background: BRAND.lineSoft, borderRadius: 3, overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${pct}%`, background: warn ? BRAND.yellow : BRAND.green }} />
-                </div>
+                <ProgressBar value={pct} color={warn ? BRAND.yellow : BRAND.green} height={8} />
               </div>
             );
           })}
-        </Card>
-      </div>
+          </div>
+      </SectionCard>
       </div>
     </div>
   );
@@ -938,7 +961,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
     <div style={{ display: "grid", gap: 14 }}>
       <div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <div onClick={secretTap} style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent" }}>Clients</div>
+          <div onClick={secretTap} style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text, userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent" }}>Clients</div>
           {privateOn && (
             <button type="button" aria-label="Lock" title="Hide online clients" onClick={() => { setPrivateUnlocked(false); setClientTypeFilter("1:1"); }}
               style={{ width: 36, height: 36, borderRadius: 999, border: `${BRAND.hairline} solid ${BRAND.line}`, background: BRAND.card2, color: BRAND.muted, display: "grid", placeItems: "center", cursor: "pointer" }}>
@@ -946,12 +969,21 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
             </button>
           )}
         </div>
-        <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>{filtered.length} {typeFilter === "1:1" ? "in-person" : "online"}</div>
+        <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 3 }}>{filtered.length} {typeFilter === "1:1" ? "in-person" : "online"}</div>
       </div>
-      {privateOn && <div style={{ display: "flex", gap: 8, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: 4 }}>
-        <button onClick={() => setClientTypeFilter("1:1")} style={{ fontFamily: BRAND.sans, flex: 1, padding: "10px 0", borderRadius: 999, border: "none", background: clientTypeFilter === "1:1" ? BRAND.btnBg : "transparent", color: clientTypeFilter === "1:1" ? BRAND.btnInk : BRAND.muted, fontWeight: 500, fontSize: 13, cursor: "pointer" }}>In-Person</button>
-        <button onClick={() => setClientTypeFilter("Online")} style={{ fontFamily: BRAND.sans, flex: 1, padding: "10px 0", borderRadius: 999, border: "none", background: clientTypeFilter === "Online" ? BRAND.btnBg : "transparent", color: clientTypeFilter === "Online" ? BRAND.btnInk : BRAND.muted, fontWeight: 500, fontSize: 13, cursor: "pointer" }}>Online</button>
-      </div>}
+      {(() => { const stats = coachStats(clients); const flaggedCount = stats.cold.length; return (
+        <HeroCard
+          eyebrow={typeFilter === "1:1" ? "In-person clients" : "Online clients"}
+          value={String(filtered.length)}
+          support={flaggedCount ? `${flaggedCount} client${flaggedCount === 1 ? " has" : "s have"} not logged a session in 7+ days.` : "Nobody flagged cold this week."}
+          stats={[
+            { label: "Showing", value: String(filtered.length) },
+            { label: "Adherence", value: stats.adherence != null ? `${stats.adherence}%` : "—" },
+            { label: "Flagged", value: String(flaggedCount) },
+          ]}
+        />
+      ); })()}
+      {privateOn && <SegmentedControl options={[{ key: "1:1", label: "In-Person" }, { key: "Online", label: "Online" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto auto", gap: 10 }}>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients..." style={inputStyle()} />
         <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={inputStyle({ width: "auto" })}>
@@ -969,19 +1001,11 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       }}>
         {sorted.map((c, i) => <ClientCard key={c.id} client={c} onClick={() => selectClient(c)} index={i} />)}
       </div>
-      {filtered.length === 0 && <Card><div style={{ color: BRAND.muted }}>No {typeFilter === "1:1" ? "in-person" : "online"} clients{query ? " match that search" : " yet"}.</div></Card>}
+      {filtered.length === 0 && <SectionCard title={`No ${typeFilter === "1:1" ? "in-person" : "online"} clients`} sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
     </div>
   );
   else if (tab === "tools") body = <CoachToolsTab onOpen={(k) => { setToolOrigin("tools"); setScreen(k); }} />;
-  else if (tab === "alerts") body = (
-    <div style={{ display: "grid", gap: 14 }}>
-      <div>
-        <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em" }}>Alerts</div>
-        <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>{notifications.length ? `${notifications.length} need${notifications.length === 1 ? "s" : ""} a look` : "All caught up"}</div>
-      </div>
-      <NotificationsTab notifications={notifications} selectClient={selectClient} />
-    </div>
-  );
+  else if (tab === "alerts") body = <NotificationsTab notifications={notifications} selectClient={selectClient} />;
   else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => { setToolOrigin("settings"); setScreen(k); }} />;
   return (
     <CoachSidebarShell>
