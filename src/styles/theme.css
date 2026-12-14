@@ -34,6 +34,14 @@
   --hero-gradient-warm: linear-gradient(135deg,#FFFFFF,#FBEFD9);
   --hero-gradient-danger: linear-gradient(135deg,#FDECE6 0%,#FBDDD5 100%);
   --radius-card:22px; --radius-control:14px; --hairline:1px;
+  /* Design system v2 (Dec 2026, Denis-approved mockup language): deep-teal
+     hero, radius family hero 22 / card 19 / control 15, sand segmented
+     track, warm insight card. See src/components/ui/DesignSystem.jsx. */
+  --hero-teal: linear-gradient(150deg,#0E5E5A,#0A4744);
+  --hero-support:#CFE3DF;
+  --radius-hero:22px; --radius-card-v2:19px; --radius-control-v2:15px;
+  --seg-track:#ECE6DA;
+  --insight-bg:#FFF7E6; --insight-border:#F3DFB8;
   --display:'Sora Variable', 'Sora', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --sans:'Manrope Variable', 'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
@@ -60,6 +68,13 @@
   --hero-gradient-warm: linear-gradient(135deg,#1F1F21 0%,#24211A 100%);
   --hero-gradient-danger: linear-gradient(135deg,#2A1714 0%,#331C18 100%);
   --cinematic-gradient: #0A0A0A;
+  /* Design system v2, dark: hero stays deep teal (slightly deeper),
+     segmented track and insight card go dark-warm. */
+  --hero-teal: linear-gradient(150deg,#0B4A47,#073331);
+  --hero-support:#B9D6D1;
+  --radius-hero:22px; --radius-card-v2:19px; --radius-control-v2:15px;
+  --seg-track:#262628;
+  --insight-bg:#26200F; --insight-border:#4A3D1C;
 }
 
 /* Surfaces layer page -> card-soft -> card, now translucent glass tiers
