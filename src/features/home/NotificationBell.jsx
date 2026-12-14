@@ -37,7 +37,7 @@ export function NotificationBell({ client, goTo }) {
       </button>
       {open && (
         <div onClick={() => setOpen(false)} className="fx-scrim" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.35)" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 64px)", left: 12, right: 12, maxWidth: 420, margin: "0 auto", background: "var(--card)", border: "1px solid var(--line-strong)", borderRadius: 22, boxShadow: "0 18px 50px rgba(0,0,0,.25)", overflow: "hidden", fontFamily: "'Inter Variable', Inter, system-ui, sans-serif", color: "var(--ink)" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 64px)", left: 12, right: 12, maxWidth: 420, margin: "0 auto", background: "var(--card)", border: "1px solid var(--line-strong)", borderRadius: 22, boxShadow: "0 18px 50px rgba(0,0,0,.25)", overflow: "hidden", fontFamily: "var(--sans)", color: "var(--ink)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 18px 10px" }}>
               <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-.01em" }}>Notifications</div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" style={{ background: "none", border: "none", color: "var(--ink-3)", fontSize: 18, cursor: "pointer", padding: 4 }}>✕</button>
