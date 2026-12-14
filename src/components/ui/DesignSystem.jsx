@@ -172,8 +172,11 @@ export function BucketBars({ rows }) {
 // values: actual series; pace: optional dashed comparison series (same length)
 export function PaceChart({ values, pace, height = 110, label }) {
   const width = 320;
-  const pts = chartPoints(values, width, height);
-  const pacePts = pace ? chartPoints(pace, width, height) : [];
+  // Shared domain so actual vs pace endpoints are honestly comparable.
+  const all = [...(values || []), ...(pace || [])].filter((v) => Number.isFinite(v));
+  const domain = all.length ? { min: Math.min(0, ...all), max: Math.max(...all) } : null;
+  const pts = chartPoints(values, width, height, 12, domain);
+  const pacePts = pace ? chartPoints(pace, width, height, 12, domain) : [];
   const last = pts[pts.length - 1];
   if (!pts.length) return null;
   return (
