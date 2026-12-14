@@ -9,7 +9,7 @@ import { upsertSection } from "../../lib/clientData.js";
 import { compressImage } from "../../lib/compressImage.js";
 import { uploadClientPhoto, usePhotoUrl } from "../../lib/storage.js";
 import { showToast } from "../../components/ui/Toast.jsx";
-import { HeroCard } from "../../components/ui/DesignSystem.jsx";
+import { EmptyState, HeroCard } from "../../components/ui/DesignSystem.jsx";
 import {
   FEEL_SCALES, TRAINING_FEEL, ADHERENCE, PHOTO_SLOTS,
   emptyCheckinForm, thisWeeksCheckin, weekLabel, sessionsThisWeek, previousWeight,
@@ -352,7 +352,7 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
 
       <div style={{ ...C.lab, marginTop: 22 }}>History</div>
       <div style={{ ...C.card, padding: "4px 16px" }}>
-        {history.length === 0 && <div style={{ padding: "14px 0", color: "var(--ink-3)", fontSize: 14 }}>No check-ins yet.</div>}
+        {history.length === 0 && <EmptyState title="No check-ins yet" sub="Completed check-ins will appear here." />}
         {history.map((s, i) => {
           const wt = weightOf(s);
           const overall = s.values?.overall;

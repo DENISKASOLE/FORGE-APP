@@ -39,9 +39,9 @@ export function ConfirmHost() {
   const { message, opts } = pending;
   return (
     <div style={modalBackdrop()} onClick={() => choose(false)}>
-      <div onClick={(e) => e.stopPropagation()} className="glass" style={{ width: "100%", maxWidth: 380, padding: 20 }}>
-        {opts.title && <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 700, letterSpacing: "-0.01em", marginBottom: 8 }}>{opts.title}</div>}
-        <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, fontWeight: 400, lineHeight: 1.6 }}>{message}</div>
+      <div onClick={(e) => e.stopPropagation()} className="glass fx-modal" style={{ width: "100%", maxWidth: 380, padding: 22, background: "var(--sheet)" }}>
+        {opts.title && <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 8 }}>{opts.title}</div>}
+        <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13.5, fontWeight: 500, lineHeight: 1.55 }}>{message}</div>
         {isPrompt && <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") choose(true); }} style={{ ...inputStyle(), marginTop: 12 }} />}
         <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
           <Button variant="dark" onClick={() => choose(false)} style={{ flex: 1 }}>{opts.cancelLabel || "Cancel"}</Button>
