@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 // iPhone-style "swipe from the left edge to go back" for pushed screens.
 // A home-screen web app has no system back gesture, so screens that have
@@ -66,7 +66,9 @@ export function useTabScrollMemory(tab, tabKeys) {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  useEffect(() => {
+  // Layout effect: restore before paint, so a returning tab never flashes
+  // at the top and then jumps to its remembered position.
+  useLayoutEffect(() => {
     if (current.current === tab) return;
     if (tabKeys.includes(current.current)) positions.current[current.current] = last.current;
     current.current = tab;

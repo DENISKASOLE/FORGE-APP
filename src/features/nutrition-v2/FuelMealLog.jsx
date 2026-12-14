@@ -204,7 +204,7 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
       {options.length > 1 && (
         <>
           <div style={{ ...fuelLbl, color: FUEL.text, fontWeight: 600, margin: "16px 2px 8px" }}>Coach's options</div>
-          <div style={{ minWidth: 0, display: "flex", gap: 6, overflowX: "auto" }}>
+          <div style={{ minWidth: 0, display: "flex", gap: 6, overflowX: "auto", WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>
             {options.map((o) => {
               const on = o.id === selected.id;
               return (

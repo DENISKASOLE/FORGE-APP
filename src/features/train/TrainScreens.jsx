@@ -802,7 +802,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   return (
     <>
     <InjuryBanner client={client} />
-    <div style={{ display: "grid", gap: 14, maxWidth: "100%", overflowX: "hidden" }}>
+    <div style={{ display: "grid", gap: 14, maxWidth: "100%", overflowX: "clip" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <button onClick={handleExit} style={{ background: "none", border: "none", color: BRAND.gold, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", cursor: "pointer", padding: 0 }}>‹ Exit</button>
         <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "5px 11px", fontWeight: 500, color: BRAND.gold, fontSize: 13 }}>{editing ? "Editing" : (elapsed > 0 ? fmtClock(elapsed) : "0:00")}</div>
@@ -929,13 +929,13 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen }) 
   const past = weekDaysList.filter((d) => d.dateISO < todayISO && !d.isRest);
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>
+      <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4, WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>
         {program.weeks.map((w) => {
           const wd = days.filter((d) => d.weekNum === w.weekNum && !d.isRest);
           const allDone = wd.length > 0 && wd.every((d) => d.state === "completed");
           const isSelected = w.weekNum === week.weekNum;
           return (
-            <div key={w.id} ref={isSelected ? selectedChipRef : null} style={{ flexShrink: 0 }}>
+            <div key={w.id} ref={isSelected ? selectedChipRef : null} style={{ flexShrink: 0, scrollSnapAlign: "start" }}>
               <Button variant={isSelected ? "gold" : "dark"} onClick={() => setWeekNum(w.weekNum)} style={{ fontSize: 13, padding: "8px 14px" }}>W{w.weekNum}{allDone ? " ✓" : ""}</Button>
             </div>
           );

@@ -119,7 +119,7 @@ export function LearnTab({ client }) {
     <div style={{ display: "grid", gap: 12 }}>
       {header}
       <>
-        <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2 }}>
+        <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2, WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>
           {cats.map((c) => {
             const selected = cat === c;
             return <button key={c} onClick={() => setCat(c)} style={{ fontFamily: BRAND.sans, whiteSpace: "nowrap", fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.1em", color: selected ? "var(--btn-ink)" : BRAND.muted, background: selected ? "var(--btn-bg)" : BRAND.card2, border: `${BRAND.hairline} solid ${selected ? "transparent" : BRAND.line}`, borderRadius: 999, padding: "8px 13px", cursor: "pointer" }}>{c}</button>;
@@ -158,7 +158,7 @@ export function HomeLearnStrip({ client, goTo }) {
         <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase" }}>Learn</div>
         {goTo && <button onClick={() => goTo("learn")} style={{ fontFamily: BRAND.sans, background: "none", border: "none", color: BRAND.blue, fontWeight: 500, fontSize: 11, cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.08em" }}>See all ›</button>}
       </div>
-      <div ref={ref} style={{ display: "flex", gap: 10, overflowX: "auto", scrollbarWidth: "none", paddingBottom: 2, minWidth: 0, width: "100%" }}>
+      <div ref={ref} style={{ display: "flex", gap: 10, overflowX: "auto", scrollbarWidth: "none", paddingBottom: 2, minWidth: 0, width: "100%", WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollSnapType: "x proximity" }}>
         {list.map((a) => {
           const color = ART_COLOR[a.cat] || BRAND.gold;
           return (

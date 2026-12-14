@@ -195,7 +195,7 @@ function YourMealsRow({ savedMeals, suggestions, onUseSaved, onUseSuggested, onB
         <h2 style={{ margin: 0, fontFamily: NT.sans, fontSize: 12, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: NT.muted }}>Your meals</h2>
         <button onClick={onBuild} style={{ background: "none", border: "none", color: NT.accent, fontFamily: NT.sans, fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>Build a meal</button>
       </div>
-      <div style={{ display: "flex", gap: 10, overflowX: "auto", padding: "1px 1px 4px", margin: "-1px" }}>
+      <div style={{ display: "flex", gap: 10, overflowX: "auto", padding: "1px 1px 4px", margin: "-1px", WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>
         {savedMeals.map((m) => (
           <button key={m.id} onClick={() => onUseSaved(m)} style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, width: 136, background: NT.card, border: `1px solid ${NT.lineSoft}`, borderRadius: 16, padding: "12px 14px", cursor: "pointer", textAlign: "left" }}>
             <MealBadge name={m.name} />

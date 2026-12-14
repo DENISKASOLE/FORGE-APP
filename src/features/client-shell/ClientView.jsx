@@ -185,8 +185,8 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   ];
   function handleMeOpen(key) { if (key === "settings") setShowSettings(true); else if (key === "whatsapp") window.open("https://wa.me/971567088638", "_blank"); else setTab(key); }
   return (
-    <div data-app="client" style={{ minHeight: "100vh", width: "100%", maxWidth: "100%", overflowX: "hidden", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: 120 }}>
-      <main style={{ width: "100%", maxWidth: isMobile ? 430 : 760, margin: "0 auto", padding: isMobile ? "14px 10px 0" : "18px 16px 0", boxSizing: "border-box", overflowX: "hidden" }}>
+    <div data-app="client" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: "calc(92px + env(safe-area-inset-bottom, 0px))" }}>
+      <main style={{ width: "100%", maxWidth: isMobile ? 430 : 760, margin: "0 auto", padding: isMobile ? "calc(14px + env(safe-area-inset-top, 0px)) 10px 0" : "18px 16px 0", boxSizing: "border-box", overflowX: "clip" }}>
         {parentHub && (
           <button onClick={() => setTab(parentHub)} style={{ background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, color: BRAND.muted, fontWeight: 500, fontSize: 13, padding: "10px 4px", margin: "-10px 0 4px -4px", minHeight: 44 }}>
             <NavIcon name="back" size={15} /> Back to {parentHubLabel}
@@ -194,7 +194,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
         )}
         {/* Each tab change replays a short entrance; screens opened from a
             hub (Me > Profile, Train > Photos...) slide in like a pushed page. */}
-        <div key={tab} ref={swipeRef} className={parentHub || ["checkins", "messages", "photos", "progress", "learn", "intake", "measurements"].includes(tab) ? "fx-push" : "fx-screen"}>
+        <div key={tab} ref={swipeRef} className={parentHub || ["checkins", "messages", "photos", "progress", "learn", "intake", "measurements"].includes(tab) ? "fx-push" : "fx-fade"}>
         {tab === "train_hub" && <HubScreen title="Train" subtitle="Program, progress, and photos" cards={trainCards} onOpen={setTab} />}
         {tab === "me_hub" && (
           <div style={{ display: "grid", gap: 14 }}>
