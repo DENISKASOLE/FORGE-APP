@@ -38,14 +38,22 @@ export const PAYMENT_METHODS = ["Bank transfer", "Cash", "Card", "PayPal", "Othe
 // Auto-split buckets, in display order. Defaults are a starting proposal
 // Denis can edit in settings; they must always sum to 100.
 export const SPLIT_BUCKETS = [
+  { key: "profit", label: "Profit" },
   { key: "ownerPay", label: "Owner pay" },
-  { key: "businessExpenses", label: "Business expenses" },
-  { key: "taxReserve", label: "Tax & licence reserve" },
-  { key: "growthBuffer", label: "Growth & slow-month buffer" },
+  { key: "businessExpenses", label: "Operating expenses" },
+  { key: "taxReserve", label: "Tax & licence" },
+  { key: "growthBuffer", label: "Slow-month buffer" },
 ];
-export const DEFAULT_SPLIT = { ownerPay: 75, businessExpenses: 15, taxReserve: 5, growthBuffer: 5 };
+// Frozen legacy split: income recorded before the Profit bucket existed
+// (and Denis's current saved split) allocates exactly as before -
+// profit 0, never rewritten. PROFIT_FIRST_SPLIT is the editable
+// starting point offered in Edit split (Profit First, Michalowicz);
+// it only applies to payments recorded after Denis saves it.
+export const DEFAULT_SPLIT = { profit: 0, ownerPay: 75, businessExpenses: 15, taxReserve: 5, growthBuffer: 5 };
+export const PROFIT_FIRST_SPLIT = { profit: 5, ownerPay: 50, businessExpenses: 20, taxReserve: 15, growthBuffer: 10 };
 export const DEFAULT_RESERVE_TARGETS = { taxReserve: 6000, growthBuffer: 6000 };
 export const TRANSFER_KINDS = [
+  { key: "profit", label: "Profit taken (quarterly bonus)" },
   { key: "ownerPay", label: "Owner pay taken" },
   { key: "taxReserve", label: "Tax & licence reserve used" },
   { key: "growthBuffer", label: "Growth & slow-month buffer used" },
@@ -368,7 +376,7 @@ export function updateFinanceSettings(state, { split, reserveTargets } = {}) {
 // How one income entry divides across the buckets. Rounding residue goes
 // to owner pay so allocations always sum exactly to the payment.
 export function allocationForTransaction(tx) {
-  const zero = { ownerPay: 0, businessExpenses: 0, taxReserve: 0, growthBuffer: 0 };
+  const zero = { profit: 0, ownerPay: 0, businessExpenses: 0, taxReserve: 0, growthBuffer: 0 };
   if (!tx || tx.type !== "income") return zero;
   const split = normalizeSplit(tx.split, null) || DEFAULT_SPLIT;
   const total = round2(num(tx.baseAmount));
@@ -383,7 +391,7 @@ export function allocationForTransaction(tx) {
   return out;
 }
 
-const emptyBuckets = () => ({ ownerPay: 0, businessExpenses: 0, taxReserve: 0, growthBuffer: 0 });
+const emptyBuckets = () => ({ profit: 0, ownerPay: 0, businessExpenses: 0, taxReserve: 0, growthBuffer: 0 });
 
 // Allocated totals across the given transactions (pass a month-filtered
 // list for monthly figures, the full ledger for all-time).
@@ -397,7 +405,7 @@ export function summarizeAllocations(transactions) {
 }
 
 export function transferTotals(transactions) {
-  const totals = { ownerPay: 0, taxReserve: 0, growthBuffer: 0 };
+  const totals = { profit: 0, ownerPay: 0, taxReserve: 0, growthBuffer: 0 };
   (transactions || [])
     .filter((t) => t.type === "transfer" && t.bucket in totals)
     .forEach((t) => { totals[t.bucket] = round2(totals[t.bucket] + num(t.baseAmount)); });
@@ -427,6 +435,8 @@ export function bucketBalances(transactions, monthKey) {
     ownerPayAllocatedMonth: allocatedMonth.ownerPay,
     ownerPayTakenMonth: takenMonth.ownerPay,
     // Reserve balances (all-time) and this month's contributions.
+    profitBalance: round2(allocatedAll.profit - takenAll.profit),
+    profitAllocatedMonth: allocatedMonth.profit,
     taxReserveBalance: round2(allocatedAll.taxReserve - takenAll.taxReserve),
     growthBufferBalance: round2(allocatedAll.growthBuffer - takenAll.growthBuffer),
     // Business-expenses allocation vs actual burn: positive = under.
@@ -948,6 +958,165 @@ export function unrecordedPayments(clients, transactions, { today = isoDate(), u
     }
   });
   return { total: round2(items.reduce((a, i) => a + i.baseAmount, 0)), items };
+}
+
+// --- Phase 3 restructure: Today / Business / Personal computed views ---
+// All derived from the existing ledger + client data. Definitions are
+// transparent and shown in the UI; nothing here invents money.
+
+const daysInMonth = (monthKey) => {
+  const [y, m] = String(monthKey).split("-").map(Number);
+  return new Date(y, m, 0).getDate();
+};
+
+// Safe to spend (PocketGuard-style, on Ramit's buckets): guilt-free
+// money still left, minus planned fixed costs not yet paid this month
+// (fixed-cost plan incl. 15% buffer, less fixed spending already
+// logged). Investments/savings are already carved out of guilt-free
+// by the plan percentages. Insufficient data (no owner-pay base, or
+// no fixed-cost plan entered) returns sufficient:false so the UI
+// falls back to the owner-pay-ready hero instead of guessing.
+export function safeToSpend(transactions, personalSettings, monthKey, { today = isoDate() } = {}) {
+  const personal = personalSummary(transactions, personalSettings, monthKey);
+  const fixedStillToPay = round2(Math.max(0, personal.fixedPlan.total - personal.buckets.fixedCosts.actual));
+  const amount = round2(personal.guiltFreeRemaining - fixedStillToPay);
+  const sufficient = personal.base > 0 && personal.fixedPlan.subtotal > 0;
+  const isCurrent = monthKeyOf(today) === monthKey;
+  const dayOfMonth = isCurrent ? Number(today.slice(8, 10)) : null;
+  const daysLeft = isCurrent ? Math.max(1, daysInMonth(monthKey) - dayOfMonth + 1) : null;
+  return {
+    sufficient,
+    amount,
+    guiltFreeRemaining: personal.guiltFreeRemaining,
+    fixedStillToPay,
+    projected: personal.projected,
+    base: personal.base,
+    daysLeft,
+    dailyAllowance: sufficient && daysLeft ? round2(amount / daysLeft) : null,
+  };
+}
+
+// Cumulative spending pace for a month: actual expense outflow
+// (business + personal expenses; transfers/contributions excluded so
+// saving never looks like spending) day by day, against a linear pace
+// to the month's outflow budget. Budget = business-expenses allocation
+// + personal fixed/guilt-free allocations when they exist, else last
+// month's actual outflow, else null (no honest pace line).
+export function spendingPace(transactions, personalSettings, monthKey, { today = isoDate() } = {}) {
+  const totalDays = daysInMonth(monthKey);
+  const isCurrent = monthKeyOf(today) === monthKey;
+  const lastDay = isCurrent ? Number(today.slice(8, 10)) : totalDays;
+  const rows = transactionsInMonth(transactions, monthKey)
+    .filter((t) => t.type === "expense");
+  const byDay = new Array(totalDays + 1).fill(0);
+  rows.forEach((t) => { byDay[Number(t.date.slice(8, 10))] = round2(byDay[Number(t.date.slice(8, 10))] + num(t.baseAmount)); });
+  const actual = [];
+  let cumulative = 0;
+  for (let d = 1; d <= lastDay; d += 1) { cumulative = round2(cumulative + byDay[d]); actual.push(cumulative); }
+  const balances = bucketBalances(transactions, monthKey);
+  const personal = personalSummary(transactions, personalSettings, monthKey);
+  const allocatedBudget = round2(balances.businessAllocatedMonth
+    + personal.buckets.fixedCosts.allocation + personal.buckets.guiltFree.allocation);
+  const prevOut = round2(transactionsInMonth(transactions, shiftMonth(monthKey, -1))
+    .filter((t) => t.type === "expense")
+    .reduce((a, t) => a + num(t.baseAmount), 0));
+  const budget = allocatedBudget > 0 ? allocatedBudget : (prevOut > 0 ? prevOut : null);
+  const pace = budget == null ? null
+    : Array.from({ length: lastDay }, (_, i) => round2(budget * (i + 1) / totalDays));
+  return {
+    actual,
+    pace,
+    budget,
+    budgetSource: allocatedBudget > 0 ? "allocated pots" : (prevOut > 0 ? "last month's outflow" : null),
+    totalOut: cumulative,
+    pctOfMonth: round2(lastDay / totalDays * 100),
+    pctOfBudget: budget ? round2(cumulative / budget * 100) : null,
+    onTrack: budget == null ? null : cumulative <= budget * lastDay / totalDays,
+  };
+}
+
+// Business KPI tiles. Every value is null when the real data cannot
+// support it - the UI hides those tiles rather than showing a guess.
+// Runway = reserve balances (profit + tax + slow-month, floored at 0
+// each) divided by average recent monthly business burn.
+// Renewal rate is deliberately absent: packages carry no start/end
+// dates, so a renewal denominator cannot be computed honestly yet.
+export function businessKpis(clients, transactions, monthKey, usdToAed = DEFAULT_USD_TO_AED) {
+  const summary = summarizeMonth(transactions, monthKey);
+  const balances = bucketBalances(transactions, monthKey);
+  const sessions = sessionsDelivered(clients, monthKey);
+  const avg = avgRevenuePerSession(summary.revenue, sessions);
+  const burn = recentMonthlyBurn(transactions, monthKey);
+  const reserves = round2(Math.max(0, balances.profitBalance)
+    + Math.max(0, balances.taxReserveBalance) + Math.max(0, balances.growthBufferBalance));
+  const recurringRevenue = round2((clients || [])
+    .filter((c) => num(c.price) > 0)
+    .reduce((a, c) => a + toBase(c.price, "USD", usdToAed), 0));
+  return {
+    runwayMonths: burn.average > 0 ? round2(reserves / burn.average) : null,
+    reserves,
+    burnAverage: burn.average,
+    revenuePerSession: avg,
+    sessions,
+    owed: owedByClients(clients, usdToAed).total,
+    breakEvenSessions: breakEvenSessions(summary.businessBurn, avg),
+    recurringRevenue: recurringRevenue > 0 ? recurringRevenue : null,
+    revenue: summary.revenue,
+    businessBurn: summary.businessBurn,
+  };
+}
+
+// Coming-up list for Today: money owed (chase), renewals/due payments
+// in the next 14 days, and - only when private mode is unlocked -
+// planned fixed-cost items. Deduped so a due monthly payment is not
+// listed as both owed and upcoming.
+export function comingUp(clients, personalSettings, {
+  privateUnlocked = false, usdToAed = DEFAULT_USD_TO_AED, today = isoDate(),
+} = {}) {
+  const owed = owedByClients(clients, usdToAed).items.map((i) => ({
+    key: `owed:${i.clientId}:${i.kind}:${i.packageId || i.dueDate}`,
+    kind: "owed", title: i.clientName,
+    sub: i.dueDate ? `${i.label} · due ${i.dueDate}` : `${i.label} · unpaid`,
+    amount: i.baseAmount, direction: "in",
+  }));
+  const seen = new Set(owed.map((i) => `${i.title}:${i.amount}`));
+  const upcoming = renewalPipeline(clients, { today, usdToAed }).items
+    .filter((i) => !seen.has(`${i.clientName}:${i.baseAmount}`))
+    .map((i) => ({
+      key: `up:${i.clientId}:${i.kind}:${i.dueDate || i.sessionsLeft}`,
+      kind: "renewal", title: i.clientName, sub: i.label,
+      amount: i.baseAmount, direction: "in",
+    }));
+  const fixed = privateUnlocked
+    ? normalizePersonalSettings(personalSettings).fixedItems
+      .filter((i) => i.amount > 0)
+      .map((i) => ({
+        key: `fixed:${i.id}`, kind: "fixed", title: i.label,
+        sub: "Fixed cost · monthly plan", amount: i.amount, direction: "out",
+      }))
+    : [];
+  return [...owed, ...upcoming, ...fixed];
+}
+
+// Per-day personal spend for a month (no-spend heatmap). Level 0 = no
+// personal spending that day; 1-3 scale against the month's biggest day.
+export function personalSpendHeatmap(transactions, monthKey) {
+  const totalDays = daysInMonth(monthKey);
+  const byDay = new Array(totalDays + 1).fill(0);
+  transactionsInMonth(transactions, monthKey)
+    .filter((t) => t.type === "expense" && t.scope === "personal")
+    .forEach((t) => { byDay[Number(t.date.slice(8, 10))] = round2(byDay[Number(t.date.slice(8, 10))] + num(t.baseAmount)); });
+  const max = Math.max(0, ...byDay);
+  const days = Array.from({ length: totalDays }, (_, i) => {
+    const spend = byDay[i + 1];
+    return {
+      day: i + 1,
+      date: `${monthKey}-${String(i + 1).padStart(2, "0")}`,
+      spend,
+      level: spend <= 0 ? 0 : (max > 0 && spend / max > 0.66 ? 3 : (max > 0 && spend / max > 0.33 ? 2 : 1)),
+    };
+  });
+  return { days, noSpendDays: days.filter((d) => d.level === 0).length, maxSpend: max };
 }
 
 export function formatAED(n) {

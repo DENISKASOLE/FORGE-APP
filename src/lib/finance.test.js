@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_PERSONAL_PLAN, DEFAULT_SPLIT, addTransaction, allocationForTransaction,
+  DEFAULT_PERSONAL_PLAN, DEFAULT_SPLIT, PROFIT_FIRST_SPLIT, addTransaction, allocationForTransaction,
+  businessKpis, comingUp, personalSpendHeatmap, safeToSpend, spendingPace,
   avgRevenuePerSession, breakEvenSessions, bucketBalances, clientFinanceRows,
   effectivePersonalBucket, expenseCategoryTotals, fixedCostsPlan,
   makeTransaction, normalizeFinanceState, owedByClients, personalBucketForCategory,
@@ -193,18 +194,18 @@ describe("allocations (Phase 2)", () => {
     }).state;
     // Old payment still allocates 75/15/5/5...
     expect(allocationForTransaction(changed.transactions[0]))
-      .toEqual({ ownerPay: 7500, businessExpenses: 1500, taxReserve: 500, growthBuffer: 500 });
+      .toEqual({ profit: 0, ownerPay: 7500, businessExpenses: 1500, taxReserve: 500, growthBuffer: 500 });
     // ...while a new payment uses the new percentages.
     const second = addTransaction(changed, tx({ id: "2", amount: 10000, date: "2026-12-06" }));
     expect(allocationForTransaction(second.state.transactions.find((t) => t.id === "2")))
-      .toEqual({ ownerPay: 5000, businessExpenses: 3000, taxReserve: 1000, growthBuffer: 1000 });
+      .toEqual({ profit: 0, ownerPay: 5000, businessExpenses: 3000, taxReserve: 1000, growthBuffer: 1000 });
   });
 
   it("allocates legacy Phase 1 income (no snapshot) with the frozen default split", () => {
     const legacy = makeTransaction({ id: "old", type: "income", amount: 20000, date: "2026-11-15" });
     expect(legacy.split).toBeNull();
     expect(allocationForTransaction(legacy))
-      .toEqual({ ownerPay: 15000, businessExpenses: 3000, taxReserve: 1000, growthBuffer: 1000 });
+      .toEqual({ profit: 0, ownerPay: 15000, businessExpenses: 3000, taxReserve: 1000, growthBuffer: 1000 });
   });
 
   it("allocations always sum exactly to the payment, residue to owner pay", () => {
@@ -545,5 +546,101 @@ describe("unrecorded payments reconciliation (Phase 4)", () => {
     const rows = [tx({ id: "m1", clientId: "c2", amount: 250, currency: "USD", date: "2026-12-11", category: "Monthly coaching" })];
     const found = unrecordedPayments([clients[1]], rows, { today: "2026-12-13" });
     expect(found.items).toEqual([]);
+  });
+});
+
+describe("Profit First bucket + restructure views (Phase 3)", () => {
+  const personalSettings = {
+    fixedItems: [{ id: "rent", label: "Rent", amount: 4000 }],
+    vaults: [], planHistory: [], worryFreeNumber: 50,
+  };
+
+  it("profit bucket allocates only under a saved Profit First split; history unchanged", () => {
+    expect(validateSplit(PROFIT_FIRST_SPLIT).valid).toBe(true);
+    const legacy = tx({ id: "old", amount: 10000 });
+    expect(allocationForTransaction(legacy).profit).toBe(0);
+    const saved = updateFinanceSettings(null, { split: PROFIT_FIRST_SPLIT }).state;
+    const added = addTransaction(saved, tx({ id: "new", amount: 10000 })).state;
+    expect(allocationForTransaction(added.transactions[0]))
+      .toEqual({ profit: 500, ownerPay: 5000, businessExpenses: 2000, taxReserve: 1500, growthBuffer: 1000 });
+    const taken = addTransaction(added, makeTransaction({
+      id: "bonus", type: "transfer", bucket: "profit", amount: 200, date: "2026-12-20",
+    })).state;
+    expect(bucketBalances(taken.transactions, "2026-12").profitBalance).toBe(300);
+  });
+
+  it("safeToSpend = guilt-free left minus fixed costs still to pay", () => {
+    const rows = [
+      tx({ id: "i1", amount: 20000 }), // owner pay available 15000 (legacy split)
+      makeTransaction({ id: "w1", type: "transfer", bucket: "ownerPay", amount: 10000, date: "2026-12-06" }),
+      makeTransaction({ id: "f1", type: "expense", scope: "personal", personalBucket: "fixedCosts", category: "Rent", amount: 4000, date: "2026-12-02" }),
+      makeTransaction({ id: "g1", type: "expense", scope: "personal", personalBucket: "guiltFree", category: "Dining out", amount: 500, date: "2026-12-10" }),
+    ];
+    // base 10000, guilt-free allocation 2500, spent 500 -> 2000 left.
+    // fixed plan 4000 + 15% = 4600, paid 4000 -> 600 still to pay.
+    const safe = safeToSpend(rows, personalSettings, "2026-12", { today: "2026-12-14" });
+    expect(safe.sufficient).toBe(true);
+    expect(safe.amount).toBe(1400);
+    expect(safe.daysLeft).toBe(18);
+    expect(safe.dailyAllowance).toBe(77.78);
+  });
+
+  it("safeToSpend is insufficient without a fixed-cost plan or owner-pay base", () => {
+    expect(safeToSpend([], personalSettings, "2026-12").sufficient).toBe(false);
+    const rows = [tx({ id: "i1", amount: 20000 })];
+    expect(safeToSpend(rows, { fixedItems: [], vaults: [] }, "2026-12").sufficient).toBe(false);
+  });
+
+  it("spendingPace cumulates expenses only, against allocated pots", () => {
+    const rows = [
+      tx({ id: "i1", amount: 20000, date: "2026-12-01" }),
+      makeTransaction({ id: "e1", type: "expense", scope: "business", category: "Transport", amount: 300, date: "2026-12-02" }),
+      makeTransaction({ id: "e2", type: "expense", scope: "personal", category: "Dining out", amount: 200, date: "2026-12-05" }),
+      makeTransaction({ id: "c1", type: "contribution", contributionBucket: "investments", amount: 999, date: "2026-12-05" }),
+    ];
+    const pace = spendingPace(rows, personalSettings, "2026-12", { today: "2026-12-10" });
+    expect(pace.actual).toHaveLength(10);
+    expect(pace.totalOut).toBe(500);
+    expect(pace.budget).toBeGreaterThan(0);
+    expect(pace.pace).toHaveLength(10);
+    expect(pace.onTrack).toBe(true);
+    expect(spendingPace([], null, "2026-12", { today: "2026-12-10" }).budget).toBeNull();
+  });
+
+  it("businessKpis hides what real data cannot support", () => {
+    const clients = [{ id: "c1", name: "Sara", price: 200, packages: [], sessionLedger: { events: [
+      { type: "used", date: "2026-12-03" }, { type: "used", date: "2026-12-05" },
+    ] } }];
+    const rows = [
+      tx({ id: "i1", amount: 10000, date: "2026-12-05" }),
+      makeTransaction({ id: "b1", type: "expense", scope: "business", category: "Transport", amount: 1000, date: "2026-11-10" }),
+    ];
+    const k = businessKpis(clients, rows, "2026-12", 3.6725);
+    expect(k.revenuePerSession).toBe(5000);
+    expect(k.recurringRevenue).toBe(734.5);
+    // reserves = tax 500 + growth 500 (legacy split), burn avg 1000
+    expect(k.runwayMonths).toBe(1);
+    expect(businessKpis([], [], "2026-12").runwayMonths).toBeNull();
+    expect(businessKpis([], [], "2026-12").recurringRevenue).toBeNull();
+  });
+
+  it("comingUp dedupes owed vs upcoming and gates fixed costs on private mode", () => {
+    const clients = [{ id: "c1", name: "Sara", price: 200, paymentPaid: false, paymentDueDate: "2026-12-20", packages: [] }];
+    const locked = comingUp(clients, personalSettings, { privateUnlocked: false, today: "2026-12-14" });
+    expect(locked).toHaveLength(1);
+    expect(locked[0].kind).toBe("owed");
+    const unlocked = comingUp(clients, personalSettings, { privateUnlocked: true, today: "2026-12-14" });
+    expect(unlocked.map((i) => i.kind)).toEqual(["owed", "fixed"]);
+  });
+
+  it("personalSpendHeatmap counts no-spend days from personal expenses only", () => {
+    const rows = [
+      makeTransaction({ id: "p1", type: "expense", scope: "personal", category: "Dining out", amount: 100, date: "2026-12-03" }),
+      makeTransaction({ id: "b1", type: "expense", scope: "business", category: "Transport", amount: 500, date: "2026-12-04" }),
+    ];
+    const heat = personalSpendHeatmap(rows, "2026-12");
+    expect(heat.days).toHaveLength(31);
+    expect(heat.noSpendDays).toBe(30);
+    expect(heat.days[2].level).toBe(3);
   });
 });

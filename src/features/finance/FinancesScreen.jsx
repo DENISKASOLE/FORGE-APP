@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
-import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
-import { Mini } from "../../components/ui/Mini.jsx";
+import { BucketBars, HeroCard, InsightCard, KpiRow, ListRow, PaceChart, ProgressBar as DSProgressBar, SectionCard, SegmentedControl } from "../../components/ui/DesignSystem.jsx";
 import { Sheet } from "../../components/ui/Sheet.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
@@ -11,30 +10,30 @@ import { isoDate } from "../../lib/dateUtils.js";
 import { useIsMobile } from "../../lib/browser.js";
 import {
   BUSINESS_EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS,
-  PERSONAL_BUCKETS, PERSONAL_EXPENSE_CATEGORIES, SPLIT_BUCKETS, TRANSFER_KINDS,
-  addTransaction, avgRevenuePerSession, breakEvenSessions, bucketBalances,
-  clientFinanceRows, effectivePersonalBucket, expenseCategoryTotals, formatAED,
+  PERSONAL_BUCKETS, PERSONAL_EXPENSE_CATEGORIES, PROFIT_FIRST_SPLIT, SPLIT_BUCKETS, TRANSFER_KINDS,
+  addTransaction, bucketBalances, businessKpis,
+  clientFinanceRows, comingUp, effectivePersonalBucket, expenseCategoryTotals, formatAED,
   incomeForecast, makeTransaction, monthKeyOf, monthLabel, monthlyMoneyReport,
-  normalizeFinanceState, owedByClients, personalBucketForCategory,
+  normalizeFinanceState, personalBucketForCategory, personalSpendHeatmap,
   personalPlanForMonth, personalSummary, recentSessionVolume, removeTransaction,
-  renewalPipeline, sessionsDelivered, shiftMonth, simulatePriceChange,
+  safeToSpend, shiftMonth, simulatePriceChange, spendingPace,
   summarizeMonth, transactionsToCsv, unrecordedPayments, updateFinanceSettings,
   updatePersonalPlan, updatePersonalSettings, validatePersonalPlan, validateSplit,
 } from "../../lib/finance.js";
 import { loadFinances, saveFinances } from "../../lib/financeStore.js";
 
 const TABS = [
-  { key: "overview", label: "Overview" },
+  { key: "today", label: "Today" },
   { key: "business", label: "Business" },
   { key: "personal", label: "Personal" },
   { key: "activity", label: "Activity" },
 ];
 
 const BUCKET_COLORS = {
-  ownerPay: BRAND.gold, businessExpenses: BRAND.yellow,
-  taxReserve: BRAND.blue, growthBuffer: BRAND.orange,
-  fixedCosts: BRAND.yellow, investments: BRAND.blue,
-  savingsGoals: BRAND.green, guiltFree: BRAND.orange,
+  profit: "var(--green)", ownerPay: "var(--accent)", businessExpenses: "var(--yellow)",
+  taxReserve: "var(--blue)", growthBuffer: "var(--violet)",
+  fixedCosts: "var(--accent)", investments: "var(--blue)",
+  savingsGoals: "var(--yellow)", guiltFree: "var(--gold)",
 };
 
 const labelStyle = { fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase" };
@@ -43,20 +42,39 @@ const rowStyle = { display: "flex", justifyContent: "space-between", alignItems:
 
 function Empty({ title, body }) {
   return (
-    <Card style={{ textAlign: "center", padding: 26 }}>
-      <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500, color: BRAND.text }}>{title}</div>
+    <SectionCard style={{ textAlign: "center", padding: 26 }}>
+      <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>{title}</div>
       <div style={{ ...mutedStyle, marginTop: 6 }}>{body}</div>
-    </Card>
+    </SectionCard>
+  );
+}
+
+// Ramit donut: four buckets around the owner-pay base.
+function PersonalDonut({ personal }) {
+  const r = 46; const c = 2 * Math.PI * r;
+  const segments = PERSONAL_BUCKETS.reduce((acc, { key }) => {
+    const frac = personal.base > 0 ? personal.buckets[key].allocation / personal.base : 0;
+    const start = acc.reduce((a, seg) => a + seg.frac, 0);
+    return [...acc, { key, frac, dash: frac * c, offset: -start * c }];
+  }, []);
+  return (
+    <svg viewBox="0 0 120 120" style={{ width: 112, flexShrink: 0 }} role="img" aria-label="Conscious Spending Plan buckets">
+      <circle cx="60" cy="60" r={r} fill="none" stroke="var(--chip)" strokeWidth="17" />
+      {segments.map((seg) => (
+        <circle key={seg.key} cx="60" cy="60" r={r} fill="none" stroke={BUCKET_COLORS[seg.key]}
+          strokeWidth="17" strokeDasharray={`${seg.dash} ${c}`} strokeDashoffset={seg.offset}
+          transform="rotate(-90 60 60)" />
+      ))}
+      <text x="60" y="57" textAnchor="middle" fontFamily="var(--display)" fontSize="14" fontWeight="700" fill="var(--ink)">
+        {Math.round(personal.base).toLocaleString()}
+      </text>
+      <text x="60" y="73" textAnchor="middle" fontFamily="var(--sans)" fontSize="8" fontWeight="800" fill="var(--ink-3)">OWNER PAY</text>
+    </svg>
   );
 }
 
 function ProgressBar({ value, target, color }) {
-  const pct = target > 0 ? Math.max(0, Math.min(100, (value / target) * 100)) : 0;
-  return (
-    <div style={{ height: 8, borderRadius: 999, background: BRAND.card2, overflow: "hidden", marginTop: 10 }}>
-      <div style={{ height: "100%", width: `${pct}%`, background: color, borderRadius: 999 }} />
-    </div>
-  );
+  return <DSProgressBar value={value} max={target} color={color} style={{ marginTop: 10 }} />;
 }
 
 function SplitBar({ split }) {
@@ -106,6 +124,14 @@ function SplitSheet({ settings, onClose, onSave }) {
           future payments — money already logged keeps the split it arrived with.
         </div>
         <SplitBar split={numeric} />
+        <Button variant="dark" style={{ width: "100%" }}
+          onClick={() => setSplit(Object.fromEntries(SPLIT_BUCKETS.map(({ key }) => [key, String(PROFIT_FIRST_SPLIT[key])])))}>
+          Use Profit First starting split · 5 / 50 / 20 / 15 / 10
+        </Button>
+        <div style={{ ...mutedStyle, fontSize: 12 }}>
+          Profit First (Michalowicz) starting point — profit first, then owner pay, tax, operating,
+          slow-month buffer. Editable; saving applies to future payments only.
+        </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           {SPLIT_BUCKETS.map(({ key, label }) => (
             <Field key={key} label={`${label} %`} type="number" value={split[key]}
@@ -139,6 +165,7 @@ function TransferSheet({ initialBucket, balances, onClose, onSave }) {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const available = bucket === "ownerPay" ? balances.ownerPayAvailable
+    : bucket === "profit" ? balances.profitBalance
     : bucket === "taxReserve" ? balances.taxReserveBalance : balances.growthBufferBalance;
   const value = Number(amount || 0);
 
@@ -185,14 +212,14 @@ function TransferSheet({ initialBucket, balances, onClose, onSave }) {
   );
 }
 
-function LogSheet({ clients, usdToAed, split, initialType = "income", initialScope = "business", onClose, onSave }) {
+function LogSheet({ clients, usdToAed, split, initialType = "income", initialScope = "business", initialCategory = null, onClose, onSave }) {
   const today = isoDate();
   const [form, setForm] = useState({
     type: initialType, scope: initialScope, amount: "", currency: "AED",
     exchangeRate: String(usdToAed || 3.6725), date: today,
-    category: initialType === "income" ? INCOME_CATEGORIES[0]
-      : (initialScope === "personal" ? PERSONAL_EXPENSE_CATEGORIES[0] : BUSINESS_EXPENSE_CATEGORIES[0]),
-    personalBucket: personalBucketForCategory(PERSONAL_EXPENSE_CATEGORIES[0]) || "fixedCosts",
+    category: initialCategory || (initialType === "income" ? INCOME_CATEGORIES[0]
+      : (initialScope === "personal" ? PERSONAL_EXPENSE_CATEGORIES[0] : BUSINESS_EXPENSE_CATEGORIES[0])),
+    personalBucket: personalBucketForCategory(initialCategory || PERSONAL_EXPENSE_CATEGORIES[0]) || "fixedCosts",
     clientId: "", method: PAYMENT_METHODS[0], note: "",
   });
   const [saving, setSaving] = useState(false);
@@ -253,6 +280,16 @@ function LogSheet({ clients, usdToAed, split, initialType = "income", initialSco
   return (
     <Sheet title="Log payment or expense" onClose={onClose}>
       <div style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 110px", gap: 10 }}>
+          <Field label="Amount" type="number" value={form.amount} onChange={(v) => set("amount", v)} placeholder="0" />
+          <label style={{ display: "block" }}>
+            <div style={{ ...labelStyle, marginBottom: 6 }}>Currency</div>
+            <select value={form.currency} onChange={(e) => set("currency", e.target.value)} style={inputStyle()}>
+              <option value="AED">AED</option>
+              <option value="USD">USD</option>
+            </select>
+          </label>
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button type="button" style={seg(form.type === "income")} onClick={() => switchType("income")}>Income</button>
           <button type="button" style={seg(form.type === "expense")} onClick={() => switchType("expense")}>Expense</button>
@@ -274,19 +311,9 @@ function LogSheet({ clients, usdToAed, split, initialType = "income", initialSco
         )}
         {form.type === "income" && split && (
           <div style={{ ...mutedStyle, fontSize: 12 }}>
-            Auto-splits {split.ownerPay}% owner pay · {split.businessExpenses}% business · {split.taxReserve}% tax & licence · {split.growthBuffer}% buffer.
+            Auto-splits {SPLIT_BUCKETS.filter(({ key }) => split[key] > 0).map(({ key, label }) => `${split[key]}% ${label.toLowerCase()}`).join(" · ")}.
           </div>
         )}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 110px", gap: 10 }}>
-          <Field label="Amount" type="number" value={form.amount} onChange={(v) => set("amount", v)} placeholder="0" />
-          <label style={{ display: "block" }}>
-            <div style={{ ...labelStyle, marginBottom: 6 }}>Currency</div>
-            <select value={form.currency} onChange={(e) => set("currency", e.target.value)} style={inputStyle()}>
-              <option value="AED">AED</option>
-              <option value="USD">USD</option>
-            </select>
-          </label>
-        </div>
         {form.currency === "USD" && (
           <div>
             <Field label="USD to AED rate" type="number" value={form.exchangeRate} onChange={(v) => set("exchangeRate", v)} />
@@ -529,8 +556,7 @@ function MoneyReportCard({ report, privateUnlocked }) {
     );
   }
   return (
-    <Card>
-      <div style={labelStyle}>Monthly money report · {monthLabel(report.monthKey)}</div>
+    <SectionCard title="Monthly money report" sub={monthLabel(report.monthKey)}>
       {rows.map(([label, value, note]) => (
         <div key={label} style={rowStyle}>
           <div style={{ minWidth: 0 }}>
@@ -549,14 +575,13 @@ function MoneyReportCard({ report, privateUnlocked }) {
       {!report.hasPreviousData && (
         <div style={{ ...mutedStyle, fontSize: 12, marginTop: 8 }}>No data last month yet, so comparisons start next month.</div>
       )}
-    </Card>
+    </SectionCard>
   );
 }
 
 function ForecastCard({ forecast }) {
   return (
-    <Card>
-      <div style={labelStyle}>Forecast · estimate, not a promise</div>
+    <SectionCard title="Forecast" sub="Estimate, not a promise">
       {!forecast.hasData ? (
         <div style={{ ...mutedStyle, marginTop: 8 }}>
           Set monthly prices/due dates or session packages and this projects the next 30, 60 and 90 days.
@@ -585,7 +610,7 @@ function ForecastCard({ forecast }) {
           ))}
         </>
       )}
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -602,8 +627,7 @@ function PriceSimulatorCard({ avgPerSession, sessionsPerMonth, businessBurn }) {
     businessBurnMonthly: businessBurn,
   });
   return (
-    <Card>
-      <div style={labelStyle}>Price simulator · estimate</div>
+    <SectionCard title="Price simulator" sub="Estimate at current volume">
       <div style={{ ...mutedStyle, marginTop: 8 }}>
         What happens if your session price moves, assuming the same number of sessions still sell?
       </div>
@@ -630,15 +654,14 @@ function PriceSimulatorCard({ avgPerSession, sessionsPerMonth, businessBurn }) {
           Enter a session price and monthly volume — your recent session average fills in automatically once sessions are logged.
         </div>
       )}
-    </Card>
+    </SectionCard>
   );
 }
 
 function ReconciliationCard({ items, total, onRecord, recordingKey }) {
   if (!items.length) return null;
   return (
-    <Card>
-      <div style={labelStyle}>Unrecorded payments · {formatAED(total)}</div>
+    <SectionCard title="Unrecorded payments" pill={formatAED(total)}>
       <div style={{ ...mutedStyle, marginTop: 8 }}>
         Marked paid in the app but missing from your ledger — for example PayPal checkout,
         which runs in the client's session and can't write your private finances. One tap records each.
@@ -658,28 +681,31 @@ function ReconciliationCard({ items, total, onRecord, recordingKey }) {
           </Button>
         </div>
       ))}
-    </Card>
+    </SectionCard>
   );
 }
 
-// Coach-only finances (Phases 1-4): ledger, business overview, auto-split,
-// reserves, owner pay and Ramit's personal buckets. `clients` is the
-// already private-mode-filtered list from CoachDashboard; `allClients` is
-// only used to know which transaction rows belong to hidden online clients
-// so their revenue never shows while private mode is locked.
+// Coach-only finances, restructured (Phase 3 design v2): Today /
+// Business / Personal / Activity on the existing ledger engine.
+// `clients` is the already private-mode-filtered list from
+// CoachDashboard; `allClients` only identifies hidden online-client
+// rows so their revenue never shows while private mode is locked.
 export function FinancesScreen({ user, clients, allClients, privateUnlocked, selectClient, onBack }) {
   const isMobile = useIsMobile(520);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("today");
   const [month, setMonth] = useState(monthKeyOf());
   const [state, setState] = useState(() => normalizeFinanceState(null));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [showLog, setShowLog] = useState(false);
-  const [logPreset, setLogPreset] = useState({ type: "income", scope: "business" });
+  const [logPreset, setLogPreset] = useState({ type: "income", scope: "business", category: null });
   const [showSplit, setShowSplit] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   const [contribution, setContribution] = useState(null);
   const [transferBucket, setTransferBucket] = useState(null);
+  const [activityQuery, setActivityQuery] = useState("");
+  const [activityFilter, setActivityFilter] = useState("all");
+  const [recordingKey, setRecordingKey] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -695,8 +721,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     return new Set((allClients || []).filter((c) => (c.clientType || "1:1") === "Online").map((c) => c.id));
   }, [allClients, privateUnlocked]);
   // While private mode is locked, hide online-client rows AND all
-  // personal money (personal expenses + contributions): personal
-  // finances are Denis-only and the Personal tab stays locked too.
+  // personal money; the Personal tab stays fully locked too.
   const visibleTx = useMemo(
     () => state.transactions.filter((t) => {
       if (t.clientId && hiddenClientIds.has(t.clientId)) return false;
@@ -707,26 +732,38 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
   );
 
   const summary = useMemo(() => summarizeMonth(visibleTx, month), [visibleTx, month]);
-  const owed = useMemo(() => owedByClients(clients, state.settings.usdToAed), [clients, state.settings.usdToAed]);
-  const pipeline = useMemo(
-    () => renewalPipeline(clients, { usdToAed: state.settings.usdToAed }),
-    [clients, state.settings.usdToAed],
-  );
-  const sessions = useMemo(() => sessionsDelivered(clients, month), [clients, month]);
-  const avg = avgRevenuePerSession(summary.revenue, sessions);
-  const breakEven = breakEvenSessions(summary.businessBurn, avg);
-  const burnByCategory = useMemo(() => expenseCategoryTotals(visibleTx, month, "business"), [visibleTx, month]);
-  const clientRows = useMemo(
-    () => clientFinanceRows(clients, visibleTx, month, state.settings.usdToAed),
-    [clients, visibleTx, month, state.settings.usdToAed],
-  );
   const balances = useMemo(() => bucketBalances(visibleTx, month), [visibleTx, month]);
   const personal = useMemo(
     () => personalSummary(visibleTx, state.settings.personal, month),
     [visibleTx, state.settings.personal, month],
   );
-  const reservesTotal = balances.taxReserveBalance + balances.growthBufferBalance;
-  // Phase 4 insights, all from the private-mode-filtered rows/clients.
+  const safe = useMemo(
+    () => safeToSpend(visibleTx, state.settings.personal, month),
+    [visibleTx, state.settings.personal, month],
+  );
+  const pace = useMemo(
+    () => spendingPace(visibleTx, state.settings.personal, month),
+    [visibleTx, state.settings.personal, month],
+  );
+  const kpis = useMemo(
+    () => businessKpis(clients, visibleTx, month, state.settings.usdToAed),
+    [clients, visibleTx, month, state.settings.usdToAed],
+  );
+  const upcoming = useMemo(
+    () => comingUp(clients, state.settings.personal, {
+      privateUnlocked, usdToAed: state.settings.usdToAed,
+    }),
+    [clients, state.settings.personal, privateUnlocked, state.settings.usdToAed],
+  );
+  const heat = useMemo(() => personalSpendHeatmap(visibleTx, month), [visibleTx, month]);
+  const sessions = kpis.sessions;
+  const avg = kpis.revenuePerSession;
+  const breakEven = kpis.breakEvenSessions;
+  const burnByCategory = useMemo(() => expenseCategoryTotals(visibleTx, month, "business"), [visibleTx, month]);
+  const clientRows = useMemo(
+    () => clientFinanceRows(clients, visibleTx, month, state.settings.usdToAed),
+    [clients, visibleTx, month, state.settings.usdToAed],
+  );
   const report = useMemo(
     () => monthlyMoneyReport(visibleTx, clients, state.settings.personal, month),
     [visibleTx, clients, state.settings.personal, month],
@@ -740,8 +777,10 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     () => unrecordedPayments(clients, visibleTx, { usdToAed: state.settings.usdToAed }),
     [clients, visibleTx, state.settings.usdToAed],
   );
-  const [recordingKey, setRecordingKey] = useState(null);
   const isCurrentMonth = month === monthKeyOf();
+  const outTotal = summary.businessBurn + (privateUnlocked ? summary.personalSpend : 0);
+  const keptPct = summary.revenue > 0 ? Math.round((summary.revenue - outTotal) / summary.revenue * 100) : null;
+  const showSafe = privateUnlocked && safe.sufficient && isCurrentMonth;
 
   async function persist(next) {
     setState(next);
@@ -774,8 +813,8 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     await persist(next);
     showToast("Contribution recorded.", "success");
   }
-  function openLog(type = "income", scope = "business") {
-    setLogPreset({ type, scope });
+  function openLog(type = "income", scope = "business", category = null) {
+    setLogPreset({ type, scope, category });
     setShowLog(true);
   }
   async function handleDelete(tx) {
@@ -794,9 +833,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
       showToast(e?.message || "Could not record. Try again.", "error");
     } finally { setRecordingKey(null); }
   }
-  // CSV export of visible rows only: while private mode is locked,
-  // online-client and personal rows are already filtered out of
-  // visibleTx, so they cannot leak into a downloaded file.
+  // CSV export of visible rows only, so locked private mode cannot leak.
   function handleExport(scope) {
     const rows = scope === "month" ? summary.transactions : visibleTx;
     if (!rows.length) { showToast("Nothing to export yet.", "warn"); return; }
@@ -812,36 +849,207 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     showToast(`Exported ${rows.length} entr${rows.length === 1 ? "y" : "ies"} as CSV.`, "success");
   }
 
-  const tabBtn = (active) => ({
-    flex: 1, fontFamily: BRAND.sans, border: "none", background: active ? BRAND.btnBg : "transparent",
-    color: active ? BRAND.btnInk : BRAND.muted, borderRadius: 999, padding: "9px 4px",
-    fontWeight: 500, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap",
+  const activityRows = summary.transactions.filter((tx) => {
+    if (activityFilter === "in" && tx.type !== "income") return false;
+    if (activityFilter === "out" && tx.type !== "expense") return false;
+    if (activityFilter === "transfers" && tx.type !== "transfer" && tx.type !== "contribution") return false;
+    const q = activityQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [tx.clientName, tx.category, tx.note, tx.method, tx.date]
+      .join(" ").toLowerCase().includes(q);
   });
 
+  const kpiItems = [
+    kpis.runwayMonths != null && { label: "Runway", value: `${kpis.runwayMonths} mo`, delta: `${formatAED(kpis.reserves)} reserves` },
+    avg != null && { label: "Revenue / session", value: formatAED(avg), delta: `${sessions} sessions` },
+    { label: "Owed to you", value: formatAED(kpis.owed), delta: kpis.owed > 0 ? "chase list below" : "all paid up", deltaTone: kpis.owed > 0 ? "warn" : "good" },
+    breakEven != null && summary.businessBurn > 0 && { label: "Break-even", value: `${breakEven} sess.`, delta: `delivered ${sessions}` },
+    kpis.recurringRevenue != null && { label: "Recurring revenue", value: formatAED(kpis.recurringRevenue), delta: "monthly clients / mo" },
+    { label: "Revenue", value: formatAED(summary.revenue), delta: monthLabel(month) },
+  ].filter(Boolean);
+
   return (
-    <div style={{ display: "grid", gap: 14 }}>
+    <div style={{ display: "grid", gap: 12, paddingBottom: 84 }}>
       <Button variant="ghost" onClick={onBack} style={{ padding: "8px 14px", justifySelf: "start" }}>‹ Back</Button>
-      <div>
-        <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Finances</div>
-        <div style={{ ...mutedStyle, marginTop: 3 }}>Coach only. Business money in, owner pay out, personal buckets after that.</div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>Finances</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <Button variant="dark" onClick={() => setMonth((m) => shiftMonth(m, -1))} style={{ padding: "6px 11px" }}>‹</Button>
+          <span style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontSize: 11, fontWeight: 800, color: BRAND.text, whiteSpace: "nowrap" }}>
+            {monthLabel(month)}
+          </span>
+          <Button variant="dark" disabled={isCurrentMonth} onClick={() => setMonth((m) => shiftMonth(m, 1))} style={{ padding: "6px 11px" }}>›</Button>
+        </div>
       </div>
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <Button variant="dark" onClick={() => setMonth((m) => shiftMonth(m, -1))} style={{ padding: "8px 14px" }}>‹</Button>
-        <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 15, color: BRAND.text }}>{monthLabel(month)}</div>
-        <Button variant="dark" disabled={isCurrentMonth} onClick={() => setMonth((m) => shiftMonth(m, 1))} style={{ padding: "8px 14px" }}>›</Button>
-      </div>
-
-      <div style={{ display: "flex", gap: 4, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: 4 }}>
-        {TABS.map((t) => <button key={t.key} type="button" style={tabBtn(tab === t.key)} onClick={() => setTab(t.key)}>{t.label}</button>)}
-      </div>
-
+      <SegmentedControl options={TABS} value={tab} onChange={setTab} />
       {!privateUnlocked && hiddenClientIds.size > 0 && (
         <div style={{ ...mutedStyle, fontSize: 12 }}>Online-client and personal finances are hidden while private mode is locked.</div>
       )}
-      {loadError && <Card><div style={{ ...mutedStyle, color: BRAND.yellow }}>{loadError}</div></Card>}
+      {loadError && <SectionCard><div style={{ ...mutedStyle, color: BRAND.yellow }}>{loadError}</div></SectionCard>}
+
       {loading ? (
         <Empty title="Loading finances..." body="One moment." />
+      ) : tab === "today" ? (
+        <>
+          {showSafe ? (
+            <HeroCard
+              eyebrow="Safe to spend"
+              value={formatAED(safe.amount)}
+              support={`Guilt-free money left (${formatAED(safe.guiltFreeRemaining)}) minus fixed costs still to pay (${formatAED(safe.fixedStillToPay)}). Investments and savings are already carved out${safe.projected ? " — projected until owner pay is recorded" : ""}. About ${formatAED(safe.dailyAllowance)}/day for ${safe.daysLeft} days.`}
+              stats={[
+                { label: "In this month", value: formatAED(summary.revenue) },
+                { label: "Out", value: formatAED(outTotal) },
+                { label: "Kept", value: keptPct == null ? "—" : `${keptPct}%` },
+              ]}
+            />
+          ) : (
+            <HeroCard
+              eyebrow="Owner pay ready"
+              value={formatAED(balances.ownerPayAvailable)}
+              support={`${formatAED(balances.ownerPayAllocatedMonth)} allocated this month, ${formatAED(balances.ownerPayTakenMonth)} taken.${privateUnlocked && isCurrentMonth ? " Add your fixed costs in Personal → Edit plan and this becomes your safe-to-spend number." : ""}`}
+              stats={[
+                { label: "In this month", value: formatAED(summary.revenue) },
+                { label: "Out", value: formatAED(outTotal) },
+                { label: "Kept", value: keptPct == null ? "—" : `${keptPct}%` },
+              ]}
+            />
+          )}
+          {summary.transactions.length === 0 && (
+            <Empty
+              title="No entries this month yet"
+              body="Tap + to log your first client payment or expense. Packages marked paid before this existed have no payment date, so they are not counted — only dated entries count."
+            />
+          )}
+          <SectionCard
+            title="Spending pace"
+            sub={pace.budget == null
+              ? "Log income or expenses and your pace line appears here."
+              : `${formatAED(pace.totalOut)} out · ${pace.pctOfBudget}% of ${formatAED(pace.budget)} budget (${pace.budgetSource}) at ${pace.pctOfMonth}% of the month.`}
+            pill={pace.onTrack == null ? null : (pace.onTrack ? "On track" : "Over pace")}
+          >
+            {pace.actual.length > 1 && (
+              <>
+                <PaceChart values={pace.actual} pace={pace.pace} label="Spending pace chart" />
+                <div style={{ ...mutedStyle, fontSize: 11, marginTop: 6 }}>Dashed = linear budget pace · Solid = your actual outflow</div>
+              </>
+            )}
+          </SectionCard>
+          <SectionCard title="Coming up" sub="Owed, renewals and planned fixed costs">
+            {upcoming.length === 0 ? (
+              <div style={{ ...mutedStyle, marginTop: 8 }}>Nothing owed, renewing or planned right now.</div>
+            ) : upcoming.map((item, i) => (
+              <ListRow
+                key={item.key}
+                icon={item.kind === "fixed" ? "⌂" : (item.title || "?").slice(0, 1).toUpperCase()}
+                iconBg={item.kind === "owed" ? "var(--yellow-bg)" : item.kind === "fixed" ? "var(--violet-bg)" : "var(--green-bg)"}
+                iconColor={item.kind === "owed" ? "var(--yellow)" : item.kind === "fixed" ? "var(--violet)" : "var(--accent)"}
+                title={item.title}
+                sub={item.sub}
+                value={`${item.direction === "out" ? "−" : "+"}${formatAED(item.amount)}`}
+                valueColor={item.direction === "out" ? BRAND.orange : BRAND.green}
+                last={i === upcoming.length - 1}
+              />
+            ))}
+          </SectionCard>
+          <ReconciliationCard items={unrecorded.items} total={unrecorded.total}
+            onRecord={handleRecordUnrecorded} recordingKey={recordingKey} />
+        </>
+      ) : tab === "business" ? (
+        <>
+          <HeroCard
+            eyebrow="Owner pay ready"
+            value={formatAED(balances.ownerPayAvailable)}
+            support={`From ${formatAED(summary.revenue)} collected in ${monthLabel(month)}. Every payment split itself the moment it landed.`}
+            stats={[
+              { label: "Revenue", value: formatAED(summary.revenue) },
+              { label: "Burn", value: formatAED(summary.businessBurn) },
+              { label: "Net", value: formatAED(summary.net) },
+            ]}
+          />
+          <KpiRow items={kpiItems} columns={isMobile ? 2 : Math.min(kpiItems.length, 4)} />
+          {kpis.owed > 0 && (
+            <InsightCard lead="Chase:">
+              {formatAED(kpis.owed)} is owed to you. The client list below is sorted with the biggest owed first.
+            </InsightCard>
+          )}
+          <SectionCard
+            title="Where every dirham went"
+            sub="Auto-split on each client payment · this month's allocations"
+            pill="Edit split"
+          >
+            <BucketBars rows={SPLIT_BUCKETS.map(({ key, label }) => ({
+              label: `${label} ${state.settings.split[key]}%`,
+              value: balances.allocatedMonth[key],
+              display: formatAED(balances.allocatedMonth[key]),
+              color: BUCKET_COLORS[key],
+            }))} />
+            <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
+              Payments logged before a bucket existed keep the split they arrived with — history is never rewritten.
+            </div>
+            <Button variant="dark" onClick={() => setShowSplit(true)} style={{ width: "100%", marginTop: 12 }}>Edit split</Button>
+          </SectionCard>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
+            {[
+              { key: "profit", label: "Profit", balance: balances.profitBalance, target: 0, added: balances.profitAllocatedMonth, action: "Take profit" },
+              { key: "ownerPay", label: "Owner pay", balance: balances.ownerPayAvailable, target: 0, added: balances.ownerPayAllocatedMonth, action: "Record owner pay" },
+              { key: "taxReserve", label: "Tax & licence", balance: balances.taxReserveBalance, target: state.settings.reserveTargets.taxReserve, added: balances.allocatedMonth.taxReserve, action: "Use reserve" },
+              { key: "growthBuffer", label: "Slow-month buffer", balance: balances.growthBufferBalance, target: state.settings.reserveTargets.growthBuffer, added: balances.allocatedMonth.growthBuffer, action: "Use buffer" },
+            ].map((r) => (
+              <SectionCard key={r.key} title={r.label} sub={`${r.target > 0 ? `of ${formatAED(r.target)} target · ` : ""}+${formatAED(r.added)} this month`}>
+                <div style={{ fontFamily: BRAND.display, fontSize: 28, fontWeight: 700, letterSpacing: "-0.03em", color: r.balance >= 0 ? BRAND.text : BRAND.red, marginTop: 6 }}>
+                  {formatAED(r.balance)}
+                </div>
+                {r.target > 0 && <ProgressBar value={r.balance} target={r.target} color={BUCKET_COLORS[r.key]} />}
+                <Button variant="dark" onClick={() => setTransferBucket(r.key)} style={{ width: "100%", marginTop: 14 }}>{r.action}</Button>
+              </SectionCard>
+            ))}
+          </div>
+          <SectionCard
+            title="Operating pot vs actual burn"
+            sub={`Allocated ${formatAED(balances.businessAllocatedMonth)} · burned ${formatAED(balances.businessBurnMonth)}`}
+            pill={balances.businessHeadroomMonth >= 0 ? "Under pot" : "Over pot"}
+          >
+            <BucketBars rows={burnByCategory.map(({ category, total }) => ({
+              label: category, value: total, display: formatAED(total), color: "var(--yellow)",
+            }))} />
+            {burnByCategory.length === 0 && (
+              <div style={{ ...mutedStyle, marginTop: 8 }}>No business expenses logged this month — log gym fees, transport and marketing so burn is real, not a guess.</div>
+            )}
+            <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12, color: balances.businessHeadroomMonth >= 0 ? BRAND.green : BRAND.red }}>
+              {balances.businessHeadroomMonth >= 0
+                ? `${formatAED(balances.businessHeadroomMonth)} under the pot this month.`
+                : `${formatAED(Math.abs(balances.businessHeadroomMonth))} over the pot — burn is eating into other buckets.`}
+              {breakEven != null && summary.businessBurn > 0 && avg != null
+                ? ` At ${formatAED(avg)}/session, ${breakEven} sessions cover burn; you delivered ${sessions}.` : ""}
+            </div>
+          </SectionCard>
+          <SectionCard title="Clients" sub="Who paid, who owes" pill={kpis.owed > 0 ? `${formatAED(kpis.owed)} owed` : "All paid"}>
+            {clientRows.length === 0 ? (
+              <div style={{ ...mutedStyle, marginTop: 8 }}>Nothing owed and no client revenue logged this month.</div>
+            ) : clientRows.map((row, i) => {
+              const client = clients.find((c) => c.id === row.clientId);
+              return (
+                <ListRow
+                  key={row.clientId}
+                  icon={(row.clientName || "?").slice(0, 1).toUpperCase()}
+                  iconBg={row.owed > 0 ? "var(--yellow-bg)" : "var(--green-bg)"}
+                  iconColor={row.owed > 0 ? "var(--yellow)" : "var(--accent)"}
+                  title={row.clientName}
+                  sub={row.revenue > 0 ? `${formatAED(row.revenue)} logged this month` : "No revenue logged this month"}
+                  value={row.owed > 0 ? `${formatAED(row.owed)} owed` : "Paid"}
+                  valueColor={row.owed > 0 ? BRAND.yellow : BRAND.green}
+                  onClick={client ? () => selectClient?.(client) : undefined}
+                  last={i === clientRows.length - 1}
+                />
+              );
+            })}
+          </SectionCard>
+          <MoneyReportCard report={report} privateUnlocked={privateUnlocked} />
+          <ForecastCard forecast={forecast} />
+          <PriceSimulatorCard avgPerSession={avg}
+            sessionsPerMonth={sessionVolume.averagePerMonth}
+            businessBurn={summary.businessBurn} />
+        </>
       ) : tab === "personal" ? (
         !privateUnlocked ? (
           <Empty
@@ -850,286 +1058,150 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
           />
         ) : (
           <>
-            <Card>
-              <div style={labelStyle}>Guilt-free left · {monthLabel(month)}{personal.projected ? " · projected" : ""}</div>
-              <div style={{ fontFamily: BRAND.display, fontSize: 36, fontWeight: 500, letterSpacing: "-0.02em", color: personal.guiltFreeRemaining >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>{formatAED(personal.guiltFreeRemaining)}</div>
-              <div style={mutedStyle}>
-                {personal.projected
-                  ? <>Projected from {formatAED(personal.base)} owner pay available — record owner pay and this becomes your real plan for the month.</>
-                  : <>From {formatAED(personal.received)} owner pay received this month. Fixed costs, investments and savings are covered first — what is left here is yours to spend with zero guilt.</>}
-              </div>
-              <div style={{ ...mutedStyle, fontSize: 12, marginTop: 10 }}>
-                Worry-Free Number: under {formatAED(personal.worryFreeNumber)}, don't think twice.
-                {personal.uncategorizedPersonal > 0 && <> {formatAED(personal.uncategorizedPersonal)} of personal spending is uncategorized this month.</>}
-              </div>
-              <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-                <Button onClick={() => openLog("expense", "personal")} style={{ flex: 1 }}>+ Log personal expense</Button>
-                <Button variant="dark" onClick={() => setShowPlan(true)} style={{ flex: 1 }}>Edit plan</Button>
-              </div>
-            </Card>
-
+            <HeroCard
+              eyebrow={`Guilt-free left${personal.projected ? " · projected" : ""}`}
+              value={formatAED(personal.guiltFreeRemaining)}
+              support={personal.projected
+                ? `Projected from ${formatAED(personal.base)} owner pay available — record owner pay and this becomes your real plan.`
+                : `From ${formatAED(personal.received)} owner pay received. Fixed costs, investments and savings are covered first.`}
+              stats={[
+                { label: "Owner pay", value: formatAED(personal.base) },
+                { label: "Worry-free", value: formatAED(personal.worryFreeNumber) },
+                { label: "No-spend days", value: String(heat.noSpendDays) },
+              ]}
+            />
             {personal.warnings.map((w) => (
               <div key={w.key} style={{ ...mutedStyle, fontSize: 12, color: BRAND.yellow }}>{w.message}</div>
             ))}
-
-            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
-              {PERSONAL_BUCKETS.map(({ key, label, rangeLabel }) => {
-                const b = personal.buckets[key];
-                return (
-                  <Card key={key}>
-                    <div style={labelStyle}>{label} · {b.pct}% · Ramit {rangeLabel}</div>
-                    <div style={{ fontFamily: BRAND.display, fontSize: 28, fontWeight: 500, letterSpacing: "-0.02em", color: BRAND.text, marginTop: 4 }}>{formatAED(b.allocation)}</div>
-                    <div style={mutedStyle}>
-                      {key === "fixedCosts" && <>{formatAED(b.actual)} spent this month · {formatAED(Math.abs(b.remaining))} {b.remaining >= 0 ? "under" : "over"} the bucket</>}
-                      {key === "investments" && <>{formatAED(b.actual)} contributed this month · {formatAED(b.totalContributed)} all-time</>}
-                      {key === "savingsGoals" && <>{formatAED(b.actual)} saved this month · {formatAED(b.totalContributed)} across your vaults</>}
-                      {key === "guiltFree" && <>{formatAED(b.actual)} spent · {formatAED(b.remaining)} still guilt-free</>}
-                    </div>
-                    <ProgressBar value={b.actual} target={b.allocation} color={BUCKET_COLORS[key]} />
-                    {key === "investments" && (
-                      <Button variant="dark" onClick={() => setContribution({ kind: "investments" })} style={{ width: "100%", marginTop: 14 }}>Record investment</Button>
-                    )}
-                    {key === "savingsGoals" && (
-                      <Button variant="dark" onClick={() => setContribution({ kind: "savingsGoals" })} style={{ width: "100%", marginTop: 14 }}>Record saving</Button>
-                    )}
-                  </Card>
-                );
-              })}
-            </div>
-
-            <Card>
-              <div style={labelStyle}>Fixed costs plan · with Ramit's 15% buffer</div>
-              {personal.fixedPlan.subtotal === 0 ? (
-                <div style={{ ...mutedStyle, marginTop: 8 }}>
-                  Add your rent, utilities, groceries and other must-pays in Edit plan. The app adds 15% on top
-                  for forgotten costs, then compares the total with your Fixed Costs bucket ({formatAED(personal.buckets.fixedCosts.allocation)}).
-                </div>
-              ) : (
-                <>
-                  {personal.fixedPlan.items.filter((i) => i.amount > 0).map((item) => (
-                    <div key={item.id} style={rowStyle}>
-                      <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>{item.label}</span>
-                      <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{formatAED(item.amount)}</span>
-                    </div>
+            <SectionCard title="Conscious Spending" sub="Ramit Sethi's four buckets, on your owner pay">
+              <div style={{ display: "flex", gap: 14, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+                <PersonalDonut personal={personal} />
+                <div style={{ display: "grid", gap: 7, fontSize: 11, fontWeight: 700, color: BRAND.text }}>
+                  {PERSONAL_BUCKETS.map(({ key, label }) => (
+                    <span key={key}>
+                      <i style={{ display: "inline-block", width: 9, height: 9, borderRadius: 3, marginRight: 6, background: BUCKET_COLORS[key] }} />
+                      {label} {personal.buckets[key].pct}% · {formatAED(personal.buckets[key].allocation)}
+                    </span>
                   ))}
-                  <div style={rowStyle}>
-                    <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.muted }}>Buffer for forgotten costs (+15%)</span>
-                    <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{formatAED(personal.fixedPlan.buffer)}</span>
-                  </div>
-                  <div style={{ ...mutedStyle, marginTop: 12, color: personal.fixedPlan.total <= personal.buckets.fixedCosts.allocation ? BRAND.green : BRAND.red }}>
-                    Planned fixed costs {formatAED(personal.fixedPlan.total)} vs bucket {formatAED(personal.buckets.fixedCosts.allocation)} —{" "}
-                    {personal.fixedPlan.total <= personal.buckets.fixedCosts.allocation
-                      ? `${formatAED(personal.buckets.fixedCosts.allocation - personal.fixedPlan.total)} of headroom.`
-                      : `${formatAED(personal.fixedPlan.total - personal.buckets.fixedCosts.allocation)} over. Either fixed costs come down or another bucket gives.`}
-                  </div>
-                </>
+                </div>
+              </div>
+              <BucketBars rows={PERSONAL_BUCKETS.map(({ key, label }) => ({
+                label,
+                value: personal.buckets[key].actual,
+                display: `${formatAED(personal.buckets[key].actual)} / ${formatAED(personal.buckets[key].allocation)}`,
+                color: BUCKET_COLORS[key],
+              }))} />
+              <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+                <Button variant="dark" onClick={() => setContribution({ kind: "investments" })} style={{ flex: 1 }}>Record investment</Button>
+                <Button variant="dark" onClick={() => setContribution({ kind: "savingsGoals" })} style={{ flex: 1 }}>Record saving</Button>
+                <Button variant="dark" onClick={() => setShowPlan(true)} style={{ flex: 1 }}>Edit plan</Button>
+              </div>
+              {personal.uncategorizedPersonal > 0 && (
+                <div style={{ ...mutedStyle, fontSize: 12, marginTop: 10 }}>
+                  {formatAED(personal.uncategorizedPersonal)} of personal spending is uncategorized this month.
+                </div>
               )}
-            </Card>
-
-            <Card>
-              <div style={labelStyle}>Savings vaults · focus on 2–3 at a time</div>
+            </SectionCard>
+            <SectionCard title="Quick add" sub="Two taps — amount first, category second">
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 7, marginTop: 12, textAlign: "center" }}>
+                {[
+                  ["⌂", "Rent", "Rent"], ["◍", "Food", "Food & groceries"],
+                  ["➤", "Transport", "Transport"], ["✦", "Fun", "Dining out"],
+                ].map(([icon, label, category]) => (
+                  <button key={label} type="button" onClick={() => openLog("expense", "personal", category)}
+                    style={{ fontFamily: BRAND.sans, background: BRAND.panel, border: `${BRAND.hairline} solid ${BRAND.lineSoft}`, borderRadius: 14, padding: "10px 2px", fontSize: 10, fontWeight: 800, color: BRAND.text, cursor: "pointer" }}>
+                    <span style={{ display: "block", fontSize: 17, marginBottom: 4 }}>{icon}</span>{label}
+                  </button>
+                ))}
+              </div>
+            </SectionCard>
+            <SectionCard title="Vaults" sub="Focus on 2–3 at a time">
               {personal.vaults.length === 0 ? (
                 <div style={{ ...mutedStyle, marginTop: 8 }}>No vaults yet. Add your first goal in Edit plan — an emergency fund is Ramit's starting point.</div>
               ) : personal.vaults.map((vault) => (
-                <div key={vault.id} style={{ borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, paddingTop: 12, marginTop: 12 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 15, color: BRAND.text }}>{vault.name}</div>
-                      <div style={{ ...mutedStyle, fontSize: 12 }}>
-                        {formatAED(vault.balance)}{vault.target > 0 ? ` of ${formatAED(vault.target)}` : ""}
-                        {vault.monthlyAmount > 0 ? ` · plan ${formatAED(vault.monthlyAmount)}/month` : ""}
-                        {vault.contributedMonth > 0 ? ` · +${formatAED(vault.contributedMonth)} this month` : ""}
-                      </div>
-                    </div>
-                    <Button variant="dark" onClick={() => setContribution({ kind: "savingsGoals", vaultId: vault.id })} style={{ padding: "8px 12px", flexShrink: 0 }}>Add</Button>
+                <div key={vault.id} style={{ marginTop: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, fontSize: 11.5, fontWeight: 800, color: BRAND.text }}>
+                    <span>{vault.name}</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      {formatAED(vault.balance)}{vault.target > 0 ? ` / ${formatAED(vault.target)}` : ""}
+                      <Button variant="dark" onClick={() => setContribution({ kind: "savingsGoals", vaultId: vault.id })} style={{ padding: "6px 10px" }}>Add</Button>
+                    </span>
                   </div>
-                  {vault.target > 0 && <ProgressBar value={vault.balance} target={vault.target} color={BRAND.green} />}
+                  {vault.target > 0 && <ProgressBar value={vault.balance} target={vault.target} color="var(--yellow)" />}
+                  {(vault.monthlyAmount > 0 || vault.contributedMonth > 0) && (
+                    <div style={{ ...mutedStyle, fontSize: 11, marginTop: 4 }}>
+                      {vault.monthlyAmount > 0 ? `Plan ${formatAED(vault.monthlyAmount)}/month` : ""}
+                      {vault.contributedMonth > 0 ? ` · +${formatAED(vault.contributedMonth)} this month` : ""}
+                    </div>
+                  )}
                 </div>
               ))}
-            </Card>
-
-            <Card>
-              <div style={labelStyle}>Owner pay bridge</div>
+            </SectionCard>
+            <SectionCard title="No-spend days" sub={`${monthLabel(month)} · personal spending heatmap`} pill={`${heat.noSpendDays} days`}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 5, marginTop: 12 }}>
+                {heat.days.map((d) => (
+                  <i key={d.date} title={`${d.date} · ${formatAED(d.spend)}`}
+                    style={{
+                      aspectRatio: "1", borderRadius: 6, display: "block",
+                      background: d.level === 0 ? "var(--accent)" : d.level === 1 ? "var(--green-bg)" : d.level === 2 ? "var(--yellow-bg)" : "var(--red-bg)",
+                      opacity: d.level === 0 ? 0.9 : 1,
+                    }} />
+                ))}
+              </div>
+              <div style={{ ...mutedStyle, fontSize: 11, marginTop: 8 }}>Teal = no personal spending that day.</div>
+            </SectionCard>
+            <SectionCard title="Fixed costs plan" sub="With Ramit's 15% buffer for forgotten costs">
+              {personal.fixedPlan.subtotal === 0 ? (
+                <div style={{ ...mutedStyle, marginTop: 8 }}>
+                  Add rent, utilities, groceries and other must-pays in Edit plan. The total is compared with your
+                  Fixed Costs bucket ({formatAED(personal.buckets.fixedCosts.allocation)}), and it powers Safe to Spend on Today.
+                </div>
+              ) : (
+                <>
+                  {personal.fixedPlan.items.filter((i) => i.amount > 0).map((item, i, arr) => (
+                    <ListRow key={item.id} title={item.label} value={formatAED(item.amount)} last={i === arr.length - 1} />
+                  ))}
+                  <div style={{ ...mutedStyle, fontSize: 12, marginTop: 10 }}>
+                    Subtotal {formatAED(personal.fixedPlan.subtotal)} + buffer {formatAED(personal.fixedPlan.buffer)} ={" "}
+                    <b style={{ color: personal.fixedPlan.total <= personal.buckets.fixedCosts.allocation ? BRAND.green : BRAND.red }}>
+                      {formatAED(personal.fixedPlan.total)}
+                    </b>{" "}
+                    vs bucket {formatAED(personal.buckets.fixedCosts.allocation)}.
+                  </div>
+                </>
+              )}
+            </SectionCard>
+            <SectionCard title="Owner pay bridge" sub="Business and personal money never mix">
               <div style={{ ...mutedStyle, marginTop: 8 }}>
                 {formatAED(balances.ownerPayAllocatedMonth)} allocated this month · {formatAED(balances.ownerPayTakenMonth)} received ·{" "}
-                {formatAED(balances.ownerPayAvailable)} still in the business. Your buckets above run on owner pay received,
-                so business and personal money never mix.
+                {formatAED(balances.ownerPayAvailable)} still in the business. Your buckets run on owner pay received.
               </div>
               <Button onClick={() => setTransferBucket("ownerPay")} style={{ width: "100%", marginTop: 14 }}>Record owner pay</Button>
-            </Card>
+            </SectionCard>
           </>
         )
       ) : (
         <>
-          {tab === "overview" && (
-            <>
-              <Card>
-                <div style={labelStyle}>Owner pay ready</div>
-                <div style={{ fontFamily: BRAND.display, fontSize: 36, fontWeight: 500, letterSpacing: "-0.02em", color: balances.ownerPayAvailable >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>{formatAED(balances.ownerPayAvailable)}</div>
-                <div style={mutedStyle}>
-                  Allocated from client payments ({state.settings.split.ownerPay}% of revenue) minus owner pay already taken.
-                  This month: {formatAED(balances.ownerPayAllocatedMonth)} allocated, {formatAED(balances.ownerPayTakenMonth)} taken.
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,1fr)", gap: 10, marginTop: 14 }}>
-                  <Mini label="Revenue" value={formatAED(summary.revenue)} color={BRAND.green} />
-                  <Mini label="Business burn" value={formatAED(summary.businessBurn)} color={BRAND.orange} />
-                  <Mini label="Owed to you" value={formatAED(owed.total)} color={owed.total > 0 ? BRAND.yellow : BRAND.text} />
-                  {privateUnlocked
-                    ? <Mini label="Guilt-free left" value={formatAED(personal.guiltFreeRemaining)} color={BRAND.orange} />
-                    : <Mini label="Reserves" value={formatAED(reservesTotal)} color={BRAND.blue} />}
-                </div>
-                <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
-                  Net this month {formatAED(summary.net)} · {sessions} sessions delivered.
-                </div>
-              </Card>
-              <Button onClick={() => openLog()} style={{ width: "100%" }}>+ Log payment or expense</Button>
-              {summary.transactions.length === 0 && (
-                <Empty
-                  title="No entries this month yet"
-                  body="Log your first client payment or business expense above. Packages you marked paid before this existed have no payment date, so they are not counted here - only dated entries count."
-                />
-              )}
-              <Card>
-                <div style={labelStyle}>Coming up · next 14 days</div>
-                {pipeline.items.length === 0 ? (
-                  <div style={{ ...mutedStyle, marginTop: 8 }}>No renewals or monthly payments due in the next 14 days.</div>
-                ) : pipeline.items.map((item, i) => (
-                  <div key={`${item.clientId}-${item.kind}-${i}`} style={rowStyle}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{item.clientName}</div>
-                      <div style={{ ...mutedStyle, fontSize: 12 }}>{item.label}</div>
-                    </div>
-                    <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.green, whiteSpace: "nowrap" }}>{formatAED(item.baseAmount)}</div>
-                  </div>
-                ))}
-                {pipeline.items.length > 0 && (
-                  <div style={{ ...mutedStyle, fontSize: 12, marginTop: 10 }}>Estimated renewal value: {formatAED(pipeline.total)} if everyone renews at the same price.</div>
-                )}
-              </Card>
-              <ReconciliationCard items={unrecorded.items} total={unrecorded.total}
-                onRecord={handleRecordUnrecorded} recordingKey={recordingKey} />
-              <MoneyReportCard report={report} privateUnlocked={privateUnlocked} />
-              <ForecastCard forecast={forecast} />
-              <PriceSimulatorCard avgPerSession={avg}
-                sessionsPerMonth={sessionVolume.averagePerMonth}
-                businessBurn={summary.businessBurn} />
-            </>
-          )}
-
-          {tab === "business" && (
-            <>
-              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,1fr)", gap: 10 }}>
-                <Mini label="Revenue" value={formatAED(summary.revenue)} color={BRAND.green} />
-                <Mini label="Burn" value={formatAED(summary.businessBurn)} color={BRAND.orange} />
-                <Mini label="Avg / session" value={avg == null ? "—" : formatAED(avg)} />
-                <Mini label="Break-even" value={breakEven == null ? "—" : `${breakEven} sessions`} />
-              </div>
-              <Card>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                  <div style={labelStyle}>Auto-split · every payment</div>
-                  <Button variant="dark" onClick={() => setShowSplit(true)} style={{ padding: "6px 12px" }}>Edit split</Button>
-                </div>
-                <SplitBar split={state.settings.split} />
-                {SPLIT_BUCKETS.map(({ key, label }) => (
-                  <div key={key} style={rowStyle}>
-                    <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>
-                      <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: BUCKET_COLORS[key], marginRight: 8 }} />
-                      {label} · {state.settings.split[key]}%
-                    </span>
-                    <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>
-                      {formatAED(balances.allocatedMonth[key])}
-                    </span>
-                  </div>
-                ))}
-                <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
-                  Amounts are this month's allocations. Payments logged before the auto-split existed
-                  use the starting 75/15/5/5 split; new payments lock in the percentages above.
-                </div>
-              </Card>
-              <Card>
-                <div style={labelStyle}>Owner pay</div>
-                <div style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 500, letterSpacing: "-0.02em", color: balances.ownerPayAvailable >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>
-                  {formatAED(balances.ownerPayAvailable)} ready
-                </div>
-                <div style={mutedStyle}>
-                  {formatAED(balances.ownerPayAllocatedMonth)} allocated this month · {formatAED(balances.ownerPayTakenMonth)} taken.
-                  Taking owner pay moves it to your personal money — it is not a business expense.
-                </div>
-                <Button onClick={() => setTransferBucket("ownerPay")} style={{ width: "100%", marginTop: 14 }}>Record owner pay</Button>
-              </Card>
-              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
-                {[
-                  { key: "taxReserve", label: "Tax & licence reserve", balance: balances.taxReserveBalance, target: state.settings.reserveTargets.taxReserve, added: balances.allocatedMonth.taxReserve },
-                  { key: "growthBuffer", label: "Growth & slow-month buffer", balance: balances.growthBufferBalance, target: state.settings.reserveTargets.growthBuffer, added: balances.allocatedMonth.growthBuffer },
-                ].map((r) => (
-                  <Card key={r.key}>
-                    <div style={labelStyle}>{r.label}</div>
-                    <div style={{ fontFamily: BRAND.display, fontSize: 28, fontWeight: 500, letterSpacing: "-0.02em", color: r.balance >= 0 ? BRAND.text : BRAND.red, marginTop: 4 }}>{formatAED(r.balance)}</div>
-                    <div style={mutedStyle}>
-                      {r.target > 0 ? `of ${formatAED(r.target)} target · ` : ""}+{formatAED(r.added)} this month
-                    </div>
-                    {r.target > 0 && <ProgressBar value={r.balance} target={r.target} color={BUCKET_COLORS[r.key]} />}
-                    <Button variant="dark" onClick={() => setTransferBucket(r.key)} style={{ width: "100%", marginTop: 14 }}>Use reserve</Button>
-                  </Card>
-                ))}
-              </div>
-              <Card>
-                <div style={labelStyle}>Business expenses pot vs actual burn</div>
-                <div style={rowStyle}>
-                  <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>Allocated this month ({state.settings.split.businessExpenses}%)</span>
-                  <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{formatAED(balances.businessAllocatedMonth)}</span>
-                </div>
-                <div style={rowStyle}>
-                  <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>Actual burn</span>
-                  <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.orange }}>{formatAED(balances.businessBurnMonth)}</span>
-                </div>
-                <div style={{ ...mutedStyle, marginTop: 12, color: balances.businessHeadroomMonth >= 0 ? BRAND.green : BRAND.red }}>
-                  {balances.businessHeadroomMonth >= 0
-                    ? `${formatAED(balances.businessHeadroomMonth)} under the pot this month.`
-                    : `${formatAED(Math.abs(balances.businessHeadroomMonth))} over the pot this month — burn is eating into other buckets.`}
-                </div>
-              </Card>
-              <Card>
-                <div style={labelStyle}>Business burn by category</div>
-                {burnByCategory.length === 0 ? (
-                  <div style={{ ...mutedStyle, marginTop: 8 }}>No business expenses logged this month. Log gym fees, transport, marketing and the rest so burn is real, not a guess.</div>
-                ) : burnByCategory.map(({ category, total }) => (
-                  <div key={category} style={rowStyle}>
-                    <span style={{ fontFamily: BRAND.sans, fontSize: 14, color: BRAND.text }}>{category}</span>
-                    <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{formatAED(total)}</span>
-                  </div>
-                ))}
-                {breakEven != null && summary.businessBurn > 0 && (
-                  <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
-                    At {formatAED(avg)} average per session, {breakEven} session{breakEven === 1 ? "" : "s"} cover this month's business burn. You delivered {sessions}.
-                  </div>
-                )}
-              </Card>
-              <Card>
-                <div style={labelStyle}>Clients · revenue & owed</div>
-                {clientRows.length === 0 ? (
-                  <div style={{ ...mutedStyle, marginTop: 8 }}>Nothing owed and no client revenue logged this month.</div>
-                ) : clientRows.map((row) => {
-                  const client = clients.find((c) => c.id === row.clientId);
-                  return (
-                    <div key={row.clientId} onClick={() => client && selectClient?.(client)}
-                      style={{ ...rowStyle, cursor: client ? "pointer" : "default" }}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{row.clientName}</div>
-                        <div style={{ ...mutedStyle, fontSize: 12 }}>{row.revenue > 0 ? `${formatAED(row.revenue)} logged this month` : "No revenue logged this month"}</div>
-                      </div>
-                      {row.owed > 0 && <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.yellow, whiteSpace: "nowrap" }}>{formatAED(row.owed)} owed</div>}
-                    </div>
-                  );
-                })}
-              </Card>
-              <Button onClick={() => openLog()} style={{ width: "100%" }}>+ Log payment or expense</Button>
-            </>
-          )}
-
-          {tab === "activity" && (
-            <>
-              <Button onClick={() => openLog()} style={{ width: "100%" }}>+ Log payment or expense</Button>
+          <SectionCard title="Activity" sub={`${monthLabel(month)} · ${activityRows.length} shown`}>
+            <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
+              <input
+                value={activityQuery}
+                onChange={(e) => setActivityQuery(e.target.value)}
+                placeholder="Search client, category, note..."
+                aria-label="Search activity"
+                style={{
+                  fontFamily: BRAND.sans, fontSize: 13, color: BRAND.text, background: BRAND.panel,
+                  border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: "11px 13px", width: "100%", boxSizing: "border-box",
+                }}
+              />
+              <SegmentedControl
+                options={[
+                  { key: "all", label: "All" }, { key: "in", label: "In" },
+                  { key: "out", label: "Out" }, { key: "transfers", label: "Transfers" },
+                ]}
+                value={activityFilter}
+                onChange={setActivityFilter}
+              />
               <div style={{ display: "flex", gap: 8 }}>
                 <Button variant="dark" onClick={() => handleExport("month")} style={{ flex: 1 }}>
                   Export {monthLabel(month)} CSV
@@ -1140,47 +1212,58 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
               </div>
               {!privateUnlocked && (
                 <div style={{ ...mutedStyle, fontSize: 12 }}>
-                  Exports include only what is visible while private mode is locked — online-client and personal rows stay out.
+                  Exports include only what is visible while private mode is locked.
                 </div>
               )}
-              {summary.transactions.length === 0 ? (
-                <Empty title="No activity this month" body="Every payment and expense you log will appear here, dated and linked to a client where relevant." />
-              ) : (
-                <Card>
-                  <div style={labelStyle}>{monthLabel(month)} activity</div>
-                  {summary.transactions.map((tx) => (
-                    <div key={tx.id} style={rowStyle}>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>
-                          {tx.clientName ? `${tx.clientName} · ` : ""}{tx.category}
-                        </div>
-                        <div style={{ ...mutedStyle, fontSize: 12 }}>
-                          {tx.date} · {tx.type === "transfer" ? "transfer"
-                            : tx.type === "contribution" ? (tx.contributionBucket === "savingsGoals" ? `savings${tx.vaultName ? ` · ${tx.vaultName}` : ""}` : "investments")
-                            : tx.scope === "personal"
-                              ? (effectivePersonalBucket(tx) === "fixedCosts" ? "fixed costs" : effectivePersonalBucket(tx) === "guiltFree" ? "guilt-free" : "personal · uncategorized")
-                              : tx.scope}
-                          {tx.method ? ` · ${tx.method}` : ""}{tx.note ? ` · ${tx.note}` : ""}
-                          {tx.currency === "USD" ? ` · $${tx.amount.toLocaleString()}` : ""}
-                          {tx.type === "income" && tx.split ? ` · split ${tx.split.ownerPay}/${tx.split.businessExpenses}/${tx.split.taxReserve}/${tx.split.growthBuffer}` : ""}
-                        </div>
-                      </div>
-                      <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, whiteSpace: "nowrap", color: tx.type === "income" ? BRAND.green : (tx.type === "transfer" || tx.type === "contribution") ? BRAND.blue : BRAND.orange }}>
-                        {tx.type === "income" ? "+" : (tx.type === "transfer" || tx.type === "contribution") ? "→ " : "−"}{formatAED(tx.baseAmount)}
-                      </div>
-                      <Button variant="red" onClick={() => handleDelete(tx)} style={{ padding: "6px 10px" }}>x</Button>
-                    </div>
-                  ))}
-                </Card>
-              )}
-            </>
-          )}
+            </div>
+            {activityRows.length === 0 ? (
+              <div style={{ ...mutedStyle, marginTop: 12 }}>
+                {summary.transactions.length === 0
+                  ? "No activity this month. Every payment and expense you log appears here."
+                  : "Nothing matches that search/filter."}
+              </div>
+            ) : activityRows.map((tx, i) => (
+              <div key={tx.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <ListRow
+                    icon={tx.type === "income" ? "↓" : tx.type === "expense" ? "↑" : "→"}
+                    iconBg={tx.type === "income" ? "var(--green-bg)" : tx.type === "expense" ? "var(--orange-bg)" : "var(--blue-bg)"}
+                    iconColor={tx.type === "income" ? "var(--green)" : tx.type === "expense" ? "var(--orange)" : "var(--blue)"}
+                    title={`${tx.clientName ? `${tx.clientName} · ` : ""}${tx.category}`}
+                    sub={`${tx.date} · ${tx.type === "transfer" ? "transfer"
+                      : tx.type === "contribution" ? (tx.contributionBucket === "savingsGoals" ? `savings${tx.vaultName ? ` · ${tx.vaultName}` : ""}` : "investments")
+                      : tx.scope === "personal"
+                        ? (effectivePersonalBucket(tx) === "fixedCosts" ? "fixed costs" : effectivePersonalBucket(tx) === "guiltFree" ? "guilt-free" : "personal · uncategorized")
+                        : tx.scope}${tx.method ? ` · ${tx.method}` : ""}${tx.note ? ` · ${tx.note}` : ""}${tx.currency === "USD" ? ` · $${tx.amount.toLocaleString()}` : ""}`}
+                    value={`${tx.type === "income" ? "+" : (tx.type === "transfer" || tx.type === "contribution") ? "→ " : "−"}${formatAED(tx.baseAmount)}`}
+                    valueColor={tx.type === "income" ? BRAND.green : (tx.type === "transfer" || tx.type === "contribution") ? BRAND.blue : BRAND.orange}
+                    last={i === activityRows.length - 1}
+                  />
+                </div>
+                <Button variant="red" onClick={() => handleDelete(tx)} style={{ padding: "6px 10px", flexShrink: 0 }}>x</Button>
+              </div>
+            ))}
+          </SectionCard>
         </>
       )}
 
+      <button
+        type="button"
+        aria-label="Log payment or expense"
+        onClick={() => openLog(tab === "personal" ? "expense" : "income", tab === "personal" ? "personal" : "business")}
+        style={{
+          position: "fixed", right: 18, bottom: 96, width: 52, height: 52, borderRadius: "50%",
+          background: "var(--ink)", color: "var(--page)", border: "none", fontSize: 26, lineHeight: 1,
+          display: "grid", placeItems: "center", cursor: "pointer", zIndex: 5,
+          boxShadow: "0 10px 24px rgba(21,35,33,.28)",
+        }}
+      >
+        +
+      </button>
+
       {showLog && (
         <LogSheet clients={clients} usdToAed={state.settings.usdToAed} split={state.settings.split}
-          initialType={logPreset.type} initialScope={logPreset.scope}
+          initialType={logPreset.type} initialScope={logPreset.scope} initialCategory={logPreset.category}
           onClose={() => setShowLog(false)} onSave={handleLog} />
       )}
       {showPlan && (
