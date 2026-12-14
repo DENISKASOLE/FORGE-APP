@@ -126,11 +126,11 @@ export async function generatePlanPdf({ plan, clientName, groceryOnly = false })
     }));
 
     const page = newPage();
-    const margin = 36;
-    text(page, "THE FORGE METHOD - PERFORMANCE NUTRITION", margin, PAGE.height - 34, 8, bold, "orange");
-    text(page, `${name},`, margin, PAGE.height - 62, 24, bold, "ink");
-    const nameWidth = bold.widthOfTextAtSize(`${name}, `, 24);
-    text(page, "your week of eating", margin + nameWidth, PAGE.height - 62, 24, bold, "orange");
+    const margin = 28;
+    text(page, "THE FORGE METHOD - PERFORMANCE NUTRITION", margin, PAGE.height - 26, 8, bold, "orange");
+    text(page, `${name},`, margin, PAGE.height - 50, 22, bold, "ink");
+    const nameWidth = bold.widthOfTextAtSize(`${name}, `, 22);
+    text(page, "your week of eating", margin + nameWidth, PAGE.height - 50, 22, bold, "orange");
 
     const boxes = planTargetBoxes(plan, week);
     const boxData = boxes.hasTrainingRest
@@ -139,24 +139,29 @@ export async function generatePlanPdf({ plan, clientName, groceryOnly = false })
     const boxW = 118;
     boxData.forEach(([label, value, color], i) => {
       const x = PAGE.width - margin - boxData.length * (boxW + 8) + i * (boxW + 8);
-      page.drawRectangle({ x, y: PAGE.height - 72, width: boxW, height: 44, color: c(color) });
-      text(page, label, x + 10, PAGE.height - 42, 7, bold, "white");
-      text(page, value, x + 10, PAGE.height - 60, 14, bold, "white");
+      page.drawRectangle({ x, y: PAGE.height - 60, width: boxW, height: 38, color: c(color) });
+      text(page, label, x + 10, PAGE.height - 36, 7, bold, "white");
+      text(page, value, x + 10, PAGE.height - 52, 14, bold, "white");
     });
 
     // Seven day rows, meal cards across. Card count per day varies
     // (cheat day included), so card width flexes to fit the row.
-    const top = PAGE.height - 92;
-    const rowH = (top - margin) / 7;
-    const labelW = 92;
+    // Text inside a card flows from a cursor: slot, title (1-2
+    // lines), ingredients (as many wrapped lines as fit), then the
+    // kcal/protein line BELOW the ingredients with a clear gap.
+    // Fixed y positions overlapped whenever ingredients wrapped to
+    // a second or third line (Denis screenshot, Dec 2026).
+    const top = PAGE.height - 72;
+    const rowH = (top - 24) / 7;
+    const labelW = 84;
     week.forEach((day, di) => {
       const rowTop = top - di * rowH;
       const dayColor = day.cheatDay ? "cheat" : di % 2 === 0 ? "teal" : "tan";
-      page.drawRectangle({ x: margin, y: rowTop - rowH + 4, width: labelW, height: rowH - 8, color: c(dayColor) });
-      text(page, day.name.toUpperCase(), margin + 8, rowTop - 20, 9, bold, "white");
-      if (day.label) wrap(font, day.label, 7.5, labelW - 14, 2).forEach((l, li) => text(page, l, margin + 8, rowTop - 32 - li * 9, 7.5, font, "white"));
-      if (day.cheatDay) text(page, "CHEAT DAY", margin + 8, rowTop - rowH + 14, 8, bold, "white");
-      else text(page, `${day.totals.kcal.toLocaleString()} kcal`, margin + 8, rowTop - rowH + 14, 8, bold, "white");
+      page.drawRectangle({ x: margin, y: rowTop - rowH + 3, width: labelW, height: rowH - 6, color: c(dayColor) });
+      text(page, day.name.toUpperCase(), margin + 8, rowTop - 18, 9, bold, "white");
+      if (day.label) wrap(font, day.label, 7.5, labelW - 14, 2).forEach((l, li) => text(page, l, margin + 8, rowTop - 30 - li * 9, 7.5, font, "white"));
+      if (day.cheatDay) text(page, "CHEAT DAY", margin + 8, rowTop - rowH + 12, 8, bold, "white");
+      else text(page, `${day.totals.kcal.toLocaleString()} kcal`, margin + 8, rowTop - rowH + 12, 8, bold, "white");
 
       const meals = day.meals.length ? day.meals : [];
       const areaX = margin + labelW + 8;
@@ -168,22 +173,44 @@ export async function generatePlanPdf({ plan, clientName, groceryOnly = false })
       const cardW = (areaW - (meals.length - 1) * 8) / meals.length;
       meals.forEach((meal, mi) => {
         const x = areaX + mi * (cardW + 8);
-        const y = rowTop - rowH + 4;
-        const h = rowH - 8;
+        const y = rowTop - rowH + 3;
+        const h = rowH - 6;
         page.drawRectangle({ x, y, width: cardW, height: h, color: c("white"), borderColor: meal.cheat ? c("cheat") : c("line"), borderWidth: meal.cheat ? 1.4 : 0.7 });
         const img = meal.image ? embedded.get(meal.image) : null;
-        const imgSize = Math.min(h - 10, 56);
+        const imgSize = Math.min(h - 10, 52);
         let tx = x + 7;
         if (img) {
           page.drawImage(img, { x: x + 5, y: y + (h - imgSize) / 2, width: imgSize, height: imgSize });
           tx = x + 5 + imgSize + 7;
         }
         const tw = x + cardW - tx - 6;
-        text(page, `${meal.slot.toUpperCase()}${meal.time ? ` ${meal.time}` : ""}`, tx, rowTop - 15, 6.5, bold, meal.cheat ? "cheat" : "teal");
-        if (meal.cheat) text(page, "CHEAT MEAL", tx + bold.widthOfTextAtSize(`${meal.slot.toUpperCase()} ${meal.time} `, 6.5), rowTop - 15, 6.5, bold, "cheat");
-        wrap(bold, meal.title, 8.5, tw, 2).forEach((l, li) => text(page, l, tx, rowTop - 26 - li * 10, 8.5, bold, "ink"));
-        wrap(font, meal.detail, 7, tw, 3).forEach((l, li) => text(page, l, tx, rowTop - 48 - li * 8.5, 7, font, "muted"));
-        if (meal.totals.kcal > 0) text(page, `${meal.totals.kcal} kcal - ${meal.totals.protein}g protein`, tx, y + 7, 7.5, bold, "orange");
+        const slotText = `${meal.slot.toUpperCase()}${meal.time ? ` ${meal.time}` : ""}`;
+        text(page, slotText, tx, rowTop - 12, 6.5, bold, meal.cheat ? "cheat" : "teal");
+        if (meal.cheat) {
+          const badgeX = tx + bold.widthOfTextAtSize(`${slotText}  `, 6.5);
+          if (badgeX + bold.widthOfTextAtSize("CHEAT MEAL", 6.5) <= x + cardW - 6) {
+            text(page, "CHEAT MEAL", badgeX, rowTop - 12, 6.5, bold, "cheat");
+          }
+        }
+        // Shrink the title a step before letting it wrap, so most
+        // titles stay on one line and leave room for ingredients.
+        let titleSize = 8.5;
+        while (titleSize > 7.5 && bold.widthOfTextAtSize(clean(meal.title), titleSize) > tw) titleSize -= 0.5;
+        const titleLines = wrap(bold, meal.title, titleSize, tw, 2);
+        let cursor = rowTop - 23;
+        titleLines.forEach((l) => { text(page, l, tx, cursor, titleSize, bold, "ink"); cursor -= 10; });
+        // Ingredients start below the title; reserve space for the
+        // kcal/protein line underneath them.
+        cursor -= 1;
+        const detailLineH = 8.5;
+        const kcalReserve = meal.totals.kcal > 0 ? 12 : 4;
+        const maxDetailLines = Math.max(1, Math.floor((cursor - (y + kcalReserve)) / detailLineH) + 1);
+        const detailLines = meal.detail ? wrap(font, meal.detail, 7, tw, maxDetailLines) : [];
+        detailLines.forEach((l) => { text(page, l, tx, cursor, 7, font, "muted"); cursor -= detailLineH; });
+        if (meal.totals.kcal > 0) {
+          const kcalY = detailLines.length ? cursor - 2.5 : y + 8;
+          text(page, `${meal.totals.kcal} kcal - ${meal.totals.protein}g protein`, tx, Math.max(kcalY, y + 7), 7.5, bold, "orange");
+        }
       });
     });
   }
@@ -197,27 +224,36 @@ export async function generatePlanPdf({ plan, clientName, groceryOnly = false })
     text(page, "your grocery list", margin + bold.widthOfTextAtSize(`${name}, `, 24), PAGE.height - 62, 24, bold, "orange");
     text(page, "Everything for the week, totalled from your plan. Tick items off as you shop.", margin, PAGE.height - 82, 10, font, "muted");
 
-    const colW = (PAGE.width - margin * 2 - 24) / 2;
+    const colW = (PAGE.width - margin * 2 - 32) / 3;
+    let page2 = page;
     let col = 0;
     let y = PAGE.height - 116;
-    const colX = () => margin + col * (colW + 24);
+    const colX = () => margin + col * (colW + 16);
+    // Flow down three columns, then a fresh page, so a long list
+    // never runs into the footnotes or off the page.
+    const ensure = (needed) => {
+      if (y - needed >= margin + 52) return;
+      if (col < 2) { col += 1; y = PAGE.height - 116; }
+      else { page2 = newPage(); col = 0; y = PAGE.height - 60; }
+    };
     for (const { group, items } of grocery.groups) {
-      const needed = 22 + items.length * 17;
-      if (y - needed < margin + 40 && col === 0) { col = 1; y = PAGE.height - 116; }
-      text(page, group.toUpperCase(), colX(), y, 10, bold, "teal");
+      ensure(46);
+      text(page2, group.toUpperCase(), colX(), y, 10, bold, "teal");
       y -= 8;
-      page.drawLine({ start: { x: colX(), y }, end: { x: colX() + colW, y }, thickness: 1.4, color: c("orange") });
+      page2.drawLine({ start: { x: colX(), y }, end: { x: colX() + colW, y }, thickness: 1.4, color: c("orange") });
       y -= 16;
       for (const item of items) {
-        page.drawRectangle({ x: colX(), y: y - 2, width: 10, height: 10, borderColor: c("muted"), borderWidth: 0.8, color: c("white") });
-        text(page, item.label, colX() + 18, y, 10.5, font, "ink");
-        y -= 17;
+        ensure(17);
+        page2.drawRectangle({ x: colX(), y: y - 2, width: 10, height: 10, borderColor: c("muted"), borderWidth: 0.8, color: c("white") });
+        const labelLines = wrap(font, item.label, 10, colW - 24, 2);
+        labelLines.forEach((l, li) => text(page2, l, colX() + 18, y - li * 12, 10, font, "ink"));
+        y -= 17 + (labelLines.length - 1) * 12;
       }
       y -= 14;
     }
     const footnotes = [...notes];
     if (grocery.cheatItems.length) footnotes.push("Cheat meal items are not counted in this list. Enjoy it, then back on plan.");
-    footnotes.forEach((note, i) => text(page, note, margin, margin + 22 - i * 13, 9.5, font, "muted"));
+    footnotes.forEach((note, i) => text(page2, note, margin, margin + 30 - i * 13, 9.5, font, "muted"));
   }
 
   // Rules page.
@@ -240,7 +276,7 @@ export async function generatePlanPdf({ plan, clientName, groceryOnly = false })
       const yTop = PAGE.height - 110 - Math.floor(i / 3) * 150;
       page.drawRectangle({ x, y: yTop - 130, width: cardW, height: 130, color: c("white"), borderColor: c("line"), borderWidth: 0.7 });
       text(page, title, x + 14, yTop - 26, 13, bold, "teal");
-      wrap(font, body, 10.5, cardW - 28, 7).forEach((l, li) => text(page, l, x + 14, yTop - 48 - li * 14, 10.5, font, "ink"));
+      wrap(font, body, 10, cardW - 28, 6).forEach((l, li) => text(page, l, x + 14, yTop - 46 - li * 13, 10, font, "ink"));
     });
     text(page, "Signed by Coach Denis. Questions on any meal, message your coach before you guess.", margin, margin + 6, 10, font, "muted");
   }
