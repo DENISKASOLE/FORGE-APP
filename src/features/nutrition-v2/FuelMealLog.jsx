@@ -7,6 +7,7 @@ import { itemMacros, mealTotals } from "./nutritionV2Math.js";
 import { emptyMacros } from "./nutritionV2Model.js";
 import { FuelSwap } from "./FuelSwap.jsx";
 import { mealOptionsFor } from "./fuelOptions.js";
+import { MealPlate } from "./MealPlate.jsx";
 import { FUEL, fuelLbl, MACRO_COLOR } from "./fuelTheme.js";
 import { Chevron, PlusIcon } from "./fuelUi.jsx";
 import { FoodSearchSheet, BarcodeSheet } from "../quicklog/FoodQuickLog.jsx";
@@ -208,8 +209,9 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
             {options.map((o) => {
               const on = o.id === selected.id;
               return (
-                <button key={o.id} onClick={() => { setOptId(o.id); setEditing(false); setQtys({}); }} style={{ flex: "1 0 30%", minWidth: 0, padding: "9px 10px", borderRadius: 12, border: `1.5px solid ${on ? FUEL.red : "var(--line-strong)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, var(--card))" : FUEL.card, color: FUEL.text, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: on ? FUEL.red : FUEL.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{o.title}</div>
+                <button key={o.id} onClick={() => { setOptId(o.id); setEditing(false); setQtys({}); }} style={{ flex: "1 0 23%", minWidth: 96, padding: "8px", borderRadius: 12, border: `1.5px solid ${on ? FUEL.red : "var(--line-strong)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, var(--card))" : FUEL.card, color: FUEL.text, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+                  <MealPlate meal={o.meal} size={44} radius={10} />
+                  <div style={{ fontSize: 12, fontWeight: 600, color: on ? FUEL.red : FUEL.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 6 }}>{o.title}</div>
                   <div style={{ fontSize: 11, color: FUEL.dim, marginTop: 2 }}>{Math.round(o.totals.kcal)} kcal · {Math.round(o.totals.protein)}P</div>
                 </button>
               );
@@ -219,8 +221,13 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
       )}
 
       <div style={{ minWidth: 0, marginTop: 10, padding: "12px 14px", borderRadius: 18, background: FUEL.card, border: "1px solid var(--line-strong)", borderTop: `4px solid ${FUEL.red}` }}>
-        <div style={{ fontSize: 17, fontWeight: 600 }}>{selected.title}</div>
-        <MacroLine t={shownTotals} style={{ display: "block", marginTop: 2 }} />
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <MealPlate meal={selected.meal} size={112} radius={16} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 17, fontWeight: 600 }}>{selected.title}</div>
+            <MacroLine t={shownTotals} style={{ display: "block", marginTop: 2 }} />
+          </div>
+        </div>
         <div style={{ marginTop: 6 }}>
           {shownItems.map((it) => (
             <div key={it.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 0", borderTop: `1px solid ${FUEL.line}`, fontSize: 14 }}>

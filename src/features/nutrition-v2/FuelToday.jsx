@@ -7,6 +7,7 @@ import { FuelMealLog } from "./FuelMealLog.jsx";
 import { FuelPlanView } from "./FuelPlanView.jsx";
 import { FUEL, MACRO_COLOR } from "./fuelTheme.js";
 import { PlusIcon, CheckIcon } from "./fuelUi.jsx";
+import { MealPlate } from "./MealPlate.jsx";
 import { DayStrip } from "../../components/ui/Screen.jsx";
 import { useCoachName } from "../../lib/useCoachName.js";
 import { screenCard, screenLabel, tint } from "../../components/ui/screenStyles.js";
@@ -110,6 +111,7 @@ function MealRow({ meal, outcome, isNext, mealEntries, onOpen, free = false }) {
   return (
     <div style={{ ...screenCard, padding: 14 }}>
       <button onClick={onOpen} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: "none", border: "none", padding: 0, color: FUEL.text, cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+        {!free && meal.items?.length > 0 && <MealPlate meal={meal} size={96} radius={16} />}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.01em" }}>{cap(meal.name)}</span>
@@ -120,8 +122,15 @@ function MealRow({ meal, outcome, isNext, mealEntries, onOpen, free = false }) {
           <div style={{ fontSize: 13, fontWeight: 500, color: FUEL.muted, marginTop: 2 }}>
             {hasLayers
               ? <>{loggedTime ? `${loggedTime} · ` : ""}{Math.round(t.kcal)} kcal · <span style={{ color: MACRO_COLOR.protein }}>{Math.round(t.protein)}P</span></>
-              : free ? <>Tap to log</> : <><span style={{ color: FUEL.text, fontWeight: 600 }}>{meal.time}</span> · {Math.round(planned.kcal)} kcal planned</>}
+              : free ? <>Tap to log</> : <><span style={{ color: FUEL.text, fontWeight: 600 }}>{meal.time}</span> · {Math.round(planned.kcal)} kcal · <span style={{ color: MACRO_COLOR.protein }}>{Math.round(planned.protein)}P</span> · <span style={{ color: MACRO_COLOR.carbs }}>{Math.round(planned.carbs)}C</span> · <span style={{ color: MACRO_COLOR.fat }}>{Math.round(planned.fat)}F</span></>}
           </div>
+          {!free && !hasLayers && meal.items?.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 7 }}>
+              {meal.items.slice(0, 6).map((it, n) => (
+                <span key={`${it.name}-${n}`} style={{ fontSize: 10.5, fontWeight: 600, color: FUEL.muted, background: FUEL.card2, border: `1px solid ${FUEL.line}`, padding: "2px 7px", borderRadius: 99 }}>{it.name}</span>
+              ))}
+            </div>
+          )}
         </div>
         {logged ? (
           <div aria-label="Logged" style={{ width: 34, height: 34, display: "grid", placeItems: "center", flexShrink: 0 }}><CheckIcon color="var(--accent)" size={24} /></div>

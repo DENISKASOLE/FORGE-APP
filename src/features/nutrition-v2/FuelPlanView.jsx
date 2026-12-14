@@ -3,6 +3,7 @@ import { BRAND } from "../../theme/tokens.js";
 import { DAYS } from "../../lib/dateUtils.js";
 import { planVersionForDate, resolvePlanDayNum, dayOfWeekISO, mealTotals, itemMacros, addDaysISO } from "./nutritionV2Math.js";
 import { FUEL, fuelLbl, MACRO_COLOR } from "./fuelTheme.js";
+import { MealPlate } from "./MealPlate.jsx";
 
 function fmtDate(iso) {
   return iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
@@ -102,6 +103,7 @@ export function FuelPlanView({ plans, dateISO, todayISO, coach = false }) {
         return (
           <div key={meal.key} style={{ background: FUEL.card, border: "1px solid var(--line-strong)", borderLeft: `3px solid ${tint}`, borderRadius: 18, overflow: "hidden" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", color: FUEL.text }}>
+              <MealPlate meal={meal} size={104} radius={16} />
               <span style={{ width: 42, flexShrink: 0, color: tint, fontWeight: 600, fontSize: 13 }}>{meal.time}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 16, fontWeight: 600 }}>{cap(meal.name)}</div>
@@ -112,7 +114,7 @@ export function FuelPlanView({ plans, dateISO, todayISO, coach = false }) {
               <span style={{ fontSize: 14, fontWeight: 600, flexShrink: 0 }}>{Math.round(mt.kcal)}</span>
             </div>
             {(
-              <div style={{ padding: "0 14px 10px 68px" }}>
+              <div style={{ padding: "0 14px 10px 14px" }}>
                 {meal.items.map((it, n) => {
                   const m = itemMacros(it);
                   return (

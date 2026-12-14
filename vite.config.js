@@ -63,6 +63,13 @@ export default defineConfig({
         // load, so the token is ignored when matching a saved copy.
         runtimeCaching: [
           {
+            // Meal plate pictures (Dec 2026): not precached (1.2MB), but
+            // once a client has seen a plate it stays on the phone.
+            urlPattern: ({ url }) => url.pathname.startsWith("/plates/"),
+            handler: "CacheFirst",
+            options: { cacheName: "forge-plates", expiration: { maxEntries: 64, maxAgeSeconds: 180 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
             urlPattern: ({ url }) => /(^|\.)ytimg\.com$|^img\.youtube\.com$/.test(url.hostname),
             handler: "CacheFirst",
             options: { cacheName: "forge-video-thumbs", expiration: { maxEntries: 400, maxAgeSeconds: 60 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },

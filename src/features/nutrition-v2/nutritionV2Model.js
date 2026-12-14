@@ -11,6 +11,7 @@
 // every rule encoded here, just restated as plain exported functions
 // instead of being embedded inline in one render method.
 import { uid } from "../../lib/uid.js";
+import { matchPlateForMeal, validPlateImage } from "./plateLibrary.js";
 
 export const MEAL_KEYS = ["breakfast", "lunch", "dinner", "snack"];
 export const MEAL_NAMES = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack", other: "Other" };
@@ -150,6 +151,9 @@ export function normalizePlanMeals(rawMeals) {
       name: typeof m.name === "string" && m.name.trim() ? m.name : MEAL_NAMES[key],
       time: TIME_RE.test(m.time || "") ? m.time : DEFAULT_TIME[key],
       note: typeof m.note === "string" ? m.note : "",
+      // Plate picture: valid path kept, explicit null kept (coach chose
+      // no picture), anything else dropped to absent = auto-match.
+      ...(validPlateImage(m.image) ? { image: validPlateImage(m.image) } : m.image === null ? { image: null } : {}),
       items: (Array.isArray(m.items) ? m.items : []).map(normalizePlanItem).filter(Boolean),
     };
   });
@@ -202,7 +206,7 @@ export function normalizePlanVersion(raw, fallbackVersion = 1) {
 //   "name": "Sudharsan weekly plan",              // optional
 //   "targets": { "kcal": 1785, "protein": 155, "carbs": 145, "fat": 65 },
 //   "meals": [ { "key": "breakfast", "name": "Breakfast", "time": "07:30",
-//                "note": "...", "items": [
+//                "note": "...", "image": "/plates/plate-....webp", "items": [
 //                  { "name": "Eggs and oats", "qty": 1, "unit": "serving",
 //                    "macros": { "kcal": 520, "protein": 38, "carbs": 55, "fat": 16 } } ] } ],
 //   "days": { "1": { "label": "Training day", "targets": {...}, "meals": [...] }, ... "7": {...} }
@@ -236,11 +240,18 @@ function importMeals(rawMeals, where) {
     if (seen.has(m.key)) throw new Error(`${where}: duplicate ${m.key} meal.`);
     seen.add(m.key);
     if (m.items !== undefined && !Array.isArray(m.items)) throw new Error(`${where} / ${m.key}: items must be a list.`);
+    if (m.image !== undefined && m.image !== null && !validPlateImage(m.image)) throw new Error(`${where} / ${m.key}: image must be a /plates/...webp path or null.`);
   }
   return normalizePlanMeals(rawMeals.map((m) => ({
     ...m,
     items: (m.items || []).map((it) => importItem(it, `${where} / ${MEAL_NAMES[m.key]}`)),
-  })));
+  }))).map((meal) => {
+    // Every meal gets a picture: auto-assign from the plate library
+    // when the file did not specify one (explicit null = none).
+    if (meal.image !== undefined || !meal.items.length) return meal;
+    const plate = matchPlateForMeal(meal);
+    return plate ? { ...meal, image: plate.src } : meal;
+  });
 }
 function importTargets(raw, where) {
   if (raw === undefined) return undefined;
@@ -291,6 +302,7 @@ export function validatePlanVersion(plan) {
   if (!PLAN_STATUSES.includes(plan.status)) errors.push("Invalid plan status.");
   const DAY_NAMES = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun" };
   const checkMeals = (meals, prefix) => (meals || []).forEach((m) => {
+    if (m.image !== undefined && m.image !== null && !validPlateImage(m.image)) errors.push(`${prefix}${m.name}: image must be a /plates/...webp path or null.`);
     if (!TIME_RE.test(m.time || "")) errors.push(`${prefix}${m.name}: time "${m.time}" isn't HH:MM (24h).`);
     (m.items || []).forEach((it) => {
       if (!(Number(it.qty) > 0)) errors.push(`${prefix}${m.name} / ${it.name}: amount must be greater than 0.`);
