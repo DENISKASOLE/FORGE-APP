@@ -7,6 +7,7 @@ import { uploadClientPhoto } from "../../lib/storage.js";
 import { itemMacros, mealTotals, resolvePlanDayNum, dayOfWeekISO } from "./nutritionV2Math.js";
 import { emptyMacros } from "./nutritionV2Model.js";
 import { FUEL, fuelLbl } from "./fuelTheme.js";
+import { MealPlate } from "./MealPlate.jsx";
 
 const SIZE_OPTIONS = ["Small", "Normal", "Large"];
 // A swap option counts as "noticeably less protein" than the planned
@@ -168,7 +169,8 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
               const gap = plannedTotals.protein > 0 ? (plannedTotals.protein - opt.totals.protein) / plannedTotals.protein : 0;
               const hint = gap >= SWAP_PROTEIN_GAP_PCT && opt.meal.note ? opt.meal.note : null;
               return (
-                <label key={opt.dayNum} style={{ display: "flex", gap: 12, alignItems: "center", padding: 14, borderRadius: 16, border: `1px solid ${selected ? FUEL.text : FUEL.line}`, background: selected ? FUEL.card2 : FUEL.card, cursor: "pointer" }}>
+                <label key={opt.dayNum} style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", borderRadius: 16, border: `1px solid ${selected ? FUEL.text : FUEL.line}`, background: selected ? FUEL.card2 : FUEL.card, cursor: "pointer" }}>
+                  <MealPlate meal={opt.meal} size={44} radius={10} />
                   <input type="radio" name="swap" checked={selected} onChange={() => setSelectedDay(opt.dayNum)} style={{ width: 20, height: 20, accentColor: FUEL.text, flexShrink: 0 }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14 }}>{mealShortTitle(opt.meal.items)}</div>

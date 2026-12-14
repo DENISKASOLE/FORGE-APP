@@ -7,5 +7,8 @@
     { "source": "/.well-known/oauth-authorization-server", "destination": "https://rjzfyfgymkcaffazzpff.supabase.co/functions/v1/forge-mcp/.well-known/oauth-authorization-server" },
     { "source": "/.well-known/oauth-protected-resource", "destination": "https://rjzfyfgymkcaffazzpff.supabase.co/functions/v1/forge-mcp/.well-known/oauth-protected-resource" },
     { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    { "source": "/plates/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
   ]
 }

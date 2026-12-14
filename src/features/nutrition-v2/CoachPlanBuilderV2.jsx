@@ -11,6 +11,8 @@ import { mealTotals, dayTotals, planVersionForDate, publishPlan, nextDraftFrom, 
 import { useFatSecretResults } from "../../lib/fatsecret.js";
 import { FatSecretResultRow, FatSecretGroupLabel, FatSecretServingSheet } from "./FatSecretSearch.jsx";
 import { NT, MACRO_COLORS } from "./nutritionV2Theme.js";
+import { PLATE_LIBRARY, plateImageForMeal } from "./plateLibrary.js";
+import { MealPlate } from "./MealPlate.jsx";
 
 const MAC_LABEL = { kcal: "Calories", protein: "Protein", carbs: "Carbs", fat: "Fat" };
 
@@ -80,13 +82,16 @@ function FoodSearchRow({ foods, onAdd }) {
   );
 }
 
-function MealCard({ meal, foods, templates, onChangeTime, onChangeNote, onAddItem, onUpdateQty, onUpdateUnit, onRemoveItem, onCopyTo, onSaveAsTemplate, onApplyTemplate, otherMeals }) {
+function MealCard({ meal, foods, templates, onChangeTime, onChangeNote, onChangeImage, onAddItem, onUpdateQty, onUpdateUnit, onRemoveItem, onCopyTo, onSaveAsTemplate, onApplyTemplate, otherMeals }) {
   const [open, setOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [plateOpen, setPlateOpen] = useState(false);
+  const plateSrc = plateImageForMeal(meal);
   const totals = mealTotals(meal);
   return (
     <div style={{ background: NT.card, border: `1px solid ${NT.line}`, borderRadius: 20, overflow: "hidden" }}>
       <div onClick={() => setOpen((v) => !v)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", cursor: "pointer", borderBottom: open ? `1px solid ${NT.line}` : "none" }}>
+        <MealPlate meal={meal} size={52} radius={12} />
         <input value={meal.time} onClick={(e) => e.stopPropagation()} onChange={(e) => onChangeTime(e.target.value)} style={{ width: 48, background: "transparent", border: "none", color: NT.dim, fontFamily: NT.sans, fontWeight: 600, fontSize: 11.5, outline: "none" }} />
         <div style={{ flex: 1, fontFamily: NT.sans, fontWeight: 600, fontSize: 14, color: NT.text }}>{meal.name}</div>
         <div style={{ fontFamily: NT.sans, fontSize: 12, color: NT.muted }}>{Math.round(totals.kcal)} kcal</div>
@@ -102,6 +107,33 @@ function MealCard({ meal, foods, templates, onChangeTime, onChangeNote, onAddIte
       </div>
       {open && (
         <div style={{ padding: "12px 16px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <MealPlate meal={meal} size={44} radius={10} />
+            <div style={{ flex: 1, fontFamily: NT.sans, fontSize: 12, color: NT.muted }}>
+              Plate picture: <span style={{ color: NT.text, fontWeight: 600 }}>{meal.image === null ? "none" : PLATE_LIBRARY.find((pl) => pl.src === plateSrc)?.label || (plateSrc ? "custom" : "auto, no match yet")}</span>
+              {meal.image === undefined && plateSrc ? " (auto)" : ""}
+            </div>
+            <button onClick={() => setPlateOpen((v) => !v)} style={{ height: 30, padding: "0 12px", borderRadius: 999, background: NT.card2, border: `1px solid ${NT.lineSoft}`, color: NT.text, fontFamily: NT.sans, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{plateOpen ? "Close" : "Change"}</button>
+          </div>
+          {plateOpen && (
+            <div style={{ border: `1px solid ${NT.line}`, borderRadius: 14, padding: 10, background: NT.card2 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(72px,1fr))", gap: 8 }}>
+                {PLATE_LIBRARY.map((pl) => {
+                  const on = plateSrc === pl.src && meal.image !== null;
+                  return (
+                    <button key={pl.id} onClick={() => { onChangeImage(pl.src); setPlateOpen(false); }} aria-pressed={on} style={{ padding: 6, borderRadius: 12, border: `2px solid ${on ? NT.accent : "transparent"}`, background: NT.card, cursor: "pointer", fontFamily: NT.sans }}>
+                      <MealPlate src={pl.src} size={60} radius={10} alt={pl.label} />
+                      <div style={{ fontSize: 10, color: NT.muted, marginTop: 4, lineHeight: 1.2 }}>{pl.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                <button onClick={() => { onChangeImage(undefined); setPlateOpen(false); }} style={{ flex: 1, height: 32, borderRadius: 999, background: NT.card, border: `1px solid ${NT.lineSoft}`, color: NT.text, fontFamily: NT.sans, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Auto match</button>
+                <button onClick={() => { onChangeImage(null); setPlateOpen(false); }} style={{ flex: 1, height: 32, borderRadius: 999, background: NT.card, border: `1px solid ${NT.lineSoft}`, color: NT.bad, fontFamily: NT.sans, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>No picture</button>
+              </div>
+            </div>
+          )}
           {meal.items.length === 0 && <div style={{ color: NT.dim, fontFamily: NT.sans, fontSize: 12, padding: "4px 0" }}>No foods yet.</div>}
           {meal.items.map((it) => {
             const food = normalizeFoodRow(foods.find((f) => f.id === it.foodId) || { id: it.foodId, name: it.name, kcal: 0, protein: 0, carbs: 0, fat: 0, unit: "g" });
@@ -242,14 +274,14 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
   function copyInto(fromKey, toKey) {
     const from = draft.meals.find((m) => m.key === fromKey);
     const to = draft.meals.find((m) => m.key === toKey);
-    commitDraft({ ...draft, meals: draft.meals.map((m) => (m.key === toKey ? { ...m, items: [...to.items, ...from.items.map((it) => ({ ...it, id: uid() }))] } : m)) });
+    commitDraft({ ...draft, meals: draft.meals.map((m) => (m.key === toKey ? { ...m, ...(from.image !== undefined ? { image: from.image } : {}), items: [...to.items, ...from.items.map((it) => ({ ...it, id: uid() }))] } : m)) });
     showToast(`Copied into ${MEAL_NAMES[toKey]}.`, "success");
   }
   async function saveAsTemplate(meal) {
     if (!meal.items.length) return;
     const name = await promptDialog("Name this template", meal.name, { title: "Save as template" });
     if (!name) return;
-    const preset = { id: uid(), name, items: meal.items.map((it) => ({ ...it, id: uid() })) };
+    const preset = { id: uid(), name, ...(meal.image !== undefined ? { image: meal.image } : {}), items: meal.items.map((it) => ({ ...it, id: uid() })) };
     const next = [preset, ...templates];
     setTemplates(next);
     await saveMealPresets(client.trainer_id, next);
@@ -258,7 +290,7 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
   function applyTemplate(mealKey, template) {
     const meal = draft.meals.find((m) => m.key === mealKey);
     const cloned = template.items.map((it) => ({ ...it, id: uid() }));
-    patchMeal(mealKey, { items: [...meal.items, ...cloned] });
+    patchMeal(mealKey, { ...(template.image !== undefined ? { image: template.image } : {}), items: [...meal.items, ...cloned] });
   }
 
   // Import a plan JSON file into the draft (format documented at
@@ -379,6 +411,7 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
             key={key} meal={meal} foods={foods} templates={templates}
             onChangeTime={(v) => patchMeal(key, { time: v })}
             onChangeNote={(v) => patchMeal(key, { note: v })}
+            onChangeImage={(v) => patchMeal(key, { image: v })}
             onAddItem={(food, qty, unit) => addItem(key, food, qty, unit)}
             onUpdateQty={(itemId, qty) => updateQty(key, itemId, qty)}
             onUpdateUnit={(itemId, unit) => updateUnit(key, itemId, unit)}
