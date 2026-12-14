@@ -7,6 +7,7 @@ import { Field, inputStyle, textareaStyle } from "../../components/ui/Field.jsx"
 import { Mini } from "../../components/ui/Mini.jsx";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
+import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
 import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { useIsMobile } from "../../lib/browser.js";
@@ -516,10 +517,10 @@ export function coachStats(clients) {
   }, 0);
   return { cold, adherence, sessionsToday, lastSessionOf };
 }
-export function CoachHome({ trainer, user, clients, notifications, templatesCount, trialsCount, onTile, onOpenClients, selectClient, updateClient }) {
+export function CoachHome({ trainer, user, clients, notifications, templatesCount, trialsCount, onTile, onOpenClients, updateClient }) {
   const isMobile = useIsMobile(520);
   const isTablet = useIsMobile(1180) && !isMobile;
-  const { cold, adherence, sessionsToday } = coachStats(clients);
+  const { cold, adherence } = coachStats(clients);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
   const name = (trainer?.name || user.email?.split("@")[0] || "Coach").split(" ")[0];
@@ -747,65 +748,39 @@ export function CoachAnalytics({ clients, selectClient, onBack }) {
     </div>
   );
 }
-function SettingsGlassSection({ label, children, extra }) {
-  return (
-    <div>
-      {label && <div style={{ fontFamily: BRAND.sans, fontSize: 10, fontWeight: 400, color: BRAND.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8, display: "flex", justifyContent: "space-between" }}>
-        <span>{label}</span>{extra}
-      </div>}
-      <div className="glass" style={{ overflow: "hidden" }}>
-        {children}
-      </div>
-    </div>
-  );
-}
-function CoachSettingsRow({ k, v, onClick, last, danger }) {
-  return (
-    <div onClick={onClick} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "13px 16px", borderBottom: last ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, cursor: onClick ? "pointer" : "default" }}>
-      <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 13, flexShrink: 0, color: danger ? BRAND.red : BRAND.text }}>{k}</span>
-      <span style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontWeight: 500, fontSize: 11, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, textAlign: "right" }}>{v}</span>
-    </div>
-  );
-}
 export function CoachSettingsTab({ user, trainer, onEditProfile, clientsCount, syncStatus, onOpenTool }) {
   const [busy, setBusy] = useState(false);
   const trainerPhotoUrl = usePhotoUrl(trainer?.photo);
   async function logout() { setBusy(true); await supabase.auth.signOut(); }
   const syncLabel = syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced";
-  return <div style={{ display: "grid", gap: 14 }}>
-    <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text }}>Settings</div>
-    <div onClick={onEditProfile} className="glass" style={{ cursor: "pointer", padding: 16, display: "flex", alignItems: "center", gap: 14 }}>
-      <div style={{ fontFamily: BRAND.display, width: 56, height: 56, borderRadius: "50%", background: `linear-gradient(135deg, ${BRAND.accentDeep}, ${BRAND.gold})`, overflow: "hidden", display: "grid", placeItems: "center", color: BRAND.btnInk, fontWeight: 800, fontSize: 18, flexShrink: 0 }}>{trainerPhotoUrl ? <img src={trainerPhotoUrl} alt="Coach" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(trainer?.name || user.email)}</div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: BRAND.sans, fontWeight: 700, fontSize: 16, color: BRAND.text }}>{trainer?.name || user.email?.split("@")[0]}</div>
-        <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11, fontWeight: 400, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Online Fitness Coach</div>
-        <div style={{ fontFamily: BRAND.sans, color: BRAND.gold, fontSize: 10, fontWeight: 400, marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user.email}</div>
-      </div>
-      <div style={{ border: `${BRAND.hairline} solid ${BRAND.lineStrong}`, borderRadius: 10, padding: "7px 12px", fontFamily: BRAND.sans, fontWeight: 500, fontSize: 11, color: BRAND.muted, flexShrink: 0 }}>Edit</div>
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <SettingsTitle>Settings</SettingsTitle>
+      <SettingsProfileHeader
+        onClick={onEditProfile}
+        name={trainer?.name || user.email?.split("@")[0]}
+        lines={["Online Fitness Coach", user.email]}
+        avatar={(
+          <span style={{ fontFamily: BRAND.display, width: 54, height: 54, borderRadius: "50%", background: `linear-gradient(135deg, ${BRAND.accentDeep}, ${BRAND.gold})`, overflow: "hidden", display: "grid", placeItems: "center", color: BRAND.btnInk, fontWeight: 700, fontSize: 18, flexShrink: 0 }}>
+            {trainerPhotoUrl ? <img src={trainerPhotoUrl} alt="Coach" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(trainer?.name || user.email)}
+          </span>
+        )}
+      />
+      <SettingsGroup label="Appearance">
+        <SettingsRow icon="moon" color={BRAND.gold} title="Theme" right={<ThemeToggle />} last />
+      </SettingsGroup>
+      <SettingsGroup label="Business">
+        <SettingsRow coachIcon="payments" color={BRAND.yellow} title="Payments" sub="PayPal · client payments" onClick={() => onOpenTool?.("payments")} />
+        <SettingsRow icon="progress" color={BRAND.green} title="Finances" sub="Income, burn, owner pay" onClick={() => onOpenTool?.("finances")} />
+        <SettingsRow coachIcon="automations" color={BRAND.blue} title="Automations" sub="Reminders & follow-ups" onClick={() => onOpenTool?.("automations")} last />
+      </SettingsGroup>
+      <SettingsGroup label="Account">
+        <SettingsRow coachIcon="clients" color={BRAND.orange} title="Active clients" value={String(clientsCount)} />
+        <SettingsRow icon="checkcircle" color={BRAND.green} title="Sync" value={syncLabel} last />
+      </SettingsGroup>
+      <SettingsLogout onClick={logout} busy={busy} />
     </div>
-    <SettingsGlassSection label="Appearance">
-      <div style={{ padding: 16 }}>
-        <div style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 13, color: BRAND.text, marginBottom: 12 }}>Theme</div>
-        <ThemeToggle />
-      </div>
-    </SettingsGlassSection>
-    <SettingsGlassSection label="Brand">
-      <CoachSettingsRow k="Business name" v={`${trainer?.name || "Set"} ›`} onClick={onEditProfile} />
-      <CoachSettingsRow k="Coach photo / logo" v={trainer?.photo ? "Set ›" : "Add ›"} onClick={onEditProfile} last />
-    </SettingsGlassSection>
-    <SettingsGlassSection label="Payments">
-      <CoachSettingsRow k="Provider" v="PayPal" />
-      <CoachSettingsRow k="Client payments" v="Open ›" onClick={() => onOpenTool?.("payments")} last />
-    </SettingsGlassSection>
-    <SettingsGlassSection label="Notifications">
-      <CoachSettingsRow k="Automations & reminders" v="Open ›" onClick={() => onOpenTool?.("automations")} last />
-    </SettingsGlassSection>
-    <SettingsGlassSection label="Account">
-      <CoachSettingsRow k="Active clients" v={String(clientsCount)} />
-      <CoachSettingsRow k="Sync" v={syncLabel} last />
-    </SettingsGlassSection>
-    <button onClick={logout} disabled={busy} style={{ width: "100%", background: BRAND.redBg, border: `${BRAND.hairline} solid rgba(220,80,70,0.18)`, borderRadius: 14, padding: 14, color: BRAND.red, fontFamily: BRAND.sans, fontWeight: 600, fontSize: 13, cursor: busy ? "not-allowed" : "pointer" }}>{busy ? "Logging out..." : "Log Out"}</button>
-  </div>;
+  );
 }
 
 // `tab`/`setTab` and `screen`/`setScreen` are optionally controlled: pass

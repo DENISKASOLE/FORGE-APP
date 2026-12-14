@@ -27,6 +27,8 @@ import { ChallengeScreen } from "../challenges/ChallengeScreens.jsx";
 import { SessionsScreen } from "../sessions/SessionsScreens.jsx";
 import { activePackage, packageLeft, upcomingSessions } from "../../lib/sessionLedger.js";
 import { ClientBottomNav, HubScreen, ClientAvatar, ClientSettingsModal } from "./ClientShellUI.jsx";
+import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
+import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
 import { QuickLogMenu } from "../quicklog/QuickLogMenu.jsx";
 import { HomeDaily } from "../home/HomeDaily.jsx";
 import { useEdgeSwipeBack, useTabScrollMemory } from "../../lib/gestures.js";
@@ -163,14 +165,6 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     { key: "progress", icon: "progress", color: BRAND.blue, title: "Progress", sub: "See your trends and personal bests" },
     { key: "photos", icon: "photo", color: BRAND.dim, title: "Photos", sub: client.transformPhotos?.length ? `${client.transformPhotos.length} photo${client.transformPhotos.length === 1 ? "" : "s"} saved` : "No photos yet" },
   ];
-  const meCards = [
-    ...(isCoach ? [] : [{ key: "whatsapp", icon: "msg", color: BRAND.green, title: "Message your coach", sub: "Opens WhatsApp" }]),
-    ...(isCoach ? [] : [{ key: "ai_coach", icon: "msg", color: BRAND.blue, title: "AI Coach", sub: "Chat with your AI coach" }]),
-    ...(isOnline ? [] : [{ key: "sessions", icon: "calendar", color: BRAND.gold, title: "My sessions", sub: sessionsSub(client) }]),
-    { key: "profile", icon: "me", color: BRAND.violet, title: "Profile", sub: "Your details & settings" },
-    { key: "payments", icon: "card", color: BRAND.yellow, title: "Payments", sub: paymentStatus(client).label },
-    { key: "settings", icon: "gear", color: BRAND.dim, title: "Settings", sub: "Change password & log out" },
-  ];
   function handleMeOpen(key) { if (key === "settings") setShowSettings(true); else if (key === "whatsapp") window.open("https://wa.me/971567088638", "_blank"); else setTab(key); }
   return (
     <div data-app="client" style={{ minHeight: "100vh", width: "100%", maxWidth: "100%", overflowX: "hidden", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: 120 }}>
@@ -184,15 +178,30 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
             hub (Me > Profile, Train > Photos...) slide in like a pushed page. */}
         <div key={tab} ref={swipeRef} className={parentHub || ["checkins", "messages", "photos", "progress", "learn", "intake", "measurements"].includes(tab) ? "fx-push" : "fx-screen"}>
         {tab === "train_hub" && <HubScreen title="Train" subtitle="Program, progress, and photos" cards={trainCards} onOpen={setTab} />}
-        {tab === "me_hub" && <HubScreen title="Me" subtitle="Your coach, payments, and account" cards={meCards} onOpen={handleMeOpen} header={(
-          <div className="glass" style={{ display: "flex", alignItems: "center", gap: 14, padding: 14, marginBottom: 12 }}>
-            <ClientAvatar client={client} size={56} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 600 }}>{client.name}</div>
-              <div style={{ color: BRAND.muted, fontSize: 13 }}>{[client.goals?.join(" + ") || client.goal, client.clientType === "Online" ? "Online client" : client.clientType ? "In-person client" : ""].filter(Boolean).join(" · ")}</div>
-            </div>
+        {tab === "me_hub" && (
+          <div style={{ display: "grid", gap: 14 }}>
+            <SettingsTitle>Me</SettingsTitle>
+            <SettingsProfileHeader
+              onClick={() => setTab("profile")}
+              name={client.name}
+              lines={[[client.goals?.join(" + ") || client.goal, client.clientType === "Online" ? "Online client" : client.clientType ? "In-person client" : ""].filter(Boolean).join(" · ")]}
+              avatar={<ClientAvatar client={client} size={54} />}
+            />
+            <SettingsGroup label="Your coaching">
+              {!isCoach && <SettingsRow icon="msg" color={BRAND.green} title="Message your coach" sub="Opens WhatsApp" onClick={() => handleMeOpen("whatsapp")} />}
+              {!isCoach && <SettingsRow icon="sparkle" color={BRAND.blue} title="AI Coach" sub="Chat anytime" onClick={() => setTab("ai_coach")} last={isOnline} />}
+              {!isOnline && <SettingsRow icon="calendar" color={BRAND.yellow} title="My sessions" sub={sessionsSub(client)} onClick={() => setTab("sessions")} last />}
+            </SettingsGroup>
+            <SettingsGroup label="Account">
+              <SettingsRow icon="card" color={BRAND.yellow} title="Payments" value={paymentStatus(client).label} onClick={() => setTab("payments")} last />
+            </SettingsGroup>
+            <SettingsGroup label="App">
+              <SettingsRow icon="moon" color={BRAND.gold} title="Theme" right={<ThemeToggle />} />
+              <SettingsRow icon="gear" color={BRAND.dim} title="Settings" sub="Password & account" onClick={() => setShowSettings(true)} last />
+            </SettingsGroup>
+            <SettingsLogout onClick={() => supabase.auth.signOut()} />
           </div>
-        )} />}
+        )}
         {tab !== "train_hub" && tab !== "me_hub" && content}
         </div>
       </main>

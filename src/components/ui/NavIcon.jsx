@@ -11,6 +11,11 @@ import {
   CreditCard,
   Gear,
   CheckSquare,
+  CalendarBlank,
+  Bell,
+  Sparkle,
+  Moon,
+  CheckCircle,
 } from "@phosphor-icons/react";
 
 const NAV_ICON_COMPONENTS = {
@@ -26,6 +31,11 @@ const NAV_ICON_COMPONENTS = {
   card: CreditCard,
   gear: Gear,
   check: CheckSquare,
+  calendar: CalendarBlank,
+  bell: Bell,
+  sparkle: Sparkle,
+  moon: Moon,
+  checkcircle: CheckCircle,
 };
 
 export function NavIcon({ name, size = 21, color = "currentColor", rotate = 0 }) {
