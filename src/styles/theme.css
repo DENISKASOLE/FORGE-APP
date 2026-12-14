@@ -1,138 +1,64 @@
-/* Central design-token system - premium redesign (Dec 2026).
-   Five selectable themes: Sandstone (default), Midnight, Porcelain,
-   Forest, Ocean. In every theme the sand/pale hero surface is the centre
-   of hero cards; green/blue identities stay restrained and semantic
-   colours are muted so nothing competes. Main buttons are near-black ink
-   (cream on Midnight). Token NAMES are unchanged from the Talas system
-   (e.g. --violet now holds clay) so components keep reading the same
-   variables; --hero/--eyebrow/--active are new.
-   Fonts: Sora Variable display + Manrope Variable body, bundled via
-   @fontsource-variable (imported in main.jsx). */
+/* Central design-token system - Talas palette (Nov 2026). Light mode is
+   the Talas member app: cream canvas, white cards, deep teal brand, gold
+   second accent, warm semantic colours (sage, amber, coral, sky, sand) and
+   no purple anywhere. Dark mode is the same family on a deep teal-black
+   page with a lighter teal accent so buttons stay readable. Token NAMES
+   are unchanged (e.g. --violet now holds Talas sand) so every component
+   keeps reading the same variables. See DECISIONS.md "Talas colours".
+   Fonts (Nov 2026): Inter everywhere - bundled via @fontsource-variable
+   (imported in main.jsx), so every phone shows the same type Denis
+   approved in the Home mockup. SF Pro is only a fallback. */
 
-:root, [data-theme="sandstone"], [data-theme="light"]{
-  --shell:#F7F0E7; --page:#F7F0E7; --card:#FFFDF9; --card-soft:#FAF4EA; --chip:#F1E7D8;
-  --sheet:#FFFDF9;
-  --hero:#E9DCCB; --hero-ink:#26241F; --hero-muted:#776B5E;
-  --line:#E7DAC8; --line-soft:#F0E6D8; --line-strong:#DCC7B2;
-  --ink:#26241F; --ink-2:#6F6558; --ink-3:#9A8D7D;
-  --green:#40584C; --green-bg:rgba(64,88,76,.13);
-  --blue:#5B7285;  --blue-bg:rgba(91,114,133,.13);
-  --yellow:#A97A2F; --yellow-bg:rgba(169,122,47,.16);
-  --violet:#A2674E; --violet-bg:rgba(162,103,78,.14);
-  --red:#B44A38; --red-bg:rgba(180,74,56,.12);
-  --orange:#B96A4B; --orange-bg:rgba(185,106,75,.14);
-  --accent:#A2674E; --accent-deep:#7C523D; --eyebrow:#A2674E; --active:#40584C; --gold:#C49A6C;
-  --btn-bg:#26241F; --btn-ink:#F7F0E7;
-  --glass-hi:rgba(255,255,255,.75); --glass-hi-2:rgba(64,52,36,.04); --glass-shadow:rgba(64,52,36,.18);
-  --nav-bg:rgba(255,253,249,.94); --dock-bg:#FFFDF9; --dock-pill:#E9DCCB; --scrim:rgba(38,36,31,.55);
-  --cinematic-gradient:
-    radial-gradient(90% 45% at 15% -5%, #F1E7D8 0, transparent 60%),
-    radial-gradient(80% 45% at 100% 100%, #EFE0CE 0, transparent 60%),
-    #F7F0E7;
-  --hero-gradient: linear-gradient(135deg,#E9DCCB 0%,#EFE3D2 100%);
-  --hero-gradient-warm: linear-gradient(135deg,#E9DCCB,#F1E4D0);
-  --hero-gradient-danger: linear-gradient(135deg,#F3DDD2 0%,#EFD2C4 100%);
-}
-[data-theme="midnight"], [data-theme="dark"]{
-  --shell:#12100E; --page:#12100E; --card:#1E1B17; --card-soft:#181510; --chip:#2A251E;
-  --sheet:#1E1B17;
-  --hero:#2C261E; --hero-ink:#F6F0E7; --hero-muted:#B8AB98;
-  --line:#332D24; --line-soft:#29241D; --line-strong:#453C30;
-  --ink:#F6F0E7; --ink-2:#C4BBA9; --ink-3:#968A78;
-  --green:#7FA98A; --green-bg:rgba(127,169,138,.16);
-  --blue:#7FA3BC;  --blue-bg:rgba(127,163,188,.16);
-  --yellow:#D2A85C; --yellow-bg:rgba(210,168,92,.16);
-  --violet:#C98B6B; --violet-bg:rgba(201,139,107,.16);
-  --red:#D97B66; --red-bg:rgba(217,123,102,.16);
-  --orange:#CE8A63; --orange-bg:rgba(206,138,99,.16);
-  --accent:#C98B6B; --accent-deep:#A96F52; --eyebrow:#C98B6B; --active:#7FA98A; --gold:#C98B6B;
-  --btn-bg:#F6F0E7; --btn-ink:#26241F;
-  --glass-hi:rgba(255,255,255,.06); --glass-hi-2:rgba(255,255,255,.02); --glass-shadow:rgba(0,0,0,.55);
-  --nav-bg:rgba(24,21,16,.94); --dock-bg:#1E1B17; --dock-pill:#2C261E; --scrim:rgba(0,0,0,.7);
-  --cinematic-gradient:
-    radial-gradient(90% 45% at 15% -5%, #211B14 0, transparent 60%),
-    radial-gradient(80% 45% at 100% 100%, #1D1712 0, transparent 60%),
-    #12100E;
-  --hero-gradient: linear-gradient(135deg,#2C261E 0%,#352C21 100%);
-  --hero-gradient-warm: linear-gradient(135deg,#2C261E,#38301F);
-  --hero-gradient-danger: linear-gradient(135deg,#3A2721 0%,#2E201B 100%);
-}
-[data-theme="porcelain"]{
-  --shell:#F4F5F3; --page:#F4F5F3; --card:#FFFFFF; --card-soft:#F8F9F7; --chip:#E9ECE8;
+
+:root, [data-theme="light"]{
+  --shell:#F5F2EC; --page:#F5F2EC; --card:#FFFFFF; --card-soft:#FBF9F5; --chip:#F2EEE6;
+  /* Opaque surface for bottom sheets. */
   --sheet:#FFFFFF;
-  --hero:#E4E8E3; --hero-ink:#1E2422; --hero-muted:#65716B;
-  --line:#DFE3DE; --line-soft:#EAEEEA; --line-strong:#CBD3CC;
-  --ink:#1E2422; --ink-2:#5F6D68; --ink-3:#8B9791;
-  --green:#3E5C4B; --green-bg:rgba(62,92,75,.12);
-  --blue:#5B7A8C;  --blue-bg:rgba(91,122,140,.13);
-  --yellow:#9A7B34; --yellow-bg:rgba(154,123,52,.15);
-  --violet:#8A7364; --violet-bg:rgba(138,115,100,.14);
-  --red:#AE4A3C; --red-bg:rgba(174,74,60,.11);
-  --orange:#B06A4E; --orange-bg:rgba(176,106,78,.13);
-  --accent:#5B6B73; --accent-deep:#42525B; --eyebrow:#5B6B73; --active:#3E5C4B; --gold:#A8B5AC;
-  --btn-bg:#1E2422; --btn-ink:#F4F5F3;
-  --glass-hi:rgba(255,255,255,.8); --glass-hi-2:rgba(31,42,38,.03); --glass-shadow:rgba(31,42,38,.16);
-  --nav-bg:rgba(255,255,255,.94); --dock-bg:#FFFFFF; --dock-pill:#E4E8E3; --scrim:rgba(30,36,34,.5);
+  --line:#E7E1D7; --line-soft:#F1ECE3; --line-strong:#D9D0C2;
+  --ink:#152321; --ink-2:#5E6B68; --ink-3:#8F9A97;
+  --green:#3A9A68; --green-bg:rgba(95,167,127,.16);
+  --blue:#3E8FC4;  --blue-bg:rgba(62,143,196,.14);
+  --yellow:#D4921F; --yellow-bg:rgba(227,162,59,.18);
+  --violet:#B4846C; --violet-bg:rgba(180,132,108,.16);
+  --red:#C2412D; --red-bg:rgba(194,65,45,.12);
+  --orange:#D9644A; --orange-bg:rgba(217,100,74,.14);
+  --accent:#0E5E5A; --accent-deep:#0A4744; --gold:#F6C76B;
+  --btn-bg:var(--accent); --btn-ink:#FFFFFF;
+  --glass-hi:rgba(255,255,255,.9); --glass-hi-2:rgba(21,48,46,.03); --glass-shadow:rgba(21,48,46,.16);
   --cinematic-gradient:
-    radial-gradient(90% 45% at 15% -5%, #EAF0EC 0, transparent 60%),
-    radial-gradient(80% 45% at 100% 100%, #EEF1ED 0, transparent 60%),
-    #F4F5F3;
-  --hero-gradient: linear-gradient(135deg,#E4E8E3 0%,#EEF1ED 100%);
-  --hero-gradient-warm: linear-gradient(135deg,#E4E8E3,#EDF0EA);
-  --hero-gradient-danger: linear-gradient(135deg,#F2E2DC 0%,#EED8D0 100%);
+    radial-gradient(90% 45% at 15% -5%, #EAF3F0 0, transparent 60%),
+    radial-gradient(80% 45% at 100% 100%, #FBEFD9 0, transparent 60%),
+    #F5F2EC;
+  --hero-gradient: linear-gradient(135deg,#FFFFFF 0%,#F4EFE6 100%);
+  --hero-gradient-warm: linear-gradient(135deg,#FFFFFF,#FBEFD9);
+  --hero-gradient-danger: linear-gradient(135deg,#FDECE6 0%,#FBDDD5 100%);
+  --radius-card:22px; --radius-control:14px; --hairline:1px;
+  --display:'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --sans:'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
-[data-theme="forest"]{
-  --shell:#EEF2EA; --page:#EEF2EA; --card:#FDFEFB; --card-soft:#F4F7F0; --chip:#E3EBDD;
-  --sheet:#FDFEFB;
-  --hero:#DCE7D8; --hero-ink:#223528; --hero-muted:#5D7061;
-  --line:#D8E1D2; --line-soft:#E6EDE1; --line-strong:#BFCFB8;
-  --ink:#223528; --ink-2:#52665A; --ink-3:#849684;
-  --green:#2F4A3A; --green-bg:rgba(47,74,58,.13);
-  --blue:#5C7A86;  --blue-bg:rgba(92,122,134,.13);
-  --yellow:#9A7B34; --yellow-bg:rgba(154,123,52,.15);
-  --violet:#9A7B5F; --violet-bg:rgba(154,123,95,.14);
-  --red:#AE4A3C; --red-bg:rgba(174,74,60,.11);
-  --orange:#B06A4E; --orange-bg:rgba(176,106,78,.13);
-  --accent:#2F4A3A; --accent-deep:#21382B; --eyebrow:#2F4A3A; --active:#2F4A3A; --gold:#B49B72;
-  --btn-bg:#2F4A3A; --btn-ink:#F2F5EE;
-  --glass-hi:rgba(255,255,255,.75); --glass-hi-2:rgba(34,53,40,.04); --glass-shadow:rgba(34,53,40,.18);
-  --nav-bg:rgba(253,254,251,.94); --dock-bg:#FDFEFB; --dock-pill:#DCE7D8; --scrim:rgba(34,53,40,.52);
-  --cinematic-gradient:
-    radial-gradient(90% 45% at 15% -5%, #E2EBDC 0, transparent 60%),
-    radial-gradient(80% 45% at 100% 100%, #EAF0E2 0, transparent 60%),
-    #EEF2EA;
-  --hero-gradient: linear-gradient(135deg,#DCE7D8 0%,#E8F0E2 100%);
-  --hero-gradient-warm: linear-gradient(135deg,#DCE7D8,#EAF0DF);
-  --hero-gradient-danger: linear-gradient(135deg,#F0E0D6 0%,#EAD3C6 100%);
-}
-[data-theme="ocean"]{
-  --shell:#EDF2F5; --page:#EDF2F5; --card:#FFFFFF; --card-soft:#F5F8FA; --chip:#E1EAF0;
-  --sheet:#FFFFFF;
-  --hero:#D8E5EE; --hero-ink:#1C2E3A; --hero-muted:#5A7182;
-  --line:#D7E2EA; --line-soft:#E6EEF3; --line-strong:#BCCEDB;
-  --ink:#1C2E3A; --ink-2:#4E6577; --ink-3:#7E96A6;
-  --green:#3E6B5E; --green-bg:rgba(62,107,94,.12);
-  --blue:#23465E;  --blue-bg:rgba(35,70,94,.12);
-  --yellow:#9A7B34; --yellow-bg:rgba(154,123,52,.15);
-  --violet:#7C8AA0; --violet-bg:rgba(124,138,160,.14);
-  --red:#AE4A3C; --red-bg:rgba(174,74,60,.11);
-  --orange:#B06A4E; --orange-bg:rgba(176,106,78,.13);
-  --accent:#23465E; --accent-deep:#183449; --eyebrow:#23465E; --active:#23465E; --gold:#B49B72;
-  --btn-bg:#23465E; --btn-ink:#EEF4F8;
-  --glass-hi:rgba(255,255,255,.8); --glass-hi-2:rgba(28,46,58,.03); --glass-shadow:rgba(28,46,58,.18);
-  --nav-bg:rgba(255,255,255,.94); --dock-bg:#FFFFFF; --dock-pill:#D8E5EE; --scrim:rgba(28,46,58,.52);
-  --cinematic-gradient:
-    radial-gradient(90% 45% at 15% -5%, #DEEAF2 0, transparent 60%),
-    radial-gradient(80% 45% at 100% 100%, #E6EEF3 0, transparent 60%),
-    #EDF2F5;
-  --hero-gradient: linear-gradient(135deg,#D8E5EE 0%,#E6EEF3 100%);
-  --hero-gradient-warm: linear-gradient(135deg,#D8E5EE,#E9EFF2);
-  --hero-gradient-danger: linear-gradient(135deg,#F0E0D6 0%,#EAD3C6 100%);
-}
-:root{
-  --radius-hero:24px; --radius-card:20px; --radius-control:15px; --hairline:1px;
-  --display:'Sora Variable', 'Sora', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --sans:'Manrope Variable', 'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+:root:not([data-theme="light"]),
+[data-theme="dark"]{
+  /* Dark mode, redesigned Nov 18 2026 ("dark dark", like WhatsApp):
+     near-black page, solid dark-grey cards clearly lighter than it,
+     white text and neutral greys; the deep-teal brand with white text on
+     buttons like light mode, and visible ring/bar tracks. */
+  --shell:#0A0A0A; --page:#0A0A0A; --card:#1C1C1E; --card-soft:#161618; --chip:#2C2C2E;
+  --sheet:#1C1C1E;
+  --line:#2C2C2E; --line-soft:#262628; --line-strong:#3A3A3C;
+  --ink:#FFFFFF; --ink-2:#A1A1A6; --ink-3:#6E6E73;
+  --green:#5FBB8A; --green-bg:rgba(95,187,138,.16);
+  --blue:#5EA4D6;  --blue-bg:rgba(94,164,214,.16);
+  --yellow:#E9B95B; --yellow-bg:rgba(233,185,91,.16);
+  --violet:#C99C84; --violet-bg:rgba(201,156,132,.16);
+  --red:#E26B57; --red-bg:rgba(226,107,87,.16);
+  --orange:#E0805F; --orange-bg:rgba(224,128,95,.16);
+  --accent:#2A9288; --accent-deep:#1F756D; --gold:#F0C36A;
+  --btn-bg:var(--accent); --btn-ink:#FFFFFF;
+  --glass-hi:rgba(255,255,255,.06); --glass-hi-2:rgba(255,255,255,.015); --glass-shadow:rgba(0,0,0,.5);
+  --hero-gradient: linear-gradient(135deg,#1F1F21 0%,#18181A 100%);
+  --hero-gradient-warm: linear-gradient(135deg,#1F1F21 0%,#24211A 100%);
+  --hero-gradient-danger: linear-gradient(135deg,#2A1714 0%,#331C18 100%);
+  --cinematic-gradient: #0A0A0A;
 }
 
 /* Surfaces layer page -> card-soft -> card, now translucent glass tiers
@@ -225,8 +151,6 @@ img, video { max-width: 100%; }
 body {
   margin: 0;
   font-family: var(--sans);
-  font-size: 15px;
-  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -267,10 +191,10 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   filter: var(--date-icon-filter, none);
   opacity: 0.7;
 }
-[data-theme="midnight"] input[type="date"]::-webkit-calendar-picker-indicator,
-[data-theme="midnight"] input[type="time"]::-webkit-calendar-picker-indicator,
 [data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
-[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
+[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator,
+:root:not([data-theme="light"]) input[type="date"]::-webkit-calendar-picker-indicator,
+:root:not([data-theme="light"]) input[type="time"]::-webkit-calendar-picker-indicator {
   filter: invert(1);
 }
 
@@ -290,7 +214,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   -apple-pay-button-type: plain;
   -apple-pay-button-style: white-outline;
 }
-:root:not([data-theme="midnight"]):not([data-theme="dark"]) .forge-apple-pay-button {
+[data-theme="light"] .forge-apple-pay-button {
   -apple-pay-button-style: black;
 }
 
@@ -355,11 +279,11 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   backdrop-filter: blur(26px) saturate(1.15);
   -webkit-backdrop-filter: blur(26px) saturate(1.15);
   border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  border-radius: 22px;
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
     inset 0 -1px 0 var(--glass-hi-2),
-    0 14px 36px -18px var(--glass-shadow);
+    0 18px 44px -14px var(--glass-shadow);
 }
 .glass-soft {
   background: var(--card-soft);
@@ -369,34 +293,52 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   border-radius: 18px;
   box-shadow: inset 0 1px 0 var(--glass-hi);
 }
-/* Premium cards: solid surface, hairline, soft warm shadow. */
-.glass { box-shadow: 0 1px 2px var(--glass-hi-2), 0 12px 30px -20px var(--glass-shadow); }
-.glass-soft { box-shadow: none; }
+/* Light mode = Talas member cards: solid white, hairline, soft shadow. */
+[data-theme="light"] .glass {
+  box-shadow: 0 1px 2px rgba(21,48,46,.05), 0 8px 24px -16px rgba(21,48,46,.22);
+}
+[data-theme="light"] .glass-soft { box-shadow: none; }
 .glass-nav {
-  background: var(--nav-bg);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  background: rgba(11,21,19,.92);
+  backdrop-filter: blur(30px) saturate(1.3);
+  -webkit-backdrop-filter: blur(30px) saturate(1.3);
   border-top: 1px solid var(--line);
-  box-shadow: 0 -10px 30px -16px var(--glass-shadow);
+  box-shadow: 0 -10px 30px -12px rgba(0,0,0,.65);
 }
-/* Active pill - nav items, selected days, selected chips: the pale hero
-   surface with the theme's restrained active colour. */
+[data-theme="light"] .glass-nav {
+  background: rgba(255,255,255,.94);
+  box-shadow: 0 -10px 30px -14px rgba(21,48,46,.16);
+}
+/* Active pill - nav items, selected days, selected chips: the accent
+   (deep teal in light, light teal in dark) with --btn-ink text. */
 .glass-pill-active {
-  background: var(--hero);
-  color: var(--active);
+  background: var(--accent);
+  color: var(--btn-ink);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 30%, transparent);
 }
-/* Client bottom dock: solid capsule in the card colour, pale hero pill
-   behind the active tab. */
+/* Client bottom dock: solid capsule, teal-tinted pill behind the active
+   tab (Talas member nav: active item in brand teal). */
 .glass-dock {
-  background: var(--dock-bg);
+  background: #13211F;
   border: 1px solid var(--line);
   box-shadow:
-    inset 0 1px 0 var(--glass-hi),
-    0 12px 32px -14px var(--glass-shadow);
+    inset 0 1px 0 rgba(255,255,255,.10),
+    0 12px 32px -8px rgba(0,0,0,.7);
 }
 .glass-dock-pill {
-  background: var(--dock-pill);
-  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+}
+[data-theme="light"] .glass-dock {
+  background: #FFFFFF;
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgba(21,48,46,.05), 0 12px 32px -12px rgba(21,48,46,.28);
+}
+[data-theme="light"] .glass-dock-pill {
+  background: #E3EFEC;
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: none;
 }
 /* Category dots (meal slots, habit types) glow softly in their own hue -
    the only place non-monochrome color survives in this restyle. */
@@ -407,15 +349,15 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 /* No backdrop-filter support (old Firefox/older WebViews): fall back to
    a solid near-opaque surface rather than a see-through, unreadable one. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass, .glass-soft { background: var(--card); }
-  .glass-nav { background: var(--nav-bg); }
+  .glass, .glass-soft { background: #13211F; }
+  [data-theme="light"] .glass, [data-theme="light"] .glass-soft { background: #FFFFFF; }
+  .glass-nav { background: #0E1A18; }
+  [data-theme="light"] .glass-nav { background: rgba(255,255,255,.92); }
 }
 
 .app-shell {
   font-family: var(--sans);
 }
-/* Stats and money line up digit-for-digit. */
-.tnum { font-variant-numeric: tabular-nums; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.8s linear infinite; }

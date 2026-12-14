@@ -267,7 +267,7 @@ export default function App() {
       return nextPortal;
     });
   }
-  const bootScreen = <div className="cinematic-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}><div style={{ textAlign: "center" }}><div style={{ fontFamily: BRAND.display, color: BRAND.text, fontSize: isMobile ? 42 : 56, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1 }}>Forge</div></div></div>;
+  const bootScreen = <div className="cinematic-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}><div style={{ textAlign: "center" }}><div style={{ fontFamily: BRAND.display, color: BRAND.gold, fontSize: isMobile ? 40 : 54, fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1 }}>Forge</div></div></div>;
   return <>
     {accountNotActive ? <AccountNotActiveScreen onBackToLogin={() => setAccountNotActive(false)} />
     : recoveryMode ? <ResetPasswordScreen onDone={() => { recoveryModeRef.current = false; setRecoveryMode(false); }} />
