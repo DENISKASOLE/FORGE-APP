@@ -8,6 +8,7 @@ import { Mini } from "../../components/ui/Mini.jsx";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
 import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
+import { HeroCard, SectionCard, ListRow, KpiRow, InsightCard } from "../../components/ui/DesignSystem.jsx";
 import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { useIsMobile } from "../../lib/browser.js";
@@ -480,8 +481,8 @@ export function CoachBottomNav({ tab, setTab, unread }) {
 }
 export function CoachTile({ icon, name, meta, count, quiet, wide, isTablet, color = BRAND.gold, onClick }) {
   return (
-    <button onClick={onClick} className="glass" style={{
-      fontFamily: BRAND.sans,
+    <button onClick={onClick} style={{
+      fontFamily: BRAND.sans, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", color: BRAND.text,
       gridColumn: wide ? "1 / -1" : "auto",
       padding: isTablet ? 24 : 18, minHeight: wide ? (isTablet ? 110 : 96) : (isTablet ? 172 : 136), cursor: "pointer", position: "relative",
       display: "flex", flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "flex-start",
@@ -530,25 +531,58 @@ export function CoachHome({ trainer, user, clients, notifications, templatesCoun
   const todaysSessions = agenda ? agenda.sessions.length : null;
   useEffect(() => { let active = true; loadTodaysAgenda(clients, user.id).then((a) => { if (active) setAgenda(a); }); return () => { active = false; }; }, [clients, user.id]);
   useEffect(() => { loadExerciseLibraryData(user.id).then((items) => setCustomExerciseCount(items.length)); }, [user.id]);
+  const needsYou = notifications.slice(0, 3);
   return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <div>
-        <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>
-          {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-        </div>
-        <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 26 : 30, fontWeight: 500, letterSpacing: "-0.01em", marginTop: 4 }}>{greeting}, {name}</div>
-        <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>
-          {todaysSessions ?? "..."} session{todaysSessions === 1 ? "" : "s"} scheduled today{flagged > 0 ? ` · ${flagged} need attention` : ""}
-        </div>
+    <div style={{ display: "grid", gap: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>{greeting}, {name}</div>
+        <span style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontSize: 11, fontWeight: 800, color: BRAND.text, whiteSpace: "nowrap" }}>
+          {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+        </span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10 }}>
-        <Mini label="Active" value={String(clients.length)} />
-        <Mini label="Adherence" value={adherence != null ? `${adherence}%` : "-"} color={BRAND.green} />
-        <Mini label="Alerts" value={String(notifications.length)} color={notifications.length > 0 ? BRAND.yellow : BRAND.text} />
-      </div>
+      <HeroCard
+        eyebrow="Active clients"
+        value={String(clients.length)}
+        support={`${todaysSessions ?? "..."} session${todaysSessions === 1 ? "" : "s"} scheduled today${flagged > 0 ? ` · ${flagged} client${flagged === 1 ? "" : "s"} need${flagged === 1 ? "s" : ""} attention` : " · nobody flagged"}.`}
+        stats={[
+          { label: "Sessions today", value: todaysSessions ?? "..." },
+          { label: "Adherence", value: adherence != null ? `${adherence}%` : "—" },
+          { label: "Alerts", value: String(notifications.length) },
+        ]}
+      />
+      <KpiRow columns={isMobile ? 2 : 4} items={[
+        { label: "Active clients", value: String(clients.length), delta: flagged ? `${flagged} flagged` : "All active", deltaTone: flagged ? "warn" : "good", onClick: onOpenClients },
+        { label: "Adherence", value: adherence != null ? `${adherence}%` : "—", delta: adherence != null ? "Program average" : "No program data yet" },
+        { label: "Alerts", value: String(notifications.length), delta: notifications.length ? "Needs review" : "All clear", deltaTone: notifications.length ? "warn" : "good" },
+        { label: "Sessions today", value: todaysSessions ?? "...", delta: "On the calendar", onClick: () => onTile("calendar") },
+      ]} />
+      {needsYou.length > 0 && (
+        <SectionCard title="Needs you" sub="Highest priority first" pill={`${notifications.length} alert${notifications.length === 1 ? "" : "s"}`}>
+          <div style={{ marginTop: 4 }}>
+            {needsYou.map((n, i) => (
+              <ListRow
+                key={n.id}
+                icon={initials(n.client.name)}
+                iconBg={n.severity === 0 ? BRAND.redBg : BRAND.yellowBg}
+                iconColor={n.severity === 0 ? BRAND.red : BRAND.yellow}
+                title={n.client.name}
+                sub={n.text}
+                value="Review"
+                onClick={onOpenClients}
+                last={i === needsYou.length - 1}
+              />
+            ))}
+          </div>
+        </SectionCard>
+      )}
+      {flagged > 0 ? (
+        <InsightCard>{flagged} client{flagged === 1 ? " has" : "s have"} not logged a session in 7+ days. A short message today usually saves a renewal later.</InsightCard>
+      ) : adherence != null ? (
+        <InsightCard>Program adherence is averaging {adherence}% across your clients, and nobody is flagged cold this week.</InsightCard>
+      ) : null}
       <WhatsAppHomeCard trainerId={user.id} clients={clients} onOpen={() => onTile("whatsapp")} />
       <CoachSessionsToday clients={clients} updateClient={updateClient} />
-      <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 4 }}>Go to</div>
+      <div style={{ fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text, marginTop: 4 }}>Go to</div>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fit,minmax(170px,1fr))", gap: isTablet ? 18 : 12 }}>
         <CoachTile isTablet={isTablet} icon="clients" color={BRAND.orange} name="Clients" meta={`${clients.length} active${flagged ? ` · ${flagged} flagged` : ""}`} count={clients.length} onClick={onOpenClients} />
         <CoachTile isTablet={isTablet} icon="templates" color={BRAND.blue} name="Templates" meta={`${templatesCount} program${templatesCount === 1 ? "" : "s"} saved`} count={templatesCount} quiet onClick={() => onTile("templates")} />
