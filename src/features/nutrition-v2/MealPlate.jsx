@@ -8,7 +8,11 @@ import { plateImageForMeal } from "./plateLibrary.js";
 // yet degrades to the old text-only card, never a broken-image icon.
 export function MealPlate({ meal, src, size = 96, radius = 16, alt = "" }) {
   const [failed, setFailed] = useState(false);
-  const image = src !== undefined ? src : plateImageForMeal(meal);
+  const raw = src !== undefined ? src : plateImageForMeal(meal);
+  // ?v=2 busts the immutable HTTP cache + PWA CacheFirst copies of the
+  // broken base64-text plates served before the build-time decode fix;
+  // without it phones would keep the undecodable cached response.
+  const image = raw && raw.startsWith("/plates/") && !raw.includes("?") ? `${raw}?v=2` : raw;
   if (!image || failed) return null;
   return (
     <img
