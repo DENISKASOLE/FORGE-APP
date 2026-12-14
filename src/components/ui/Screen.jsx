@@ -29,7 +29,7 @@ export function PillSwitch({ items, value, onChange, style, outlined = [] }) {
         const solid = k === value;
         return (
           <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={on} ref={extra?.ref}
-            style={{ flexShrink: 0, fontFamily: BRAND.sans, fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".12em", whiteSpace: "nowrap", padding: "9px 14px", borderRadius: 999, cursor: "pointer",
+            style={{ flexShrink: 0, fontFamily: BRAND.sans, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", padding: "9px 14px", borderRadius: 999, cursor: "pointer",
               color: solid ? BRAND.btnInk : on ? "var(--accent)" : BRAND.muted, background: solid ? BRAND.btnBg : on ? BRAND.card : BRAND.card2, border: `1px solid ${on ? "var(--accent)" : BRAND.line}` }}>
             {label}
           </button>
@@ -49,7 +49,7 @@ export function DayStrip({ days, value, onSelect, todayISO }) {
         const future = d.iso > todayISO;
         return (
           <button key={d.iso} type="button" onClick={() => onSelect && onSelect(d)} aria-pressed={on} aria-label={d.label || d.iso}
-            style={{ padding: "8px 0 7px", borderRadius: 14, border: "none", cursor: onSelect ? "pointer" : "default", fontFamily: "inherit", background: on ? BRAND.btnBg : "transparent", color: on ? BRAND.btnInk : BRAND.muted, opacity: future && !on ? 0.5 : 1, fontSize: 12, fontWeight: 600 }}>
+            style={{ padding: "8px 0 7px", borderRadius: 13, border: "none", cursor: onSelect ? "pointer" : "default", fontFamily: "inherit", background: on ? BRAND.btnBg : "transparent", color: on ? BRAND.btnInk : BRAND.muted, opacity: future && !on ? 0.5 : 1, fontSize: 12, fontWeight: 600 }}>
             {d.name}
             <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4, color: on ? BRAND.btnInk : BRAND.text }}>{d.num}</div>
             <div style={{ width: 6, height: 6, borderRadius: 9, margin: "5px auto 0", background: d.dot ? (on ? BRAND.btnInk : d.dot) : "transparent" }} />

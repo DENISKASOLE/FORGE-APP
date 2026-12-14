@@ -18,7 +18,7 @@ function AuthField({ label, value, onChange, type = "text", placeholder = "", au
   return (
     <label style={{ display: "block" }}>
       <div style={{ fontFamily: BRAND.sans, fontSize: 15, fontWeight: 500, color: BRAND.text, marginBottom: 8 }}>{label}</div>
-      <div style={{ display: "flex", alignItems: "center", background: BRAND.card, border: `1.5px solid ${focused ? BRAND.gold : "var(--line-strong)"}`, borderRadius: 999, padding: "0 18px", height: 54, transition: "border-color .15s ease" }}>
+      <div style={{ display: "flex", alignItems: "center", background: BRAND.card, border: `1.5px solid ${focused ? BRAND.gold : "var(--line-strong)"}`, borderRadius: "var(--radius-control)", padding: "0 16px", height: 54, transition: "border-color .15s ease" }}>
         <input
           type={isPw && !show ? "password" : isPw ? "text" : type}
           value={value || ""}
@@ -122,14 +122,14 @@ export function LoginScreen({ onReady, onBack }) {
           </button>
         ) : <div style={{ height: 34 }} />}
 
-        <div style={{ textAlign: "center", marginTop: isMobile ? 46 : 64 }}>
-          <div style={{ fontFamily: BRAND.display, fontSize: 32, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>Forge Performance</div>
-          <div style={{ fontFamily: BRAND.sans, fontSize: 28, fontWeight: 400, letterSpacing: "-0.01em", lineHeight: 1.25, color: BRAND.dim, marginTop: 40 }}>
-            {isInvite ? <>Create your<br />account</> : isForgot ? <>Forgot your<br />password?</> : isCode ? <>Set a new<br />password</> : <>Results that<br />matter</>}
+        <div style={{ marginTop: isMobile ? 30 : 48, background: "var(--hero-teal)", borderRadius: "var(--radius-hero)", padding: "22px 20px", boxShadow: "0 16px 36px -16px rgba(10,71,68,.55)" }}>
+          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.13em", textTransform: "uppercase", color: "var(--gold)" }}>Forge Performance</div>
+          <div style={{ fontFamily: BRAND.display, fontSize: 34, fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1.1, color: "#fff", marginTop: 8 }}>
+            {isInvite ? "Create your account" : isForgot ? "Forgot your password?" : isCode ? "Set a new password" : "Results that matter"}
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 22, marginTop: isMobile ? 52 : 64 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: isMobile ? 26 : 32 }}>
           {isInvite && <AuthField label="Invite code" value={inviteCode} onChange={setInviteCode} placeholder="ABC123" autoComplete="off" />}
           {!isInvite && <AuthField label="Email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />}
           {isCode && <AuthField label="Code from your coach" value={resetCode} onChange={(v) => setResetCode(v.toUpperCase())} placeholder="8 characters" autoComplete="one-time-code" />}
@@ -137,7 +137,7 @@ export function LoginScreen({ onReady, onBack }) {
         </div>
 
         {msg && (
-          <div style={{ fontFamily: BRAND.sans, marginTop: 16, color: msgIsGood ? BRAND.green : BRAND.red, fontSize: 14, fontWeight: 500, lineHeight: 1.5, textAlign: "center" }}>{msg}</div>
+          <div style={{ fontFamily: BRAND.sans, marginTop: 16, background: msgIsGood ? BRAND.greenBg : BRAND.redBg, border: `1px solid ${msgIsGood ? BRAND.green : BRAND.red}`, borderRadius: "var(--radius-control)", padding: "11px 14px", color: msgIsGood ? BRAND.green : BRAND.red, fontSize: 13.5, fontWeight: 600, lineHeight: 1.5 }}>{msg}</div>
         )}
 
         <button
@@ -145,8 +145,8 @@ export function LoginScreen({ onReady, onBack }) {
           onClick={isInvite ? acceptInvite : isForgot ? forgotPassword : isCode ? resetWithCode : login}
           className="pressable"
           style={{
-            width: "100%", height: 56, background: BRAND.btnBg, border: "none", borderRadius: 999,
-            fontFamily: BRAND.sans, fontWeight: 600, fontSize: 17, letterSpacing: "0.02em", textTransform: "uppercase", color: BRAND.btnInk,
+            width: "100%", height: 54, background: BRAND.btnBg, border: "none", borderRadius: "var(--radius-control)",
+            fontFamily: BRAND.sans, fontWeight: 700, fontSize: 15, color: BRAND.btnInk,
             cursor: loading ? "not-allowed" : "pointer", marginTop: 34, opacity: loading ? 0.6 : 1,
           }}
         >

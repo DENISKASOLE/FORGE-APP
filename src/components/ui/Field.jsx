@@ -25,7 +25,7 @@ export const textareaStyle = (extra = {}) => ({
 export function Field({ label, value, onChange, type = "text", placeholder = "", textarea = false }) {
   return (
     <label style={{ display: "block" }}>
-      <div style={{ fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, fontWeight: 500, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.14em" }}>{label}</div>
+      <div style={{ fontFamily: BRAND.sans, fontSize: 12.5, color: BRAND.text, fontWeight: 700, marginBottom: 7 }}>{label}</div>
       {textarea ? (
         <textarea value={value || ""} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} style={inputStyle({ minHeight: 85, resize: "vertical" })} />
       ) : (

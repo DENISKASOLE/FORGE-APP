@@ -50,17 +50,17 @@ export function WelcomeIntro({ onLogin }) {
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 24px calc(env(safe-area-inset-bottom) + 28px)", boxSizing: "border-box" }}>
         <div key={s.key} className="fx-screen">
           <div style={{ color: "var(--gold)", fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{s.kicker}</div>
-          <div style={{ fontSize: 46, fontWeight: 800, letterSpacing: "-0.01em", lineHeight: 1.05, textTransform: "uppercase", marginTop: 6 }}>{s.title}</div>
+          <div style={{ fontFamily: "var(--display)", fontSize: 46, fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.05, textTransform: "uppercase", marginTop: 6 }}>{s.title}</div>
           <div style={{ fontSize: 16, lineHeight: 1.5, color: "rgba(255,255,255,.62)", marginTop: 12, textAlign: "justify", minHeight: 96 }}>{s.body}</div>
         </div>
         <div style={{ display: "flex", justifyContent: "center", gap: 8, margin: "30px 0 22px" }}>
           {SLIDES.map((sl, n) => (
             <button key={sl.key} onClick={() => go(n)} aria-label={`Slide ${n + 1}`}
-              style={{ width: 8, height: 8, padding: 0, borderRadius: "50%", border: "none", cursor: "pointer", background: n === i ? "#fff" : "rgba(255,255,255,.35)", transition: "background .2s" }} />
+              style={{ height: 8, padding: 0, border: "none", cursor: "pointer", background: n === i ? "var(--gold)" : "rgba(255,255,255,.35)", width: n === i ? 22 : 8, borderRadius: 999, transition: "background .2s" }} />
           ))}
         </div>
         <button onClick={onLogin} className="pressable"
-          style={{ width: "100%", height: 54, borderRadius: 999, border: "none", background: "#fff", color: "#000", fontSize: 17, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>
+          style={{ width: "100%", height: 54, borderRadius: "var(--radius-control)", border: "none", background: "#fff", color: "#000", fontSize: 17, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>
           Login
         </button>
       </div>

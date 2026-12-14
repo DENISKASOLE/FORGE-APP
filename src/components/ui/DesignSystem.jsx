@@ -201,3 +201,16 @@ export function InsightCard({ lead = "Insight:", children, style = {} }) {
     </div>
   );
 }
+
+// ---------- empty state ----------
+// One quiet pattern for "nothing here yet": Sora title, one support line,
+// optional action. Screens pass real copy; no invented data.
+export function EmptyState({ title, sub, action, style = {} }) {
+  return (
+    <div style={{ background: BRAND.card, border: `${BRAND.hairline} dashed var(--line-strong)`, borderRadius: "var(--radius-card-v2)", padding: "22px 18px", textAlign: "center", boxSizing: "border-box", ...style }}>
+      <div style={{ fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>{title}</div>
+      {sub && <div style={{ color: BRAND.muted, fontSize: 12, lineHeight: 1.55, marginTop: 5 }}>{sub}</div>}
+      {action && <div style={{ marginTop: 14 }}>{action}</div>}
+    </div>
+  );
+}
