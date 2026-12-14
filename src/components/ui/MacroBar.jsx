@@ -11,11 +11,11 @@ export function MacroBar({ label, value, target, unit = "g", color = T.good }) {
   const pct = clampPct(value, target);
   return (
     <div>
-      <div style={{ fontFamily: "var(--sans)", display: "flex", justifyContent: "space-between", fontSize: 11, fontWeight: 500, marginBottom: 5 }}>
-        <span style={{ color: T.dim, textTransform: "uppercase", letterSpacing: "0.14em" }}>{label}</span>
-        <span style={{ color: T.muted }}>{Math.round(value) || 0}/{target || "-"}{unit}</span>
+      <div style={{ fontFamily: "var(--sans)", display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 500, marginBottom: 6 }}>
+        <span style={{ color: T.muted, fontWeight: 600 }}>{label}</span>
+        <span className="tnum" style={{ color: T.muted, fontWeight: 600 }}>{Math.round(value) || 0}/{target || "-"}{unit}</span>
       </div>
-      <div style={{ height: 4, borderRadius: 999, background: T.lineSoft, overflow: "hidden" }}>
+      <div style={{ height: 6, borderRadius: 999, background: T.lineSoft, overflow: "hidden" }}>
         <div style={{ height: "100%", width: `${pct}%`, background: color, borderRadius: 999 }} />
       </div>
     </div>
