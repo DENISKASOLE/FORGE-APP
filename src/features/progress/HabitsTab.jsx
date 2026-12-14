@@ -7,7 +7,7 @@ import { HABITS, goalOf, weekDays, habitRows, summarize, fmtHabit, fmtShort, ins
 import { isoDate } from "../../lib/dateUtils.js";
 
 const S = {
-  font: { fontFamily: "'Inter Variable', Inter, system-ui, sans-serif", color: "var(--ink)" },
+  font: { fontFamily: "var(--sans)", color: "var(--ink)" },
   kick: { fontSize: 11, fontWeight: 600, letterSpacing: ".12em", textTransform: "uppercase", color: "var(--accent)" },
   lab: { fontSize: 11, fontWeight: 600, letterSpacing: ".12em", textTransform: "uppercase", color: "var(--ink-3)" },
   card: { background: "var(--card)", border: "1px solid var(--line-strong)", borderRadius: 20, padding: 16 },

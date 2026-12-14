@@ -229,7 +229,7 @@ function CheckinFlow({ client, coachName, existing, onClose, onSent }) {
   // Shown in the page itself (bottom bar and avatar stay). Next sits after
   // the last question in normal flow - never pinned over the questions.
   return (
-    <div style={{ fontFamily: "'Inter Variable', Inter, system-ui, sans-serif", color: "var(--ink)" }}>
+    <div style={{ fontFamily: "var(--sans)", color: "var(--ink)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14, color: "var(--ink-3)", marginBottom: 12 }}>
         <button type="button" onClick={() => { setTried(false); if (step === 0) onClose(); else setStep(step - 1); }} aria-label={step === 0 ? "Close" : "Back"}
           style={{ display: "flex", alignItems: "center", gap: 6, height: 46, padding: step === 0 ? 0 : "0 18px 0 12px", width: step === 0 ? 46 : "auto", justifyContent: "center", borderRadius: 999, border: "1px solid var(--line-strong)", background: "var(--card)", color: "var(--ink)", fontSize: 17, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
@@ -302,7 +302,7 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
 
   if (flow) return <CheckinFlow client={client} coachName={coachName} existing={current} onClose={() => setFlow(false)} onSent={sent} />;
   return (
-    <div style={{ fontFamily: "'Inter Variable', Inter, system-ui, sans-serif", color: "var(--ink)" }}>
+    <div style={{ fontFamily: "var(--sans)", color: "var(--ink)" }}>
       <div style={C.kick}>Check-in</div>
       <h1 style={C.h1}>Weekly check-in</h1>
       <div style={{ ...C.sub, marginBottom: 16 }}>{isCoach ? "Every check-in this client has sent." : `2 minutes. ${coachName ? `Coach ${coachName}` : "Your coach"} reads every answer.`}</div>
