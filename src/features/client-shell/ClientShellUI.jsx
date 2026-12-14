@@ -63,12 +63,12 @@ export function ClientCard({ client, onClick }) {
       style={{
         fontFamily: BRAND.sans,
         width: "100%",
-        borderRadius: BRAND.radiusCard,
+        borderRadius: "var(--radius-card-v2)",
         border: `${BRAND.hairline} solid ${BRAND.line}`,
         background: BRAND.card,
         color: BRAND.text,
         cursor: "pointer",
-        padding: 14,
+        padding: 15,
         display: "flex",
         alignItems: "flex-start",
         gap: 12,
@@ -80,10 +80,10 @@ export function ClientCard({ client, onClick }) {
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
         <span style={{
           alignSelf: "flex-start",
-          background: isOnline ? BRAND.blue : BRAND.gold,
-          color: BRAND.btnInk,
-          fontSize: 9,
-          fontWeight: 600,
+          background: isOnline ? BRAND.blueBg : BRAND.greenBg,
+          color: isOnline ? BRAND.blue : "var(--accent)",
+          fontSize: 9.5,
+          fontWeight: 800,
           borderRadius: 999,
           padding: "2px 7px",
           letterSpacing: "0.06em",
@@ -91,8 +91,10 @@ export function ClientCard({ client, onClick }) {
           marginBottom: 1,
         }}>{isOnline ? "Online" : "1:1"}</span>
         <div style={{
-          fontSize: isCompact ? 14 : 16,
-          fontWeight: 600,
+          fontFamily: BRAND.display,
+          letterSpacing: "-0.02em",
+          fontSize: isCompact ? 14 : 15,
+          fontWeight: 700,
           color: BRAND.text,
           lineHeight: 1.15,
           width: "100%",
@@ -101,9 +103,9 @@ export function ClientCard({ client, onClick }) {
           textOverflow: "ellipsis",
         }}>{client.name}</div>
         <div style={{
-          color: client.color,
-          fontSize: isCompact ? 11 : 12,
-          fontWeight: 500,
+          color: BRAND.muted,
+          fontSize: 11,
+          fontWeight: 600,
           lineHeight: 1.25,
           width: "100%",
           display: "-webkit-box",

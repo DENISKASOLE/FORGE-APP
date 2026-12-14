@@ -13,6 +13,7 @@ import { CLIENT_COLORS } from "../../lib/constants.js";
 import { autoBookingsFor } from "./coachHelpers.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { inkOn } from "../../lib/colorUtils.js";
+import { HeroCard, SectionCard } from "../../components/ui/DesignSystem.jsx";
 
 function fieldLabel(text) {
   return <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11, fontWeight: 500, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.14em" }}>{text}</div>;
@@ -44,18 +45,25 @@ export function Calendar({ clients, refresh, user }) {
   }
   const calendarCellHeight = zoom <= 0.7 ? 48 : zoom >= 1.25 ? 82 : 64;
   const calendarMinWidth = zoom <= 0.75 ? 760 : 920;
+  const trialsThisWeek = all.filter((b) => b.type === "Free Trial").length;
+  const bookedDays = new Set(all.map((b) => b.date || b.day)).size;
   return (
-    <Card style={{ overflowX: "auto" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-        <div>
-          <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Calendar</div>
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, marginTop: 2 }}>{weekRangeLabel(weekStart)}</div>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Button variant="dark" onClick={() => goWeek(-1)}>Previous Week</Button>
-          <Button variant="dark" onClick={() => setWeekStart(startOfWeek(new Date()))}>This Week</Button>
-          <Button variant="dark" onClick={() => goWeek(1)}>Next Week</Button>
-        </div>
+    <div style={{ display: "grid", gap: 12 }}>
+      <HeroCard
+        eyebrow={`Calendar · ${weekRangeLabel(weekStart)}`}
+        value={`${all.length} session${all.length === 1 ? "" : "s"}`}
+        support={all.length ? `Booked across ${bookedDays} day${bookedDays === 1 ? "" : "s"} this week. Tap any slot to book or reschedule.` : "Nothing booked this week yet. Tap any slot to add a session."}
+        stats={[
+          { label: "Booked", value: String(all.length) },
+          { label: "Trials", value: String(trialsThisWeek) },
+          { label: "Days used", value: `${bookedDays}/7` },
+        ]}
+      />
+    <SectionCard title="Week view" sub={weekRangeLabel(weekStart)} style={{ overflowX: "auto" }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
+        <Button variant="dark" onClick={() => goWeek(-1)}>Previous Week</Button>
+        <Button variant="dark" onClick={() => setWeekStart(startOfWeek(new Date()))}>This Week</Button>
+        <Button variant="dark" onClick={() => goWeek(1)}>Next Week</Button>
       </div>
       <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
         <input value={newSlot} onChange={(e) => setNewSlot(e.target.value)} placeholder="Add time e.g. 6:30 PM" style={inputStyle({ maxWidth: 190 })} />
@@ -73,7 +81,7 @@ export function Calendar({ clients, refresh, user }) {
             <thead>
               <tr>
                 <th style={{ width: 90 }}></th>
-                {days.map((d) => <th key={d.date} style={{ color: BRAND.text, fontWeight: 500, fontSize: 13 }}>{d.label}</th>)}
+                {days.map((d) => <th key={d.date} style={{ fontFamily: BRAND.display, color: BRAND.text, fontWeight: 700, letterSpacing: "-0.02em", fontSize: 13, paddingBottom: 4 }}>{d.label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -85,7 +93,7 @@ export function Calendar({ clients, refresh, user }) {
                   {days.map((d) => {
                     const b = all.find((x) => (x.date === d.date || x.day === d.name) && timeKey(x.time) === timeKey(slot.label));
                     return (
-                      <td key={d.date} onClick={() => openBooking(d, slot, b)} style={{ height: calendarCellHeight, width: 120, background: b ? b.color : BRAND.card2, color: b ? inkOn(b.color) : BRAND.dim, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: zoom < 0.75 ? 5 : 8, cursor: "pointer", fontWeight: 500, verticalAlign: "top", overflow: "hidden" }}>
+                      <td key={d.date} onClick={() => openBooking(d, slot, b)} style={{ height: calendarCellHeight, width: 120, background: b ? b.color : BRAND.card2, color: b ? inkOn(b.color) : BRAND.dim, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: zoom < 0.75 ? 5 : 8, cursor: "pointer", fontWeight: 500, verticalAlign: "top", overflow: "hidden" }}>
                         {b ? (
                           <>
                             <div style={{ fontSize: zoom < 0.75 ? 10 : 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.type === "Free Trial" ? "TRIAL" : b.title}</div>
@@ -105,7 +113,7 @@ export function Calendar({ clients, refresh, user }) {
       {draft && (
         <div style={modalBackdrop()}>
           <Card style={{ width: "100%", maxWidth: 540 }}>
-            <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 12 }}>{draft.auto ? "Reschedule" : "Book"} {draft.day} · {draft.time}</div>
+            <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text, marginBottom: 12 }}>{draft.auto ? "Reschedule" : "Book"} {draft.day} · {draft.time}</div>
             <label>
               {fieldLabel("TYPE")}
               <select value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value, color: e.target.value === "Free Trial" ? BRAND.yellow : draft.color })} style={inputStyle()}>
@@ -144,6 +152,7 @@ export function Calendar({ clients, refresh, user }) {
           </Card>
         </div>
       )}
-    </Card>
+    </SectionCard>
+    </div>
   );
 }

@@ -9,6 +9,7 @@ import { upsertSection } from "../../lib/clientData.js";
 import { compressImage } from "../../lib/compressImage.js";
 import { uploadClientPhoto, usePhotoUrl } from "../../lib/storage.js";
 import { showToast } from "../../components/ui/Toast.jsx";
+import { HeroCard } from "../../components/ui/DesignSystem.jsx";
 import {
   FEEL_SCALES, TRAINING_FEEL, ADHERENCE, PHOTO_SLOTS,
   emptyCheckinForm, thisWeeksCheckin, weekLabel, sessionsThisWeek, previousWeight,
@@ -17,10 +18,10 @@ import {
 
 const C = {
   kick: { fontSize: 11, fontWeight: 600, letterSpacing: ".12em", textTransform: "uppercase", color: "var(--accent)" },
-  h1: { fontSize: 26, fontWeight: 700, letterSpacing: "-.02em", margin: "6px 0 4px", color: "var(--ink)" },
+  h1: { fontFamily: "var(--display)", fontSize: 19, fontWeight: 700, letterSpacing: "-.03em", margin: "6px 0 4px", color: "var(--ink)" },
   h2: { fontSize: 21, fontWeight: 700, letterSpacing: "-.02em", margin: "4px 0 16px", lineHeight: 1.2, color: "var(--ink)" },
   sub: { fontSize: 14, color: "var(--ink-2)", lineHeight: 1.45 },
-  card: { background: "var(--card)", border: "1px solid var(--line-strong)", borderRadius: 20, padding: 16 },
+  card: { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 19, padding: 15 },
   lab: { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 6 },
   q: { fontSize: 15, fontWeight: 600, margin: "16px 0 8px", color: "var(--ink)" },
   btn: { height: 52, borderRadius: 999, background: "var(--accent)", color: "#fff", border: "none", width: "100%", fontWeight: 600, fontSize: 16, cursor: "pointer", fontFamily: "inherit" },
@@ -303,9 +304,26 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
   if (flow) return <CheckinFlow client={client} coachName={coachName} existing={current} onClose={() => setFlow(false)} onSent={sent} />;
   return (
     <div style={{ fontFamily: "var(--sans)", color: "var(--ink)" }}>
-      <div style={C.kick}>Check-in</div>
-      <h1 style={C.h1}>Weekly check-in</h1>
-      <div style={{ ...C.sub, marginBottom: 16 }}>{isCoach ? "Every check-in this client has sent." : `2 minutes. ${coachName ? `Coach ${coachName}` : "Your coach"} reads every answer.`}</div>
+      {isCoach ? (
+        <div style={{ marginBottom: 16 }}>
+          <HeroCard
+            eyebrow="Check-ins"
+            value={submissions.length ? `${submissions.length} sent` : "None yet"}
+            support={current ? `Latest this week, sent ${fmtDay(current.date)}.` : submissions.length ? `Latest ${fmtDay(history[0].date)} — nothing this week yet.` : "This client hasn't sent a check-in yet."}
+            stats={[
+              { label: "Total", value: String(submissions.length) },
+              { label: "This week", value: current ? "In" : "Waiting" },
+              { label: "Flags", value: String(submissions.reduce((n, x) => n + (x.flags?.length || 0), 0)) },
+            ]}
+          />
+        </div>
+      ) : (
+        <>
+          <div style={C.kick}>Check-in</div>
+          <h1 style={C.h1}>Weekly check-in</h1>
+          <div style={{ ...C.sub, marginBottom: 16 }}>{`2 minutes. ${coachName ? `Coach ${coachName}` : "Your coach"} reads every answer.`}</div>
+        </>
+      )}
 
       {!isCoach && (
         <div style={{ background: "linear-gradient(140deg, var(--accent), var(--accent-deep))", color: "#fff", borderRadius: 22, padding: 18 }}>
