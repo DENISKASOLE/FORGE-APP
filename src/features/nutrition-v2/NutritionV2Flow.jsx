@@ -57,7 +57,7 @@ export function NutritionV2Flow({ client, updateClient, isCoach }) {
         </div>
         {coachTab === "log" && <CoachFoodLog key={client.id} plans={plans} logs={logs} />}
         {coachTab === "builder" && <CoachPlanBuilderV2 client={client} updateClient={updateClient} />}
-        {coachTab === "week" && <FuelPlanView coach plans={plans} dateISO={isoDate()} todayISO={isoDate()} />}
+        {coachTab === "week" && <FuelPlanView coach plans={plans} dateISO={isoDate()} todayISO={isoDate()} clientName={client.name || ""} />}
         {coachTab === "review" && <NutritionV2Progress key={client.id} client={client} updateClient={updateClient} isCoach plans={plans} logs={logs} marks={marks} />}
       </div>
     );

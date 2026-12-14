@@ -218,7 +218,7 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
       </div>
 
       {view === "plan" ? (
-        <FuelPlanView plans={plans} dateISO={dateISO} todayISO={todayISO} />
+        <FuelPlanView plans={plans} dateISO={dateISO} todayISO={todayISO} clientName={client?.name || ""} />
       ) : (
         <>
           {/* One box: the days on top, calories + macros under them. */}

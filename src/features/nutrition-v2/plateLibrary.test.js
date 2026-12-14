@@ -8,10 +8,10 @@ import { normalizePlanVersion, parsePlanImport, cloneVersionWithNewIds } from ".
 const meal = (note, items = ["Food"]) => ({ key: "lunch", name: "Lunch", note, items: items.map((name) => ({ name })) });
 
 describe("plate library", () => {
-  it("has 16 plates with /plates/*.webp paths", () => {
-    expect(PLATE_LIBRARY).toHaveLength(16);
+  it("has 17 plates with /plates/*.webp paths", () => {
+    expect(PLATE_LIBRARY).toHaveLength(17);
     PLATE_LIBRARY.forEach((p) => expect(p.src).toBe(`/plates/${p.id}.webp`));
-    expect(new Set(PLATE_LIBRARY.map((p) => p.id)).size).toBe(16);
+    expect(new Set(PLATE_LIBRARY.map((p) => p.id)).size).toBe(17);
   });
 
   it("matches by note title, most specific food wins", () => {
@@ -31,6 +31,8 @@ describe("plate library", () => {
     expect(matchPlateForMeal(meal("Salmon and quinoa")).id).toBe("plate-dinner-salmon-quinoa");
     expect(matchPlateForMeal(meal("Cod and basmati")).id).toBe("plate-dinner-cod-basmati");
     expect(matchPlateForMeal(meal("Tuna and chickpeas")).id).toBe("plate-lunch-tuna-chickpeas");
+    expect(matchPlateForMeal(meal("Cheat meal: burger and fries")).id).toBe("plate-cheat-burger");
+    expect(matchPlateForMeal({key:"dinner",name:"Dinner",note:"Free meal, eat out",items:[]}).id).toBe("plate-cheat-burger");
   });
 
   it("matches from item names when there is no note, and gives up gracefully", () => {

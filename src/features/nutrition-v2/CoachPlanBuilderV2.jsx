@@ -13,6 +13,7 @@ import { FatSecretResultRow, FatSecretGroupLabel, FatSecretServingSheet } from "
 import { NT, MACRO_COLORS } from "./nutritionV2Theme.js";
 import { PLATE_LIBRARY, plateImageForMeal } from "./plateLibrary.js";
 import { MealPlate } from "./MealPlate.jsx";
+import { PlanDownloadButtons } from "./PlanDownloadButtons.jsx";
 
 const MAC_LABEL = { kcal: "Calories", protein: "Protein", carbs: "Carbs", fat: "Fat" };
 
@@ -376,6 +377,7 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
           <button onClick={() => setPublishOpen(true)} style={{ background: NT.accent, color: NT.bg, border: "none", fontFamily: NT.sans, fontSize: 13, fontWeight: 700, padding: "11px 20px", borderRadius: 999, cursor: "pointer" }}>Publish</button>
         </div>
       </div>
+      <PlanDownloadButtons plan={draft} clientName={client.name || ""} compact />
       {!livePlan && history.length > 0 && (
         <div style={{ background: NT.card, border: `1px solid ${NT.line}`, borderRadius: 20, padding: "12px 18px", color: NT.muted, fontFamily: NT.sans, fontSize: 12.5, lineHeight: 1.5 }}>
           <span style={{ color: NT.text, fontWeight: 600 }}>No plan live · </span>{client.name} is logging food freely. Publish to give them a plan again.
