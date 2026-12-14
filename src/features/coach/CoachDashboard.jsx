@@ -42,7 +42,6 @@ import { CoachChallengesScreen } from "../challenges/ChallengeScreens.jsx";
 import { FinancesScreen } from "../finance/FinancesScreen.jsx";
 import { CoachSessionsToday } from "../sessions/SessionsScreens.jsx";
 import { COACH_NAV, TOOLS } from "./coachNav.js";
-import { timeLabel } from "../../lib/clientData.js";
 import { inkOn } from "../../lib/colorUtils.js";
 import { usePrivateUnlocked, setPrivateUnlocked, isPrivateUnlocked, visibleClients, makeSecretTap } from "../../lib/privateMode.js";
 
@@ -548,33 +547,6 @@ export function CoachHome({ trainer, user, clients, notifications, templatesCoun
       </div>
       <WhatsAppHomeCard trainerId={user.id} clients={clients} onOpen={() => onTile("whatsapp")} />
       <CoachSessionsToday clients={clients} updateClient={updateClient} />
-      {agenda && (agenda.sessions.length > 0 || agenda.checkInsDue.length > 0 || agenda.paymentsDue.length > 0) && (
-        <Card style={{ padding: 16 }}>
-          <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 10 }}>Today</div>
-          {agenda.sessions.map((s) => {
-            const client = clients.find((c) => c.id === s.clientId);
-            return (
-              <div key={s.id} onClick={() => client && selectClient?.(client)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: `${BRAND.hairline} solid ${BRAND.lineSoft}`, cursor: client ? "pointer" : "default" }}>
-                <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 500, width: 58, flexShrink: 0 }}>{timeLabel(s.time)}</div>
-                <div style={{ flex: 1, minWidth: 0, fontWeight: 500, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</div>
-                {s.hasInjury && <span title={s.injuryNote} style={{ color: BRAND.yellow, fontSize: 12, fontWeight: 500, flexShrink: 0 }}>⚠</span>}
-              </div>
-            );
-          })}
-          {agenda.checkInsDue.length > 0 && (
-            <div onClick={onOpenClients} style={{ display: "flex", justifyContent: "space-between", padding: "9px 0", borderBottom: agenda.paymentsDue.length > 0 ? `${BRAND.hairline} solid ${BRAND.lineSoft}` : "none", cursor: "pointer" }}>
-              <span style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400 }}>Check-ins due</span>
-              <span style={{ color: BRAND.yellow, fontWeight: 500, fontSize: 12 }}>{agenda.checkInsDue.length}</span>
-            </div>
-          )}
-          {agenda.paymentsDue.length > 0 && (
-            <div onClick={onOpenClients} style={{ display: "flex", justifyContent: "space-between", padding: "9px 0", cursor: "pointer" }}>
-              <span style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400 }}>Payments due</span>
-              <span style={{ color: BRAND.yellow, fontWeight: 500, fontSize: 12 }}>{agenda.paymentsDue.length}</span>
-            </div>
-          )}
-        </Card>
-      )}
       <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 4 }}>Go to</div>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fit,minmax(170px,1fr))", gap: isTablet ? 18 : 12 }}>
         <CoachTile isTablet={isTablet} icon="clients" color={BRAND.orange} name="Clients" meta={`${clients.length} active${flagged ? ` · ${flagged} flagged` : ""}`} count={clients.length} onClick={onOpenClients} />
