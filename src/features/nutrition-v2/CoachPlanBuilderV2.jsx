@@ -6,7 +6,7 @@ import { isoDate } from "../../lib/dateUtils.js";
 import { uid } from "../../lib/uid.js";
 import { loadFoodLibrary, loadMealPresets, saveMealPresets } from "../../lib/nutritionPlan.js";
 import { normalizePlans, savePlans } from "../../lib/nutritionV2.js";
-import { MEAL_KEYS, MEAL_NAMES, foodRefFromRow, normalizeFoodRow, unitGramsFor, newPlanItem, newPlanVersion, validatePlanVersion, fatSecretFoodRow } from "./nutritionV2Model.js";
+import { MEAL_KEYS, MEAL_NAMES, foodRefFromRow, normalizeFoodRow, unitGramsFor, newPlanItem, newPlanVersion, validatePlanVersion, fatSecretFoodRow, parsePlanImport, normalizePlanMeals, normalizeMacros } from "./nutritionV2Model.js";
 import { mealTotals, dayTotals, planVersionForDate, publishPlan, nextDraftFrom, endPlans } from "./nutritionV2Math.js";
 import { useFatSecretResults } from "../../lib/fatsecret.js";
 import { FatSecretResultRow, FatSecretGroupLabel, FatSecretServingSheet } from "./FatSecretSearch.jsx";
@@ -174,6 +174,7 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
   const [saveStatus, setSaveStatus] = useState("saved");
   const [publishOpen, setPublishOpen] = useState(false);
   const saveTimerRef = useRef(null);
+  const importRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -192,7 +193,10 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
   // version itself, so its `days` rotation is carried through untouched.
   const livePlan = planVersionForDate(plans, today);
   const persistedDraft = plans.find((p) => p.status === "draft") || null;
-  const draft = persistedDraft || (livePlan ? nextDraftFrom(livePlan, "published") : newPlanVersion({ version: (plans.length ? Math.max(...plans.map((p) => p.version)) : 0) + 1, from: today }));
+  const rawDraft = persistedDraft || (livePlan ? nextDraftFrom(livePlan, "published") : newPlanVersion({ version: (plans.length ? Math.max(...plans.map((p) => p.version)) : 0) + 1, from: today }));
+  // The editor always works with all 4 meals + numeric targets, even
+  // when the stored plan only carries some of them.
+  const draft = { ...rawDraft, targets: normalizeMacros(rawDraft.targets), meals: normalizePlanMeals(rawDraft.meals) };
 
   async function flush(nextPlans) {
     setSaveStatus("saving");
@@ -257,6 +261,39 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
     patchMeal(mealKey, { items: [...meal.items, ...cloned] });
   }
 
+  // Import a plan JSON file into the draft (format documented at
+  // parsePlanImport in nutritionV2Model.js). Replaces the draft's
+  // targets/meals/weekly rotation after confirmation, keeps the
+  // draft's version + effective-from, autosaves as a draft and never
+  // publishes - the coach reviews, then taps Publish.
+  async function importPlanFile(file) {
+    if (!file) return;
+    let imported;
+    try {
+      imported = parsePlanImport(JSON.parse(await file.text()));
+    } catch (e) {
+      showToast(e instanceof SyntaxError ? "That file is not valid JSON." : e.message, "error");
+      return;
+    }
+    const dayCount = imported.days ? Object.keys(imported.days).length : 0;
+    const label = imported.name || "Imported plan";
+    const ok = await confirmDialog(
+      `Replace the current draft with "${label}"${dayCount ? ` (${dayCount} rotation day${dayCount === 1 ? "" : "s"})` : ""}? It saves as a draft only. Nothing goes live until you publish.`,
+      { title: "Import plan", confirmLabel: "Import into draft" },
+    );
+    if (!ok) return;
+    const { days: _oldDays, ...draftBase } = draft;
+    commitDraft({
+      ...draftBase,
+      status: "draft",
+      ...(imported.name ? { name: imported.name } : {}),
+      targets: imported.targets,
+      meals: imported.meals,
+      ...(imported.days ? { days: imported.days } : {}),
+    });
+    showToast(`Imported "${label}" into the draft. Review it, then Publish.`, "success");
+  }
+
   async function doPublish(fromDateISO) {
     const finalDraft = { ...draft, from: fromDateISO };
     const errors = validatePlanVersion(finalDraft);
@@ -301,6 +338,8 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
           <div style={{ color: statusPill[1], fontFamily: NT.sans, fontSize: 12, marginTop: 2 }}>{statusPill[0]}{livePlan && livePlan.version !== draft.version ? ` · live: v${livePlan.version}` : ""}</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
+          <input ref={importRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={(e) => { importPlanFile(e.target.files?.[0]); e.target.value = ""; }} />
+          <button onClick={() => importRef.current?.click()} style={{ background: "transparent", color: NT.text, border: `1px solid ${NT.lineSoft}`, fontFamily: NT.sans, fontSize: 13, fontWeight: 700, padding: "10px 16px", borderRadius: 999, cursor: "pointer" }}>Import plan</button>
           {livePlan && <button onClick={removePlan} style={{ background: "transparent", color: NT.bad, border: `1px solid ${NT.bad}`, fontFamily: NT.sans, fontSize: 13, fontWeight: 700, padding: "10px 16px", borderRadius: 999, cursor: "pointer" }}>Remove plan</button>}
           <button onClick={() => setPublishOpen(true)} style={{ background: NT.accent, color: NT.bg, border: "none", fontFamily: NT.sans, fontSize: 13, fontWeight: 700, padding: "11px 20px", borderRadius: 999, cursor: "pointer" }}>Publish</button>
         </div>

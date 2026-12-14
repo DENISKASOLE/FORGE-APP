@@ -107,7 +107,183 @@ export function cloneVersionWithNewIds(version) {
   return { ...version, id: uid(), meals: cloneMeals(version.meals), ...(days ? { days } : {}) };
 }
 
+// ---------- crash-proof normalization of stored plans ----------
+// Stored plan JSON can be legacy, half-written or hand-edited (a meal
+// with no `items` crashed the builder: "undefined is not an object
+// (evaluating 'e.items')"). Every consumer reads plans through
+// normalizePlans (lib/nutritionV2.js), which runs each version through
+// here, so the shape below is guaranteed everywhere: numeric targets,
+// the plan's own meals in MEAL_KEYS order, each with a valid HH:MM time,
+// a string note and an items array of valid items. Garbage entries are
+// dropped, never thrown on. Unknown extra fields on the version (name,
+// published, ...) are preserved.
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const numOr0 = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+export function normalizeMacros(raw) {
+  const m = isObj(raw) ? raw : {};
+  return { kcal: numOr0(m.kcal), protein: numOr0(m.protein), carbs: numOr0(m.carbs), fat: numOr0(m.fat) };
+}
+function normalizePlanItem(raw) {
+  if (!isObj(raw) || typeof raw.name !== "string" || !raw.name.trim()) return null;
+  const qty = Number(raw.qty);
+  if (!(qty > 0)) return null;
+  const snap = isObj(raw.snapshot) ? raw.snapshot : {};
+  return {
+    id: typeof raw.id === "string" && raw.id ? raw.id : uid(),
+    foodId: raw.foodId ?? null,
+    name: raw.name,
+    qty,
+    unit: typeof raw.unit === "string" && raw.unit ? raw.unit : "g",
+    unitGrams: numOr0(raw.unitGrams) || 1,
+    snapshot: { ...normalizeMacros(snap), basisGrams: numOr0(snap.basisGrams) || 100 },
+  };
+}
+// Pads to all 4 MEAL_KEYS - for the builder editor and imports, which
+// always work with the full set.
+export function normalizePlanMeals(rawMeals) {
+  const stored = Array.isArray(rawMeals) ? rawMeals : [];
+  return MEAL_KEYS.map((key) => {
+    const m = stored.find((x) => isObj(x) && x.key === key) || {};
+    return {
+      key,
+      name: typeof m.name === "string" && m.name.trim() ? m.name : MEAL_NAMES[key],
+      time: TIME_RE.test(m.time || "") ? m.time : DEFAULT_TIME[key],
+      note: typeof m.note === "string" ? m.note : "",
+      items: (Array.isArray(m.items) ? m.items : []).map(normalizePlanItem).filter(Boolean),
+    };
+  });
+}
+// Stored-plan variant: only the meals the plan actually has (a 2-meal
+// plan must stay 2 meals for client screens/adherence), each made safe.
+function normalizeStoredMeals(rawMeals) {
+  if (!Array.isArray(rawMeals)) return [];
+  const present = new Set(rawMeals.filter((m) => isObj(m) && MEAL_KEYS.includes(m.key)).map((m) => m.key));
+  return normalizePlanMeals(rawMeals).filter((m) => present.has(m.key));
+}
+function normalizePlanDays(rawDays) {
+  if (!isObj(rawDays)) return undefined;
+  const days = {};
+  for (const k of ["1", "2", "3", "4", "5", "6", "7"]) {
+    const d = rawDays[k];
+    if (!isObj(d)) continue;
+    // Only carry meals/targets the stored day actually had: a label-only
+    // day must not override the default meals with empty ones
+    // (resolvePlanDayNum checks day.meals.length).
+    days[k] = {
+      ...(typeof d.label === "string" && d.label ? { label: d.label } : {}),
+      ...(isObj(d.targets) ? { targets: normalizeMacros(d.targets) } : {}),
+      ...(Array.isArray(d.meals) ? { meals: normalizeStoredMeals(d.meals) } : {}),
+    };
+  }
+  return Object.keys(days).length ? days : undefined;
+}
+export function normalizePlanVersion(raw, fallbackVersion = 1) {
+  if (!isObj(raw)) return null;
+  const days = normalizePlanDays(raw.days);
+  const { days: _rawDays, meals: _rawMeals, targets: _rawTargets, ...rest } = raw;
+  return {
+    ...rest,
+    id: typeof raw.id === "string" && raw.id ? raw.id : uid(),
+    version: Number.isFinite(Number(raw.version)) && Number(raw.version) > 0 ? Number(raw.version) : fallbackVersion,
+    // An unknown status must never go live by accident.
+    status: PLAN_STATUSES.includes(raw.status) ? raw.status : "draft",
+    from: typeof raw.from === "string" && raw.from ? raw.from : null,
+    to: typeof raw.to === "string" && raw.to ? raw.to : null,
+    targets: normalizeMacros(raw.targets),
+    meals: normalizeStoredMeals(raw.meals),
+    ...(days ? { days } : {}),
+  };
+}
+
+// ---------- plan import (coach imports a JSON file into the draft) ----------
+// Format:
+// {
+//   "name": "Sudharsan weekly plan",              // optional
+//   "targets": { "kcal": 1785, "protein": 155, "carbs": 145, "fat": 65 },
+//   "meals": [ { "key": "breakfast", "name": "Breakfast", "time": "07:30",
+//                "note": "...", "items": [
+//                  { "name": "Eggs and oats", "qty": 1, "unit": "serving",
+//                    "macros": { "kcal": 520, "protein": 38, "carbs": 55, "fat": 16 } } ] } ],
+//   "days": { "1": { "label": "Training day", "targets": {...}, "meals": [...] }, ... "7": {...} }
+// }
+// Item `macros` are the TOTAL for that item's qty (not per 100g). The
+// conversion sets snapshot = macros and basisGrams = qty with
+// unitGrams 1, so itemMacros' factor is exactly 1 and totals come out
+// as written; editing qty later scales proportionally. Throws an Error
+// with a coach-readable message on anything invalid.
+function importItem(raw, where) {
+  if (!isObj(raw) || typeof raw.name !== "string" || !raw.name.trim()) throw new Error(`${where}: every item needs a name.`);
+  const qty = raw.qty === undefined ? 1 : Number(raw.qty);
+  if (!(qty > 0)) throw new Error(`${where} / ${raw.name}: qty must be greater than 0.`);
+  if (!isObj(raw.macros)) throw new Error(`${where} / ${raw.name}: macros are missing.`);
+  for (const k of ["kcal", "protein", "carbs", "fat"]) {
+    const v = raw.macros[k];
+    if (v !== undefined && !(Number.isFinite(Number(v)) && Number(v) >= 0)) throw new Error(`${where} / ${raw.name}: macros.${k} must be a number 0 or more.`);
+  }
+  return {
+    id: uid(), foodId: null, name: raw.name, qty,
+    unit: typeof raw.unit === "string" && raw.unit ? raw.unit : "serving",
+    unitGrams: 1,
+    snapshot: { ...normalizeMacros(raw.macros), basisGrams: qty },
+  };
+}
+function importMeals(rawMeals, where) {
+  if (!Array.isArray(rawMeals)) throw new Error(`${where}: meals must be a list.`);
+  const seen = new Set();
+  for (const m of rawMeals) {
+    if (!isObj(m) || !MEAL_KEYS.includes(m.key)) throw new Error(`${where}: meal key must be one of ${MEAL_KEYS.join(", ")}.`);
+    if (seen.has(m.key)) throw new Error(`${where}: duplicate ${m.key} meal.`);
+    seen.add(m.key);
+    if (m.items !== undefined && !Array.isArray(m.items)) throw new Error(`${where} / ${m.key}: items must be a list.`);
+  }
+  return normalizePlanMeals(rawMeals.map((m) => ({
+    ...m,
+    items: (m.items || []).map((it) => importItem(it, `${where} / ${MEAL_NAMES[m.key]}`)),
+  })));
+}
+function importTargets(raw, where) {
+  if (raw === undefined) return undefined;
+  if (!isObj(raw)) throw new Error(`${where}: targets must be an object.`);
+  for (const k of ["kcal", "protein", "carbs", "fat"]) {
+    const v = raw[k];
+    if (v !== undefined && !(Number.isFinite(Number(v)) && Number(v) >= 0)) throw new Error(`${where}: targets.${k} must be a number 0 or more.`);
+  }
+  return normalizeMacros(raw);
+}
+export function parsePlanImport(raw) {
+  if (!isObj(raw)) throw new Error("That file is not a plan. Expected a JSON object with meals and targets.");
+  const hasMeals = raw.meals !== undefined;
+  const hasDays = raw.days !== undefined;
+  if (!hasMeals && !hasDays) throw new Error("That file has no meals. Expected \"meals\" and/or \"days\" (1 = Monday to 7 = Sunday).");
+  let days;
+  if (hasDays) {
+    if (!isObj(raw.days)) throw new Error("days must be an object keyed 1 (Monday) to 7 (Sunday).");
+    days = {};
+    const DAY_NAMES = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun" };
+    for (const [k, d] of Object.entries(raw.days)) {
+      if (!DAY_NAMES[k]) throw new Error(`days key "${k}" is invalid. Use 1 (Monday) to 7 (Sunday).`);
+      if (!isObj(d)) throw new Error(`${DAY_NAMES[k]}: day must be an object.`);
+      days[k] = {
+        ...(typeof d.label === "string" && d.label ? { label: d.label } : {}),
+        ...(d.targets !== undefined ? { targets: importTargets(d.targets, DAY_NAMES[k]) } : {}),
+        ...(d.meals !== undefined ? { meals: importMeals(d.meals, DAY_NAMES[k]) } : {}),
+      };
+    }
+    if (!Object.keys(days).length) throw new Error("days is empty. Use keys 1 (Monday) to 7 (Sunday).");
+  }
+  // Default day: explicit meals, else Monday's (or the first day's) so
+  // the builder's default-day editor shows real food, not blanks.
+  const firstDayMeals = days && (days["1"]?.meals || Object.values(days).find((d) => d.meals)?.meals);
+  const meals = hasMeals ? importMeals(raw.meals, "Plan") : firstDayMeals;
+  if (!meals) throw new Error("No meals found in that file.");
+  const targets = importTargets(raw.targets, "Plan") || days?.["1"]?.targets || Object.values(days || {}).find((d) => d.targets)?.targets || emptyMacros();
+  return {
+    name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "",
+    targets, meals, ...(days ? { days } : {}),
+  };
+}
+
 export function validatePlanVersion(plan) {
   const errors = [];
   if (!plan || typeof plan !== "object") return ["Plan is missing."];
