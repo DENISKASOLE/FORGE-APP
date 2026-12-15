@@ -50,7 +50,7 @@ import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, 
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
 import { ExerciseCardHeader, ChipRow, LoggedLayers, NextPill, StateMark } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
-import { prescriptionLine, prescriptionParts, blockSectionLabel, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText } from "./trainRoadmap.js";
+import { prescriptionLine, prescriptionParts, blockSectionLabel, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
 // so every Train surface resolves library video thumbnails from one fetch.
@@ -1667,9 +1667,11 @@ export function ExercisePreviewSheet({ ex, thumb, meta, best, onClose, inline = 
   return inline ? sheet : createPortal(sheet, document.body);
 }
 // ---------- Workout preview / rest day detail ----------
-// Small HubFit-like exercise rows (Denis, 2026-12-15): 44px thumbnail,
-// no play badge, name + sets meta, block pills with a thread. Tap a
-// row for the exercise sheet; the Start button sits at the bottom.
+// Tiny HubFit-like exercise rows (Denis, 2026-12-15): 36px thumbnail,
+// no play badge, name only, block pills with a thread, superset
+// outline. Tap a row for the exercise sheet (sets live there); the
+// Start pill takes centre stage pinned bottom centre, and the shell
+// hides the bottom nav on every training screen (see ProgramTab).
 // Start-window rules are unchanged (canStart comes from ProgramTab).
 export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, logs = null, startLabel = null }) {
   const taxonomyMap = useExerciseTaxonomyMap();
@@ -1696,35 +1698,35 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
   );
   const count = exerciseCountOf(day.workout);
   const buttonLabel = startLabel || (day.session?.status === "in_progress" || day.state === "in_progress" ? "Resume workout" : "Start workout");
+  const firstEx = (day.workout.blocks || []).flatMap((b) => b.exercises || [])[0] || null;
+  const firstMeta = firstEx ? getExerciseMeta(firstEx.name, { dbMetaByName: taxonomyMap, customItems: customExercises }) : null;
   return (
-    <div style={{ ...trainPage, display: "grid", gap: 16, padding: "18px 0 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 14, padding: "14px 0 24px" }}>
       <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
-      <div>
-        <div style={trainLabel}>{dateLine}</div>
-        <div style={{ ...trainTitle, fontSize: 27, marginTop: 5 }}>{day.workout.name}</div>
-        <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{`${count} exercise${count === 1 ? "" : "s"}`}</div>
-        {day.workout.note && <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>{day.workout.note}</div>}
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        {firstEx && <ExerciseVisual name={firstEx.name} muscleGroup={firstMeta?.muscleGroup} thumb={resolveExerciseThumb({ exercise: firstEx, library: customExercises, meta: firstMeta })} size={48} radius={14} hidePlayBadge />}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ ...trainTitle, fontSize: 22, lineHeight: 1.15 }}>{day.workout.name}</div>
+          <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 3 }}>{`${count} Exercise${count === 1 ? "" : "s"} · ${dateLine}`}</div>
+        </div>
       </div>
+      {day.workout.note && <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55 }}>{day.workout.note}</div>}
       <div>
         {(day.workout.blocks || []).map((b, bi) => (
           <div key={b.id || bi}>
-            <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, color: TRAIN.deep, background: "color-mix(in srgb, var(--accent) 12%, var(--card))", borderRadius: 99, padding: "4px 10px", margin: `${bi ? 16 : 0}px 0 8px 2px`, fontFamily: BRAND.sans }}>{blockSectionLabel(b)}</span>
-            <div style={{ position: "relative", display: "grid", gap: 7 }}>
-              <span aria-hidden="true" style={{ position: "absolute", left: 23, top: -4, bottom: -4, width: 2, background: TRAIN.hairline }} />
+            <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, color: TRAIN.deep, background: "color-mix(in srgb, var(--accent) 12%, var(--card))", borderRadius: 99, padding: "4px 10px", margin: `${bi ? 14 : 0}px 0 7px 2px`, fontFamily: BRAND.sans }}>{blockSectionLabel(b)}</span>
+            <div style={{ position: "relative", display: "grid", gap: 6, ...(b.type === "superset" ? { border: `1px solid ${TRAIN.hairline}`, borderRadius: 18, padding: 6 } : {}) }}>
+              <span aria-hidden="true" style={{ position: "absolute", left: b.type === "superset" ? 35 : 29, top: -4, bottom: -4, width: 2, background: TRAIN.hairline }} />
               {(b.exercises || []).map((ex, ei) => {
                 const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap, customItems: customExercises });
                 const isDone = doneNames.has(String(ex.name).toLowerCase());
-                const metaParts = prescriptionParts(ex).filter((part) => part.tone !== "rest").map((part) => part.text);
-                const meta = [b.type === "superset" ? String.fromCharCode(65 + ei) : null, ...metaParts].filter(Boolean).join(" · ");
+                const letter = b.type === "superset" ? String.fromCharCode(65 + ei) : null;
                 return (
                   <button key={ex.id} type="button" onClick={() => setSheetEx(ex)} aria-label={`${ex.name} details`}
-                    style={{ ...trainCard, position: "relative", width: "100%", textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "8px 11px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
-                    <ExerciseVisual name={ex.name} muscleGroup={exMeta?.muscleGroup} thumb={resolveExerciseThumb({ exercise: ex, library: customExercises, meta: exMeta })} size={44} radius={12} hidePlayBadge />
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "block", fontWeight: 700, fontSize: 14.5, color: isDone ? TRAIN.muted : TRAIN.ink, lineHeight: 1.3 }}>{ex.name}</span>
-                      {meta && <span style={{ display: "block", fontSize: 11.5, color: TRAIN.faint, marginTop: 2, lineHeight: 1.4 }}>{meta}</span>}
-                    </span>
-                    {isDone && <span aria-label="Done" style={{ color: TRAIN.deep, fontWeight: 900, fontSize: 16, flexShrink: 0 }}>✓</span>}
+                    style={{ ...trainCard, position: "relative", width: "100%", minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "9px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
+                    <ExerciseVisual name={ex.name} muscleGroup={exMeta?.muscleGroup} thumb={resolveExerciseThumb({ exercise: ex, library: customExercises, meta: exMeta })} size={36} radius={10} hidePlayBadge />
+                    <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 15, color: isDone ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{letter ? `${letter} · ${ex.name}` : ex.name}</span>
+                    {isDone && <span aria-label="Done" style={{ color: TRAIN.deep, fontWeight: 900, fontSize: 14, flexShrink: 0 }}>✓</span>}
                   </button>
                 );
               })}
@@ -1733,15 +1735,15 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
         ))}
         {count === 0 && <div style={{ ...trainCard, color: TRAIN.muted }}>Empty workout.</div>}
       </div>
-      <div style={{ position: "sticky", bottom: 12, display: "grid", gap: 8, justifyItems: "start" }}>
+      <div style={{ position: "sticky", bottom: 0, display: "grid", gap: 8, justifyItems: "center", padding: "18px 0 calc(14px + env(safe-area-inset-bottom))", background: "linear-gradient(to bottom, transparent, var(--page) 38%)" }}>
         {canStart
-          ? <TrainPrimary onClick={() => onStart(day)}>{buttonLabel}</TrainPrimary>
+          ? <TrainPrimary onClick={() => onStart(day)} style={{ width: "min(72%, 330px)", padding: "16px 24px", fontSize: 16.5, fontWeight: 700, boxShadow: "0 14px 30px -12px rgba(14,94,90,.65)", justifySelf: "center" }}>{buttonLabel}</TrainPrimary>
           : isFuture
             ? <>
-                <TrainPrimary disabled>Coming up</TrainPrimary>
-                <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>Opens {day.date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} — this week comes first.</div>
+                <TrainPrimary disabled style={{ width: "min(72%, 330px)", padding: "16px 24px", fontSize: 16.5, fontWeight: 700, justifySelf: "center" }}>Coming up</TrainPrimary>
+                <div style={{ color: TRAIN.muted, fontSize: 13.5, textAlign: "center" }}>Opens {day.date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} — this week comes first.</div>
               </>
-            : <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>This session is in an earlier week.</div>}
+            : <div style={{ color: TRAIN.muted, fontSize: 13.5, textAlign: "center" }}>This session is in an earlier week.</div>}
       </div>
       {sheetEx && (
         <ExercisePreviewSheet
@@ -1756,7 +1758,10 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
   );
 }
 // ---------- ProgramTab: coach + client entry point ----------
-export function ProgramTab({ client, updateClient, isCoach }) {
+// ProgramTab reports immersive training screens (preview, logger,
+// finish, report) up to the shell via onImmersiveChange so it can
+// hide the bottom nav; the Train days home keeps it.
+export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = null }) {
   const isMobile = useIsMobile(520);
   const [program, setProgram] = useState(client.program?.version === 2 ? client.program : null);
   const [logs, setLogs] = useState(client.trainingLogs || emptyTrainingLogs());
@@ -1769,6 +1774,10 @@ export function ProgramTab({ client, updateClient, isCoach }) {
   const [openKey, setOpenKey] = useState(null);
   const [weekNum, setWeekNum] = useState(() => currentProgramWeek(client.program));
   const [monthCursor, setMonthCursor] = useState(() => new Date());
+  useEffect(() => {
+    onImmersiveChange?.(isTrainImmersive(live, openKey));
+    return () => onImmersiveChange?.(false);
+  }, [live, openKey, onImmersiveChange]);
   const days = useMemo(() => buildProgramDays(program, logs), [program, logs]);
   // Only the section that actually changed is saved: logging a set writes
   // training_logs alone. (It used to re-save the whole program on every set,

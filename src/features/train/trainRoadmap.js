@@ -164,3 +164,7 @@ export function summaryShareText(session, summary) {
   ];
   return lines.join("\n");
 }
+
+// Training screens (preview, logger, finish, report) hide the client
+// bottom nav; the Train days home keeps it.
+export function isTrainImmersive(live, openKey) { return !!(live || openKey); }
