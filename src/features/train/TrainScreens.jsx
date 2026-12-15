@@ -874,8 +874,8 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const th = { textAlign: "left", fontSize: 11, letterSpacing: "0.08em", color: TRAIN.faint, fontWeight: 600, padding: "7px 6px 7px 0", borderBottom: `1px solid ${TRAIN.hairline}` };
     const td = { fontSize: 14, color: TRAIN.ink, padding: "9px 6px 9px 0", borderBottom: `1px solid ${TRAIN.hairline}`, fontVariantNumeric: "tabular-nums" };
     return (
-      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "20px 18px 24px" }}>
-        <div style={{ ...trainCard, padding: 18 }}>
+      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "20px 0 24px" }}>
+        <div style={{ ...trainCard, padding: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -899,9 +899,9 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         </div>
         <div>
           {summary.exercises.map((ex) => (
-            <div key={ex.id} style={{ ...trainCard, padding: 16, marginTop: 12 }}>
+            <div key={ex.id} style={{ ...trainCard, padding: 13, marginTop: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <ExerciseVisual name={ex.name} thumb={resolveExerciseThumb({ exercise: exById[finished.entries?.find((e) => e.id === ex.id)?.exerciseId]?.ex, name: ex.name, library: customExercises })} size={58} radius={14} done />
+                <ExerciseVisual name={ex.name} thumb={resolveExerciseThumb({ exercise: exById[finished.entries?.find((e) => e.id === ex.id)?.exerciseId]?.ex, name: ex.name, library: customExercises })} size={52} radius={12} done />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 650, fontSize: 16.5, color: TRAIN.ink }}>{ex.name}</span>
@@ -1003,7 +1003,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       )}
     </>
   );
-  if (!total) return <div style={{ ...trainPage, padding: "20px 18px" }}><div style={{ color: TRAIN.muted }}>No exercises in this session.</div>{swapPanel && <div style={{ marginTop: 14 }}>{swapPanel}</div>}<div style={{ marginTop: 14 }}><TrainGhost onClick={handleExit}>Exit</TrainGhost></div></div>;
+  if (!total) return <div style={{ ...trainPage, padding: "20px 0" }}><div style={{ color: TRAIN.muted }}>No exercises in this session.</div>{swapPanel && <div style={{ marginTop: 14 }}>{swapPanel}</div>}<div style={{ marginTop: 14 }}><TrainGhost onClick={handleExit}>Exit</TrainGhost></div></div>;
 
   // Next set the rest bar counts down to, from the open exercise.
   const nextSetIdx = openEntry ? openEntry.sets.findIndex((x) => !x.done) : -1;
@@ -1093,7 +1093,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const subbing = subFor === entry.id;
     const done = entryDone(entry);
     return (
-      <div style={{ ...trainCard, padding: 16, minWidth: 0, borderColor: done ? TRAIN.hairline : "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
+      <div style={{ ...trainCard, padding: 13, minWidth: 0, borderColor: done ? TRAIN.hairline : "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
         {firstTime && thumb && !entry.sets.some((x) => x.done) && (
           <div style={{ marginBottom: 14 }}>
             <ExerciseThumb thumb={thumb} done={false} name={name} large onTap={() => setSheetEntryId(entry.id)} />
@@ -1107,8 +1107,9 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           thumb={thumb}
           state={done ? "done" : null}
           next={!done}
-          titleSize={18}
-          visualSize={84}
+          titleSize={17}
+          visualWidth={100}
+          visualHeight={88}
           chips={[
             entry.tag || null,
             exMeta?.muscleGroup,
@@ -1141,7 +1142,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   return (
     <>
     <InjuryBanner client={client} />
-    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: "14px 16px 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: "14px 0 24px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minWidth: 0 }}>
         <button onClick={handleExit} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Exit</button>
         <div style={{ fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
@@ -1153,12 +1154,12 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       {swapPanel}
       {sections.map((section, si) => (
         <div key={si} style={{ minWidth: 0 }}>
-          <div style={{ ...trainLabel, marginTop: si ? 24 : 18, marginBottom: 10, paddingLeft: 4 }}>{section.label}</div>
+          <div style={{ ...trainLabel, marginTop: si ? 24 : 18, marginBottom: 10 }}>{section.label}</div>
           <div style={{ display: "grid", gap: 12 }}>
           {section.items.map(({ step, i }) => (
             <div key={stepEntries(step)[0]?.id || i} style={{ minWidth: 0 }}>
               {i !== open ? collapsedLine(step, i) : step.type === "superset" ? (
-                <div style={{ ...trainCard, padding: 16, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
+                <div style={{ ...trainCard, padding: 12, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
                   <SupersetLogger
                     isCoach={isCoach}
                     group={step.entries}
@@ -1348,7 +1349,7 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   if (!clientMode) {
     // Coach view: same information as before, restyled to match.
     return (
-      <div style={{ ...trainPage, display: "grid", gap: 16, padding: "18px 18px 24px" }}>
+      <div style={{ ...trainPage, display: "grid", gap: 16, padding: "18px 0 24px" }}>
         {weekChips}
         {(week.label || week.focus || week.targetRpe) && (
           <div>
@@ -1436,9 +1437,9 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
       </div>
 
       {featuredDay ? (
-        <div style={{ ...trainCard, padding: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
-            <ExerciseVisual name={heroFirstExercise?.name || featuredDay.workout.name} thumb={resolveExerciseThumb({ exercise: heroFirstExercise, library: customExercises })} size={104} radius={18} done={featuredDay.state === "completed"} priority />
+        <div style={{ ...trainCard, padding: 13 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+            <ExerciseVisual name={heroFirstExercise?.name || featuredDay.workout.name} thumb={resolveExerciseThumb({ exercise: heroFirstExercise, library: customExercises })} size={88} radius={16} done={featuredDay.state === "completed"} priority />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ ...trainTitle, fontSize: 23 }}>{heroTitle}</span>
@@ -1470,9 +1471,9 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
           </div>
         </div>
       ) : todayDay && todayDay.isRest ? (
-        <div style={{ ...trainCard, padding: 18 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <ExerciseVisual name="Stretch mobility" size={84} radius={16} />
+        <div style={{ ...trainCard, padding: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <ExerciseVisual name="Stretch mobility" size={72} radius={16} />
             <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ ...trainTitle, fontSize: 23 }}>Rest day</span>
@@ -1499,10 +1500,10 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
 
       {featuredBlocks.length > 0 && featuredDay.state !== "completed" && (
         <div>
-          <div style={{ ...trainSectionTitle, fontSize: 16, marginLeft: 4 }}>{programEnded ? "Final week exercises" : programUpcoming ? "First workout" : "Today's exercises"}</div>
+          <div style={{ ...trainSectionTitle, fontSize: 16 }}>{programEnded ? "Final week exercises" : programUpcoming ? "First workout" : "Today's exercises"}</div>
           {featuredBlocks.map((b, bi) => (
             <div key={b.id || bi}>
-              <div style={{ ...trainLabel, marginTop: 16, marginBottom: 10, paddingLeft: 4 }}>{blockSectionLabel(b)}</div>
+              <div style={{ ...trainLabel, marginTop: 16, marginBottom: 10 }}>{blockSectionLabel(b)}</div>
               <div style={{ display: "grid", gap: 12 }}>
                 {(b.exercises || []).map((ex, ei) => {
                   const idx = exerciseCursor++;
@@ -1532,7 +1533,7 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
       {upcoming.length > 0 && <DaySection title={programUpcoming ? "Week 1" : "Coming up"} days={upcoming} onOpen={onOpen} customExercises={customExercises} />}
       {past.length > 0 && <DaySection title={programEnded ? "Final week" : "Earlier this week"} days={past} onOpen={onOpen} catchUp={programEnded} customExercises={customExercises} />}
       <div>
-        <div style={{ ...trainLabel, marginBottom: 10, paddingLeft: 4 }}>Your program</div>
+        <div style={{ ...trainLabel, marginBottom: 10 }}>Your program</div>
         <div style={{ ...trainCard, padding: "4px 16px" }}>{weekChips}</div>
       </div>
     </div>
@@ -1541,7 +1542,7 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
 export function DaySection({ title, days, onOpen, catchUp = false, customExercises = [] }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ ...trainLabel, marginBottom: 10, paddingLeft: 4 }}>{title}</div>
+      <div style={{ ...trainLabel, marginBottom: 10 }}>{title}</div>
       <div style={{ display: "grid", gap: 12 }}>
         {days.map((d) => {
           const stats = d.session?.status === "completed" ? sessionStatsV2(d.session) : null;
@@ -1551,8 +1552,8 @@ export function DaySection({ title, days, onOpen, catchUp = false, customExercis
             <button key={d.key} onClick={() => onOpen(d)} style={{ ...trainCard, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans }}>
               <div style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0 }}>
                 {d.isRest
-                  ? <ExerciseVisual name="Stretch mobility" size={72} radius={15} />
-                  : <ExerciseVisual name={firstExercise?.name || d.workout.name} thumb={resolveExerciseThumb({ exercise: firstExercise, library: customExercises })} size={72} radius={15} done={d.state === "completed"} />}
+                  ? <ExerciseVisual name="Stretch mobility" size={64} radius={13} />
+                  : <ExerciseVisual name={firstExercise?.name || d.workout.name} thumb={resolveExerciseThumb({ exercise: firstExercise, library: customExercises })} size={64} radius={13} done={d.state === "completed"} />}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 650, fontSize: 16.5, color: d.isRest ? TRAIN.muted : TRAIN.ink }}>{d.isRest ? "Rest day" : d.workout.name}</span>
@@ -1589,7 +1590,7 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen }) {
   }
   const shift = (n) => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + n, 1));
   return (
-    <div style={{ ...trainPage, display: "grid", gap: 12, padding: "18px 18px 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 12, padding: "18px 0 24px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <button onClick={() => shift(-1)} aria-label="Previous month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", fontFamily: BRAND.sans }}>‹</button>
         <div style={{ ...trainTitle, fontSize: 19 }}>{cursor.toLocaleString("en-GB", { month: "long", year: "numeric" })}</div>
@@ -1631,7 +1632,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
   const pbs = detectSessionPBs(session, logsBefore);
   const pbNames = new Set(pbs.map((p) => String(p.name).toLowerCase()));
   return (
-    <div style={{ ...trainPage, display: "grid", gap: 18, padding: "18px 18px 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 18, padding: "18px 0 24px" }}>
       <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
       <div>
         <div style={trainLabel}>
@@ -1651,7 +1652,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
         </div>
       </div>
       <div>
-        <div style={{ ...trainLabel, marginBottom: 10, paddingLeft: 4 }}>What was done</div>
+        <div style={{ ...trainLabel, marginBottom: 10 }}>What was done</div>
         <div style={{ display: "grid", gap: 12 }}>
         {(session.entries || []).map((e) => {
           const name = e.substitutedName || e.name;
@@ -1663,9 +1664,9 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
           const short = prescribed && loggedSets.length > 0 && loggedSets.length < (prescribed.sets?.length || 0);
           if (!loggedSets.length) return null;
           return (
-            <div key={e.id} style={{ ...trainCard, padding: 16 }}>
+            <div key={e.id} style={{ ...trainCard, padding: 13 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <ExerciseVisual name={name} thumb={resolveExerciseThumb({ exercise: prescribed, name: e.name, substitutedName: e.substitutedName, library: customExercises })} size={62} radius={14} done />
+                <ExerciseVisual name={name} thumb={resolveExerciseThumb({ exercise: prescribed, name: e.name, substitutedName: e.substitutedName, library: customExercises })} size={56} radius={12} done />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 650, fontSize: 16, color: TRAIN.ink }}>{name}</span>
@@ -1722,7 +1723,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null }) 
   const dateLine = `${day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${day.isRest ? "" : ` · Week ${day.weekNum}`}`;
   if (day.isRest) {
     return (
-      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "18px 18px 24px" }}>
+      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "18px 0 24px" }}>
         <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
         <div>
           <div style={trainLabel}>{dateLine}</div>
@@ -1733,7 +1734,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null }) 
     );
   }
   return (
-    <div style={{ ...trainPage, display: "grid", gap: 18, padding: "18px 18px 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 18, padding: "18px 0 24px" }}>
       <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
       <div>
         <div style={trainLabel}>{dateLine}</div>
@@ -1744,7 +1745,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null }) 
       <div>
         {(day.workout.blocks || []).map((b, bi) => (
           <div key={b.id || bi}>
-            <div style={{ ...trainLabel, marginTop: bi ? 20 : 0, marginBottom: 10, paddingLeft: 4 }}>{blockSectionLabel(b)}</div>
+            <div style={{ ...trainLabel, marginTop: bi ? 20 : 0, marginBottom: 10 }}>{blockSectionLabel(b)}</div>
             <div style={{ display: "grid", gap: 12 }}>
             {(b.exercises || []).map((ex, ei) => {
               const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap, customItems: customExercises });
@@ -1859,7 +1860,7 @@ export function ProgramTab({ client, updateClient, isCoach }) {
     </div>
   ) : null;
   return (
-    <div style={!isCoach && !openDay ? { ...trainPage, display: "grid", gap: 18, padding: "20px 18px 24px" } : { display: "grid", gap: isMobile ? 14 : 16 }}>
+    <div style={!isCoach && !openDay ? { ...trainPage, display: "grid", gap: 18, padding: "20px 0 24px" } : { display: "grid", gap: isMobile ? 14 : 16 }}>
       {!isCoach && program && !openDay ? (
         <div>
           <div style={{ ...trainTitle, fontSize: 32 }}>Train</div>

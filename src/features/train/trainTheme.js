@@ -49,7 +49,7 @@ export const trainCard = {
   border: `1px solid ${TRAIN.hairline}`,
   borderRadius: 26,
   boxShadow: TRAIN.shadowSoft,
-  padding: 14,
+  padding: 12,
   boxSizing: "border-box",
   minWidth: 0,
 };

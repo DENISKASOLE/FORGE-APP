@@ -18,13 +18,19 @@ export function youtubeVideoId(url = "") {
 export function getVideoThumb(url = "") {
   const videoId = youtubeVideoId(url);
   if (!videoId) return null;
-  // hqdefault (480x360) is sharp for a 96px card on retina and still
-  // light; mqdefault (320x180) is the fallback if hq fails to load.
-  const thumbs = [
-    `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
-    `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`,
-  ];
-  return { thumb: thumbs[0], thumbs, watchUrl: `https://www.youtube.com/watch?v=${videoId}`, videoId };
+  // mqdefault (320x180) is true 16:9 with no letterbox bars and is
+  // sharp at card sizes up to ~170px wide on retina (Denis, 2026-12-15:
+  // thumbnails must fill their frame, no black bars). hqdefault
+  // (480x360) carries baked-in black bars top/bottom, so it is only
+  // the load-failure fallback; ExerciseVisual scales it to crop the
+  // bars out when it is used. thumbsLarge is for the full-width
+  // first-time video frame: maxresdefault (1280x720, true 16:9) when
+  // the video has one, then mq, then hq.
+  const mq = `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+  const hq = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+  const thumbs = [mq, hq];
+  const thumbsLarge = [`https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`, mq, hq];
+  return { thumb: mq, thumbs, thumbsLarge, watchUrl: `https://www.youtube.com/watch?v=${videoId}`, videoId };
 }
 
 // Name matching that forgives how a coach typed it: case, spacing,

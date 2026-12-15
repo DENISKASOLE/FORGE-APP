@@ -203,20 +203,29 @@ export function ExerciseArtwork({ name, muscleGroup }) {
 // The card image: real video thumbnail when there is one, category
 // artwork otherwise. A small play badge only when a video exists; a
 // deep-teal tick badge when the exercise is done. Thumbnail loading
-// falls back hq -> mq -> illustration, and the failure state resets
-// whenever the thumbnail changes (library arriving late, a swap, ...).
-// priority = hero / NEXT exercise: load eagerly at high priority;
-// everything below the fold stays lazy.
-export function ExerciseVisual({ name, muscleGroup, thumb, size = 96, radius = 16, done = false, onTap = null, large = false, priority = false }) {
-  const srcs = thumb?.thumbs?.length ? thumb.thumbs : thumb?.thumb ? [thumb.thumb] : [];
+// falls back mq -> hq -> illustration (mq is true 16:9, no black
+// letterbox bars; hq is scaled to crop its baked-in bars out), and
+// the failure state resets whenever the thumbnail changes (library
+// arriving late, a swap, ...). priority = hero / NEXT exercise: load
+// eagerly at high priority; everything below the fold stays lazy.
+// fill = image spans its container width at 16:9 (superset A/B switch
+// cards, Denis 2026-12-15: "make them fit the screen"). width/height
+// override the square size for a bigger selected-exercise visual.
+export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = null, height = null, radius = 16, done = false, onTap = null, large = false, fill = false, fillAspect = "16 / 9", priority = false }) {
+  const chain = large && thumb?.thumbsLarge?.length ? thumb.thumbsLarge : thumb?.thumbs;
+  const srcs = chain?.length ? chain : thumb?.thumb ? [thumb.thumb] : [];
   const srcKey = srcs.join("|");
   const [failed, setFailed] = useState({ key: "", idx: 0 });
   const idx = failed.key === srcKey ? failed.idx : 0;
   const src = srcs[idx] || null;
   const showPhoto = !!src;
+  // hqdefault is 4:3 with the 16:9 frame letterboxed inside it; scale
+  // up so the black bars fall outside the frame. mq/maxres need none.
+  const cropBars = !!src && src.includes("hqdefault");
   const style = {
-    width: large ? "100%" : size,
-    height: large ? 190 : size,
+    width: large || fill ? "100%" : width || size,
+    height: large ? 190 : fill ? undefined : height || size,
+    aspectRatio: fill ? fillAspect : undefined,
     borderRadius: radius,
     overflow: "visible",
     position: "relative",
@@ -229,16 +238,16 @@ export function ExerciseVisual({ name, muscleGroup, thumb, size = 96, radius = 1
   };
   const inner = (
     <>
-      <span style={{ position: "absolute", inset: 0, borderRadius: radius, overflow: "hidden", display: "block", border: `1px solid ${TRAIN.hairline}`, boxSizing: "border-box" }}>
+      <span style={{ position: "absolute", inset: 0, borderRadius: radius, overflow: "hidden", display: "block", border: fill ? "none" : `1px solid ${TRAIN.hairline}`, boxSizing: "border-box" }}>
         {showPhoto
-          ? <img src={src} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed({ key: srcKey, idx: idx + 1 })} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          ? <img src={src} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed({ key: srcKey, idx: idx + 1 })} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", transform: cropBars ? "scale(1.34)" : undefined }} />
           : <ExerciseArtwork name={name} muscleGroup={muscleGroup} />}
         {showPhoto && (
           <span aria-hidden="true" style={{ position: "absolute", right: 7, bottom: 7, width: 24, height: 24, borderRadius: "50%", background: "rgba(14,94,90,.92)", color: "#FFFFFF", display: "grid", placeItems: "center", fontSize: 9, paddingLeft: 2, boxSizing: "border-box" }}>▶</span>
         )}
       </span>
       {done && (
-        <span aria-label="Done" style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: "50%", background: TRAIN.deep, border: `2px solid ${TRAIN.surface}`, color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "grid", placeItems: "center", lineHeight: 1, zIndex: 2 }}>✓</span>
+        <span aria-label="Done" style={{ position: "absolute", top: fill ? 7 : -6, right: fill ? 7 : -6, width: 22, height: 22, borderRadius: "50%", background: TRAIN.deep, border: `2px solid ${TRAIN.surface}`, color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "grid", placeItems: "center", lineHeight: 1, zIndex: 2 }}>✓</span>
       )}
     </>
   );
