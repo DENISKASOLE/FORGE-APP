@@ -772,7 +772,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             {!inProgramSuperset && (entry.supersetGroupId
               ? <button style={item} onClick={() => unpairSuperset(entry)}>Remove superset</button>
               : <button style={item} onClick={() => pairSuperset(entry)}>Add superset</button>)}
-            <button style={item} onClick={() => { setMenuFor(null); setSubFor(entry.id); }}>Swap exercise</button>
             <button style={item} onClick={() => openPanel(entry, "fields")}>Tracking fields</button>
             <button style={item} onClick={() => openPanel(entry, "history")}>History</button>
             <button style={item} onClick={() => openPanel(entry, "plate")}>Plate math</button>
@@ -1104,12 +1103,12 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         <div style={{ marginTop: 14 }}>
           <SetLogRows side={sideUnit(ex, name)} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={i === open ? displayProg : null}
             rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone}
-            onHistory={() => openPanel(entry, "history")} />
+            onHistory={() => openPanel(entry, "history")} onSwap={() => setSubFor(subbing ? null : entry.id)} swapOpen={subbing} />
         </div>
         {renderPanel(entry)}
         {subbing && (
           <div style={{ marginTop: 12 }}>
-            <SwapExercise entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
+            <SwapExercise key={entry.id} hideButton entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
           </div>
         )}
       </div>
@@ -1195,11 +1194,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                     onAllDone={() => advanceFrom(i, session.entries)}
                   />
                   {step.entries.map((e) => <div key={e.id}>{renderPanel(e)}</div>)}
-                  {step.entries.filter((e) => subFor === e.id).map((e) => (
-                    <div key={e.id} style={{ marginTop: 12 }}>
-                      <SwapExercise entry={e} library={customExercises} programSubs={exById[e.exerciseId]?.ex?.substitutes} isCoach={isCoach} open onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(e.id, { substitutedName: n }); setSubFor(null); }} />
-                    </div>
-                  ))}
                 </div>
               ) : expandedSingle(step, i)}
                 </div>
@@ -1211,9 +1205,15 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       ))}
       </RoadmapThread>
       <FixedActionBar label="Finish workout">
-        <TrainPrimary onClick={editing ? handleExit : finish} style={{ padding: "14px 28px", fontSize: 16 }}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
-        <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontWeight: 600, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0 }}>+ Add exercise</button>
-        <span style={{ color: TRAIN.faint, fontSize: 13 }}>{setsDoneCount}/{setsTotalCount} sets</span>
+        <TrainPrimary onClick={editing ? handleExit : finish} style={{ padding: "14px 20px", fontSize: 16, whiteSpace: "nowrap" }}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
+        {/* Bubble (Denis 2026-12-16): bare text over scrolling
+            content was unreadable. Add exercise + sets count share
+            one opaque Forge chip pill; Finish pill unchanged. */}
+        <span data-add-exercise-bubble="true" style={{ display: "inline-flex", alignItems: "center", gap: 8, background: TRAIN.chip, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, padding: "0 11px", minHeight: 44, boxSizing: "border-box", boxShadow: TRAIN.shadowSoft }}>
+          <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 13.5, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0, whiteSpace: "nowrap" }}>+ Add exercise</button>
+          <span aria-hidden="true" style={{ width: 1, height: 18, background: TRAIN.lineStrong, flexShrink: 0 }} />
+          <span style={{ color: TRAIN.muted, fontSize: 13, fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{setsDoneCount}/{setsTotalCount} sets</span>
+        </span>
       </FixedActionBar>
       {addingExercise && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>

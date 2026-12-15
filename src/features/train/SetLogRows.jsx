@@ -19,7 +19,7 @@ const FIELD_META = {
 };
 const setKeyOf = (key) => TRACKING_FIELDS.find((f) => f.key === key)?.setKey || key;
 
-export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, setRpePickerFor, patchSet, addSet, toggleDone, side = null, onHistory = null }) {
+export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, setRpePickerFor, patchSet, addSet, toggleDone, side = null, onHistory = null, onSwap = null, swapOpen = false }) {
   // Denis: ticking completes a set, and 3 sets are always displayed
   // with an Add set option below. Prescribed counts above 3 show in
   // full; below 3, ghost rows pad the display and only become real
@@ -103,9 +103,15 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
           </div>
         );
       })}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 12 }}>
-        <button onClick={() => addSet(entry.id)} style={{ ...trainChip, minHeight: 36, padding: "7px 13px", fontSize: 13, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans }}>+ Add set</button>
-        {onHistory && <button onClick={onHistory} style={{ ...trainChip, minHeight: 36, padding: "7px 13px", fontSize: 13, cursor: "pointer", fontFamily: BRAND.sans }}>History</button>}
+      {/* Denis 2026-12-16: one action row filling the width, in this
+          order for every open exercise (single + superset selected):
+          Swap | + Add set | History. Swap used to hide in the ...
+          menu (single) or sit on its own row below (superset),
+          leaving wasted space and a longer card. */}
+      <div data-exercise-action-row="true" style={{ display: "flex", gap: 8, alignItems: "stretch", borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 12 }}>
+        {onSwap && <button data-action="swap" aria-expanded={swapOpen} onClick={onSwap} style={{ ...trainChip, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>{swapOpen ? "Cancel" : "⇄ Swap"}</button>}
+        <button data-action="add-set" onClick={() => addSet(entry.id)} style={{ ...trainChip, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>+ Add set</button>
+        {onHistory && <button data-action="history" onClick={onHistory} style={{ ...trainChip, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>History</button>}
       </div>
       {prog && (
         <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, marginTop: 10, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, padding: "9px 12px" }}>

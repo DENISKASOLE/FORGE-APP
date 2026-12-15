@@ -11,13 +11,13 @@ import { ExerciseVisual } from "./ExerciseVisual.jsx";
 const pill = { background: TRAIN.chip, color: TRAIN.ink, border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans };
 const thumbPill = { ...pill, display: "inline-flex", alignItems: "center", gap: 9, padding: "5px 14px 5px 5px", minHeight: 44 };
 
-export function SwapExercise({ entry, library, programSubs, isCoach, open, onToggle, onPick }) {
+export function SwapExercise({ entry, library, programSubs, isCoach, open, onToggle, onPick, hideButton = false }) {
   const [query, setQuery] = useState("");
   const { options, allowTyped, total } = swapOptions({ originalName: entry.name, library, programSubs, isCoach, query });
   const showSearch = isCoach || total > 6;
   return (
     <div>
-      <button onClick={() => { onToggle(); setQuery(""); }} style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, color: TRAIN.deep, fontWeight: 600, cursor: "pointer", fontSize: 14, padding: "10px 16px", minHeight: 44, fontFamily: BRAND.sans }}>{open ? "Cancel swap" : "⇄ Swap exercise"}</button>
+      {!hideButton && <button onClick={() => { onToggle(); setQuery(""); }} style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, color: TRAIN.deep, fontWeight: 600, cursor: "pointer", fontSize: 14, padding: "10px 16px", minHeight: 44, fontFamily: BRAND.sans }}>{open ? "Cancel swap" : "⇄ Swap exercise"}</button>}
       {open && (
         <div style={{ marginTop: 8 }}>
           {!isCoach && total === 0 ? (
