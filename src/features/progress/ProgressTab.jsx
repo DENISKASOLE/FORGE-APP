@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { useIsMobile } from "../../lib/browser.js";
@@ -253,7 +254,7 @@ function weeklyVolumeTrend(logs, weeksBack = 4) {
   });
   return { labels, volumes };
 }
-export function ProgressTab({ client, updateClient, isCoach }) {
+export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }) {
   const isMobile = useIsMobile(520);
   const [showProgressReport, setShowProgressReport] = useState(false);
   const [showMeasurements, setShowMeasurements] = useState(false);
@@ -281,7 +282,7 @@ export function ProgressTab({ client, updateClient, isCoach }) {
   }
 
   return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, maxWidth: "100%", overflowX: "clip" }}>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
+    {!hideTitle && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
       <div>
         <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 400, color: BRAND.muted, letterSpacing: "0.1em", marginBottom: 4 }}>PROGRESS</div>
         <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text }}>Progress</div>
@@ -293,7 +294,7 @@ export function ProgressTab({ client, updateClient, isCoach }) {
           <Button onClick={() => { setShowHabits(true); window.scrollTo(0, 0); }} style={{ flexShrink: 0 }}>Habits</Button>
         </div>
       )}
-    </div>
+    </div>}
 
     {isCoach && (<>
     <HeroCard
@@ -391,14 +392,64 @@ export function ProgressTab({ client, updateClient, isCoach }) {
   </div>;
 }
 
-export function ProgressHub({ client, updateClient, isCoach }) {
+const PROGRESS_TABS = [["trends", "Trends"], ["photos", "Photos"], ["checkins", "Check-in"], ["habits", "Habits"]];
+
+// Progress options live in a bottom dock replacing the main bottom
+// nav (Denis, 2026-12-15: "No home icon, just the four options").
+// Portal to <body>: the shell's fx-fade entrance transform would
+// otherwise become the fixed dock's containing block and drag it
+// with the scroll. Same footprint as ClientBottomNav (64px capsule,
+// safe-area) so shell content padding and the check-in flow's pinned
+// Next/Send bar (offset 88px, above the dock) keep clearing it.
+// Selected option is a solid teal pill, the rest plain text.
+export function ProgressDock({ sub, setSub }) {
+  const dock = (
+    <nav aria-label="Progress" data-progress-dock="true" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", alignItems: "center", padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none", fontFamily: BRAND.sans }}>
+      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box" }}>
+        {PROGRESS_TABS.map(([k, l]) => {
+          const active = sub === k;
+          return (
+            <button key={k} type="button" onClick={() => setSub(k)} aria-current={active ? "page" : undefined}
+              style={{ flex: 1, minWidth: 0, border: "none", borderRadius: 999, cursor: "pointer", padding: "0 2px", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: active ? "var(--accent)" : "transparent", color: active ? "#FFFFFF" : BRAND.muted, transition: "background .2s ease, color .2s ease" }}>
+              {l}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+  if (typeof document === "undefined") return dock;
+  return createPortal(dock, document.body);
+}
+
+export function ProgressHub({ client, updateClient, isCoach, onBack = null }) {
   const [sub, setSub] = useState("trends");
-  const tabs = [["trends", "Trends"], ["photos", "Photos"], ["checkins", "Check-in"], ["habits", "Habits"]];
+  const isMobile = useIsMobile(520);
+  // Coach keeps the old top pills (ProgressHub is a client screen in
+  // practice; coach reaches Progress through the client tab bar).
+  if (isCoach) {
+    return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+      <div style={{ display: "flex", gap: 6, overflowX: "auto", minWidth: 0, WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>{PROGRESS_TABS.map(([k, l]) => <button key={k} onClick={() => setSub(k)} style={{ fontFamily: BRAND.sans, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", whiteSpace: "nowrap", padding: "9px 15px", borderRadius: 999, cursor: "pointer", color: sub === k ? BRAND.btnInk : BRAND.muted, background: sub === k ? BRAND.gold : BRAND.card2, border: `${BRAND.hairline} solid ${sub === k ? "transparent" : BRAND.line}` }}>{l}</button>)}</div>
+      {sub === "trends" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+      {sub === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
+      {sub === "checkins" && <CheckInsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+      {sub === "habits" && <HabitsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+    </div>;
+  }
   return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-    <div style={{ display: "flex", gap: 6, overflowX: "auto", minWidth: 0, WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>{tabs.map(([k, l]) => <button key={k} onClick={() => setSub(k)} style={{ fontFamily: BRAND.sans, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", whiteSpace: "nowrap", padding: "9px 15px", borderRadius: 999, cursor: "pointer", color: sub === k ? BRAND.btnInk : BRAND.muted, background: sub === k ? BRAND.gold : BRAND.card2, border: `${BRAND.hairline} solid ${sub === k ? "transparent" : BRAND.line}` }}>{l}</button>)}</div>
-    {sub === "trends" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+    {/* No home icon in the dock, so the way out is a small Back by
+        the Progress title; it returns to Home and the main nav. */}
+    <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+      {onBack && <button type="button" onClick={onBack} style={{ background: "transparent", border: "none", color: BRAND.text, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Back</button>}
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 400, color: BRAND.muted, letterSpacing: "0.1em", marginBottom: 2 }}>PROGRESS</div>
+        <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text, lineHeight: 1.1 }}>Progress</div>
+      </div>
+    </div>
+    {sub === "trends" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} hideTitle />}
     {sub === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
     {sub === "checkins" && <CheckInsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     {sub === "habits" && <HabitsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+    <ProgressDock sub={sub} setSub={setSub} />
   </div>;
 }

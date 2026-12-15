@@ -219,6 +219,15 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Pause on the chest.");
     expect(html).toContain("+ Add set");
     expect(html).toContain("History");
+    // Logger top bar (Exit / elapsed / title / progress) is FIXED via
+    // portal, never sticky in the grid page where it scrolls away.
+    expect(html).toContain('data-fixed-top-bar="true"');
+    expect(html).toContain("position:fixed;left:0;right:0;top:0");
+    expect(html).not.toContain("position:sticky;top:0");
+    expect(html).toContain("‹ Exit");
+    const coachHtml = renderToString(<WorkoutSession isCoach client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
+    expect(coachHtml).not.toContain('data-fixed-top-bar="true"');
+    expect(coachHtml).toContain("‹ Exit");
     const done = { ...session, status: "completed", completedAt: new Date(Date.now() + 3600e3).toISOString(), startedAt: new Date().toISOString() };
     const fin = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={done} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
     expect(fin).toContain("Total sets");
@@ -286,8 +295,19 @@ describe("train redesign smoke", () => {
     expect(html).toContain('data-fixed-action-bar="true"');
     expect(html).toContain("position:fixed");
     expect(html).not.toContain("position:sticky;bottom:0");
-    // Preview header (back + session name) sticks to the top.
-    expect(html).toContain("position:sticky;top:0");
+    // Preview header (back + session name) is FIXED to the screen top
+    // via portal, never sticky: sticky inside the grid page is trapped
+    // in its own row and scrolls off-screen (live verification fail).
+    expect(html).toContain('data-fixed-top-bar="true"');
+    expect(html).toContain("position:fixed;left:0;right:0;top:0");
+    expect(html).not.toContain("position:sticky;top:0");
+    expect(html).toContain("‹ Back");
+    // Content starts below the fixed header, not underneath it.
+    expect(html).toContain("padding:104px 0 132px");
+    // Coach keeps the in-flow header under the coach shell header.
+    const coachHtml = renderToString(<DayDetail isCoach day={today} onBack={() => {}} onStart={() => {}} canStart />);
+    expect(coachHtml).not.toContain('data-fixed-top-bar="true"');
+    expect(coachHtml).toContain("‹ Back");
   });
   it("future preview shows Coming up instead of an enabled start", () => {
     const day = manualDay({ offset: 3, name: "LOWER STRENGTH", state: "scheduled", exercises: 2 });
@@ -328,5 +348,8 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Ribs down.");
     expect(html).toContain("Best");
     expect(html).toContain("52kg x 8 reps");
+    // Sheet grab/title/close sticks inside the sheet's own scroller.
+    expect(html).toContain("position:sticky;top:-10px");
+    expect(html).toContain('aria-label="Close"');
   });
 });
