@@ -1285,6 +1285,34 @@ export function dayBorder(day) {
   if (day.state === "today" || day.state === "in_progress" || day.state === "completed") return TRAIN.deep;
   return TRAIN.hairline;
 }
+// Client Train home hero, simplified at Denis's request (2026-12-15):
+// no thumbnail, no Start button, no chips or coach note. Just the
+// session name as the link that starts (or resumes / catches up /
+// previews) the workout, with exercise count and week under it. The
+// whole card is the button, so the tap target stays generous and
+// keyboard accessible; the chevron carries the affordance.
+export function TrainHeroCard({ title, pillLabel = null, label = null, exerciseCount, weekNum, totalWeeks, metaSuffix = null, onTap, ariaLabel }) {
+  return (
+    <button type="button" data-testid="train-hero" onClick={onTap} aria-label={ariaLabel}
+      style={{ ...trainCard, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, padding: "16px 18px", display: "block" }}>
+      {label && <div style={{ ...trainLabel, marginBottom: 7 }}>{label}</div>}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap", minWidth: 0 }}>
+            <span style={{ ...trainTitle, fontSize: 26 }}>{title}</span>
+            {pillLabel && <NextPill label={pillLabel} />}
+          </div>
+          <div style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: 500, color: TRAIN.muted, marginTop: 6, lineHeight: 1.5 }}>
+            <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{`${exerciseCount} exercises`}</span>
+            {` · Week ${weekNum} of ${totalWeeks}`}
+            {metaSuffix ? <> · {metaSuffix}</> : null}
+          </div>
+        </div>
+        <span aria-hidden="true" style={{ color: TRAIN.faint, fontSize: 26, fontWeight: 500, lineHeight: 1, flexShrink: 0 }}>›</span>
+      </div>
+    </button>
+  );
+}
 export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, clientMode = false, onStartDay, trainerId = null }) {
   const customExercises = useCustomExerciseLibrary(trainerId);
   const isMobile = useIsMobile(520);
@@ -1317,15 +1345,6 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   // Rest days show in the week strip only, not in Coming up (Denis, Nov 20).
   const upcoming = weekDaysList.filter((d) => d.dateISO > todayISO && !d.isRest);
   const past = weekDaysList.filter((d) => d.dateISO < todayISO && !d.isRest);
-  // Week numbers, from real logged sessions only - nothing invented.
-  const weekVolume = training.filter((d) => d.state === "completed" && d.session).reduce((t, d) => t + sessionStatsV2(d.session).volume, 0);
-  const weekSets = training.filter((d) => d.state === "completed" && d.session).reduce((t, d) => t + sessionStatsV2(d.session).setsDone, 0);
-  const weekTiles = [{ value: `${done}/${training.length}`, label: programEnded ? "Sessions in final week" : programUpcoming ? "Sessions in week 1" : "Sessions this week" }];
-  if (weekVolume > 0) weekTiles.push({ value: `${weekVolume.toLocaleString()} kg`, label: "Volume lifted", accent: true });
-  if (weekSets > 0) weekTiles.push({ value: String(weekSets), label: "Sets done" });
-  if (weekTiles.length < 3) weekTiles.push({ value: String(training.reduce((t, d) => t + exerciseCountOf(d.workout), 0)), label: "Exercises planned" });
-  if (weekTiles.length < 3) weekTiles.push({ value: String(weekDaysList.filter((d) => d.isRest).length), label: "Rest days" });
-
   const weekChips = (
     <div ref={chipRowRef} style={{ display: "flex", gap: 18, overflowX: "auto", WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>
       {program.weeks.map((w) => {
@@ -1381,10 +1400,11 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
     );
   }
 
-  // Client Train home at Fuel quality: week strip card, today's workout
-  // as a white meal-style card (not a teal slab), stats card, then each
-  // exercise its own card with image, coloured metrics, chips and a
-  // clear NEXT / done / upcoming state.
+  // Client Train home at Fuel quality: week strip card, the session
+  // name as a simple tappable link card (Denis, 2026-12-15: no hero
+  // thumbnail, no Start button, no stats card), then each exercise its
+  // own card with image, coloured metrics, chips and a clear NEXT /
+  // done / upcoming state.
   const featuredDay = programEnded ? catchUpDay : programUpcoming ? firstWorkoutDay : todayDay && !todayDay.isRest ? todayDay : null;
   const featuredBlocks = featuredDay ? (featuredDay.workout.blocks || []) : [];
   const featuredDoneNames = new Set(
@@ -1393,29 +1413,38 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
       .map((e) => (e.substitutedName || e.name || "").toLowerCase()),
   );
   let exerciseCursor = 0;
-  const heroLabel = programEnded
-    ? `Program complete · Week ${week.weekNum} of ${program.weeks.length}`
-    : programUpcoming
-      ? `Starts ${timing.startDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}`
-      : featuredDay?.state === "completed"
-        ? "Done today"
-        : featuredDay?.state === "in_progress"
-          ? "Workout in progress"
-          : featuredDay
-            ? `Today · ${featuredDay.date.toLocaleDateString("en-GB", { weekday: "long" })}`
-            : null;
-  const heroTitle = programEnded
-    ? (catchUpDay && catchUpDay.state !== "completed" ? "Finish your final week" : "Block complete")
-    : featuredDay?.workout?.name;
-  const heroNote = programEnded
-    ? (catchUpDay && catchUpDay.state !== "completed"
-      ? `${catchUpDay.workout.name} is still open from ${catchUpDay.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. You can catch it up here.`
-      : `Your final week ended ${timing.endDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. Your coach will set your next block.`)
-    : programUpcoming
-      ? "Preview it now, then start when the week opens."
-      : featuredDay?.workout?.note;
-  const heroMainBlock = featuredBlocks.find((b) => /main/i.test(b.name || "")) || featuredBlocks[1] || featuredBlocks[0];
-  const heroFirstExercise = (heroMainBlock?.exercises || [])[0] || featuredBlocks.flatMap((b) => b.exercises || [])[0];
+  // Hero states share one shape: session name (the link), exercise
+  // count, week. Only the small label, pill, meta suffix, tap target
+  // and aria label change. Tap behaviour is exactly what the old
+  // Start / Resume / Catch up / Preview button did.
+  const heroName = featuredDay?.workout?.name;
+  const heroPill = !featuredDay ? null
+    : featuredDay.state === "completed" ? "Done"
+      : programEnded ? "Catch up"
+        : programUpcoming ? "Up next"
+          : featuredDay.state === "in_progress" ? "Resume"
+            : "Next";
+  const heroLabel = programEnded ? "Program complete" : null;
+  const heroMetaSuffix = programUpcoming
+    ? `Starts ${timing.startDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}`
+    : null;
+  const heroTap = !featuredDay ? null
+    : programEnded && catchUpDay
+      ? () => (catchUpDay.state === "completed" ? onOpen(catchUpDay) : (onStartDay ? onStartDay(catchUpDay) : onOpen(catchUpDay)))
+      : programUpcoming && firstWorkoutDay
+        ? () => onOpen(firstWorkoutDay)
+        : featuredDay.state === "completed"
+          ? () => onOpen(featuredDay)
+          : () => (onStartDay ? onStartDay(featuredDay) : onOpen(featuredDay));
+  const heroAriaLabel = !featuredDay ? null
+    : programUpcoming ? `Preview ${heroName} workout`
+      : featuredDay.state === "completed" ? `${programEnded ? "Review" : "See"} ${heroName} workout`
+        : featuredDay.state === "in_progress" ? `Resume ${heroName} workout`
+          : programEnded ? `Catch up ${heroName} workout`
+            : `Start ${heroName} workout`;
+  const nextSessionDay = todayDay?.isRest
+    ? weekDaysList.find((d) => d.dateISO > todayISO && !d.isRest) || null
+    : null;
   return (
     <div style={{ display: "grid", gap: 14, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
       <div style={{ ...trainCard, display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 2, padding: "8px 8px 6px" }}>
@@ -1437,50 +1466,24 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
       </div>
 
       {featuredDay ? (
-        <div style={{ ...trainCard, padding: 13 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-            <ExerciseVisual name={heroFirstExercise?.name || featuredDay.workout.name} thumb={resolveExerciseThumb({ exercise: heroFirstExercise, library: customExercises })} size={88} radius={16} done={featuredDay.state === "completed"} priority />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <span style={{ ...trainTitle, fontSize: 23 }}>{heroTitle}</span>
-                {featuredDay.state === "completed" ? <NextPill label="Done" /> : <NextPill label={programEnded ? "Catch up" : programUpcoming ? "Up next" : "Next"} />}
-              </div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: 500, color: TRAIN.muted, marginTop: 5, lineHeight: 1.5 }}>
-                <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{exerciseCountOf(featuredDay.workout)} exercises</span>
-                {" · "}Week {week.weekNum} of {program.weeks.length}
-                {week.focus ? <> · <span style={{ color: TRAIN.blue, fontWeight: 600 }}>{week.focus}</span></> : null}
-              </div>
-              <ChipRow chips={[heroLabel, week.targetRpe ? `Target RPE ${week.targetRpe}` : null]} />
-            </div>
-          </div>
-          {heroNote && <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55, marginTop: 12 }}>{heroNote}</div>}
-          <div style={{ marginTop: 14 }}>
-            {programEnded && catchUpDay ? (
-              <TrainPrimary onClick={() => (catchUpDay.state === "completed" ? onOpen(catchUpDay) : (onStartDay ? onStartDay(catchUpDay) : onOpen(catchUpDay)))}>
-                {catchUpDay.state === "completed" ? "Review final workout" : catchUpDay.state === "in_progress" ? "Resume final workout" : "Catch up final workout"}
-              </TrainPrimary>
-            ) : programUpcoming && firstWorkoutDay ? (
-              <TrainPrimary onClick={() => onOpen(firstWorkoutDay)}>Preview first workout</TrainPrimary>
-            ) : featuredDay.state === "completed" ? (
-              <TrainPrimary onClick={() => onOpen(featuredDay)}>See your workout</TrainPrimary>
-            ) : (
-              <TrainPrimary onClick={() => (onStartDay ? onStartDay(featuredDay) : onOpen(featuredDay))}>
-                {featuredDay.state === "in_progress" ? "Resume workout" : "Start workout"}
-              </TrainPrimary>
-            )}
-          </div>
-        </div>
+        <TrainHeroCard
+          title={heroName}
+          pillLabel={heroPill}
+          label={heroLabel}
+          exerciseCount={exerciseCountOf(featuredDay.workout)}
+          weekNum={week.weekNum}
+          totalWeeks={program.weeks.length}
+          metaSuffix={heroMetaSuffix}
+          onTap={heroTap}
+          ariaLabel={heroAriaLabel}
+        />
       ) : todayDay && todayDay.isRest ? (
-        <div style={{ ...trainCard, padding: 14 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <ExerciseVisual name="Stretch mobility" size={72} radius={16} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <span style={{ ...trainTitle, fontSize: 23 }}>Rest day</span>
-                <NextPill label="Recover" />
-              </div>
-              <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55, marginTop: 5 }}>{todayDay.note || "No session scheduled. Recover well."}</div>
-            </div>
+        <div style={{ ...trainCard, padding: "16px 18px" }}>
+          <div style={{ ...trainTitle, fontSize: 26 }}>Rest day</div>
+          <div style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: 500, color: TRAIN.muted, marginTop: 6, lineHeight: 1.5 }}>
+            {nextSessionDay
+              ? <>Next: <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{nextSessionDay.workout.name}</span> · {nextSessionDay.date.toLocaleDateString("en-GB", { weekday: "long" })} · Week {week.weekNum} of {program.weeks.length}</>
+              : <>No more sessions this week · Week {week.weekNum} of {program.weeks.length}</>}
           </div>
         </div>
       ) : (
@@ -1489,12 +1492,6 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
           <div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>
             {[week.focus, week.targetRpe && `Target RPE ${week.targetRpe}`].filter(Boolean).join(" · ") || "Tap any day above to see its workout."}
           </div>
-        </div>
-      )}
-
-      {training.length > 0 && (
-        <div style={{ ...trainCard, display: "grid", gridTemplateColumns: `repeat(${weekTiles.length}, minmax(0, 1fr))`, gap: 14, padding: "2px 18px" }}>
-          {weekTiles.map((t, i) => <TrainStat key={t.label} value={t.value} label={t.label} tone={["sets", "volume", "reps"][i]} />)}
         </div>
       )}
 

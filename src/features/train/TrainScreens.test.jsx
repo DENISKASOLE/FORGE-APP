@@ -3,7 +3,7 @@
 // week, logger and finish summary must all render from real program data.
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
-import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail } from "./TrainScreens.jsx";
+import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail, TrainHeroCard } from "./TrainScreens.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays, programTiming, programNameForClient } from "../../lib/programModel.js";
@@ -46,18 +46,53 @@ function sampleProgram({ name = "Strength Block", startOffsetDays = 0 } = {}) {
 }
 
 describe("train redesign smoke", () => {
-  it("renders client Train home with today hero", () => {
+  it("renders client Train home with the session name as the start link", () => {
     const program = sampleProgram();
     const days = buildProgramDays(program, emptyTrainingLogs());
     const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
     expect(html).toContain("Upper Body Strength");
-    expect(html).toContain("Start workout");
+    expect(html).toContain("6 exercises");
+    expect(html).toContain("Week 1 of 4");
+    expect(html).toContain('aria-label="Start Upper Body Strength workout"');
+    // Denis 2026-12-15: no Start button, no stats card, no hero chips/note.
+    expect(html).not.toContain("Start workout");
+    expect(html).not.toContain("Sessions this week");
+    expect(html).not.toContain("Exercises planned");
+    expect(html).not.toContain("Rest days");
+    expect(html).not.toContain("Warm up with band pull-aparts.");
     expect(html).toContain("Today&#x27;s exercises");
-    expect(html).toContain("Sessions this week");
     expect(html).toContain("Your program");
     expect(html).toContain("Next");
     expect(html).toContain("Barbell Bench Press");
     expect(html).toContain("border-radius:26px");
+  });
+  it("hero card is one tappable button with no thumbnail; tapping calls the start handler", () => {
+    let taps = 0;
+    const el = TrainHeroCard({
+      title: "FUNCTIONAL", pillLabel: "Next", exerciseCount: 8, weekNum: 17, totalWeeks: 21,
+      onTap: () => { taps += 1; }, ariaLabel: "Start FUNCTIONAL workout",
+    });
+    expect(el.type).toBe("button");
+    expect(el.props["aria-label"]).toBe("Start FUNCTIONAL workout");
+    // No image / visual anywhere in the hero tree.
+    const types = [];
+    const walk = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) { node.forEach(walk); return; }
+      if (node.type) types.push(node.type);
+      walk(node.props?.children);
+    };
+    walk(el);
+    expect(types).not.toContain("img");
+    const html = renderToString(el);
+    expect(html).toContain("FUNCTIONAL");
+    expect(html).toContain("8 exercises");
+    expect(html).toContain("Week 17 of 21");
+    expect(html).toContain("›");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("Start workout");
+    el.props.onClick();
+    expect(taps).toBe(1);
   });
   it("renders an ended program as a catch-up final week, not a dead week", () => {
     const program = sampleProgram({ name: "UDIT's Program", startOffsetDays: -35 });
@@ -69,9 +104,14 @@ describe("train redesign smoke", () => {
     const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={4} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
     expect(programTiming(program).phase).toBe("ended");
     expect(html).toContain("Program complete");
-    expect(html).toContain("Finish your final week");
-    expect(html).toContain("Catch up final workout");
-    expect(html).toContain("Sessions in final week");
+    // Hero is the unfinished session's name, tappable to catch up.
+    expect(html).toContain("Push Strength");
+    expect(html).toContain('aria-label="Catch up Push Strength workout"');
+    expect(html).not.toContain("Finish your final week");
+    expect(html).not.toContain("Catch up final workout");
+    expect(html).not.toContain("Sessions in final week");
+    expect(html).not.toContain("Exercises planned");
+    expect(html).not.toContain("Rest days");
     expect(html).toContain("Final week");
     expect(html).toContain("Catch up");
     expect(html).toContain("Final week exercises");
@@ -82,8 +122,13 @@ describe("train redesign smoke", () => {
     const days = buildProgramDays(program, emptyTrainingLogs());
     const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
     expect(programTiming(program).phase).toBe("upcoming");
-    expect(html).toContain("Preview first workout");
-    expect(html).toContain("Sessions in week 1");
+    expect(html).toContain("Upper Body Strength");
+    expect(html).toContain('aria-label="Preview Upper Body Strength workout"');
+    expect(html).toContain("Starts");
+    expect(html).not.toContain("Preview first workout");
+    expect(html).not.toContain("Sessions in week 1");
+    expect(html).not.toContain("Exercises planned");
+    expect(html).not.toContain("Rest days");
   });
   it("rewrites another client's possessive program name but keeps custom names", () => {
     expect(programNameForClient("UDIT's Program", "DENIS")).toBe("DENIS's Program");
