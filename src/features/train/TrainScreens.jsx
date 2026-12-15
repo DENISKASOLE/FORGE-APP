@@ -1426,22 +1426,17 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   // Client Train home, days first (Denis, 2026-12-15): week strip,
   // then same-size day rows grouped Today / Coming up / Resume /
   // Missed / Done. No hero, no exercise breakdown on this screen;
-  // tapping a day opens its workout preview. Resume/Missed/Done carry
-  // over from earlier weeks (the old app's logic); Coming up is the
-  // rest of the viewed week. Missed/Done are capped to the most
-  // recent so a long block does not become an endless list.
+  // tapping a day opens its workout preview. Every section is scoped
+  // to the viewed week only (Denis: "We work in weeks"); no
+  // carry-over Resume/Missed/Done from earlier weeks.
   const viewedWeekContainsToday = weekDaysList.some((d) => d.dateISO === todayISO);
-  const browsingOtherWeek = !viewedWeekContainsToday && !programEnded && !programUpcoming;
   const trainingAll = days.filter((d) => !d.isRest);
-  const weekEndISO = weekDaysList[weekDaysList.length - 1]?.dateISO || todayISO;
-  const inScope = (d) => browsingOtherWeek
-    ? d.weekNum === week.weekNum
-    : d.dateISO <= weekEndISO;
+  const inScope = (d) => d.weekNum === week.weekNum;
   const todayRowDay = viewedWeekContainsToday ? todayDay : null;
   const comingUpDays = trainingAll.filter((d) => d.weekNum === week.weekNum && d.dateISO > todayISO && d.state !== "completed");
   const resumeDays = trainingAll.filter((d) => inScope(d) && d.dateISO < todayISO && (d.session?.status === "in_progress" || d.state === "in_progress"));
-  const missedDays = trainingAll.filter((d) => inScope(d) && d.dateISO < todayISO && d.state === "missed" && d.session?.status !== "in_progress").slice(-6);
-  const doneDays = trainingAll.filter((d) => inScope(d) && d.dateISO < todayISO && d.state === "completed").slice(-4).reverse();
+  const missedDays = trainingAll.filter((d) => inScope(d) && d.dateISO < todayISO && d.state === "missed" && d.session?.status !== "in_progress");
+  const doneDays = trainingAll.filter((d) => inScope(d) && d.dateISO < todayISO && d.state === "completed").reverse();
   const nextSessionDay = todayDay?.isRest
     ? trainingAll.find((d) => d.dateISO > todayISO) || null
     : null;

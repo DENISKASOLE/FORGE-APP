@@ -95,6 +95,24 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("Sessions this week");
     expect(html).toContain("Your program");
   });
+  it("scopes Resume/Missed/Done to the viewed week only, no carry-over", () => {
+    const program = sampleProgram();
+    const days = [
+      manualDay({ offset: -30, name: "OLD RESUME", state: "in_progress", exercises: 6, session: doneSession(1, 6), weekNum: 0 }),
+      manualDay({ offset: -29, name: "OLD MISSED", state: "missed", exercises: 6, weekNum: 0 }),
+      manualDay({ offset: -28, name: "OLD DONE", state: "completed", exercises: 6, session: { status: "completed", entries: [] }, weekNum: 0 }),
+      manualDay({ offset: -2, name: "WEEK RESUME", state: "in_progress", exercises: 6, session: doneSession(2, 6) }),
+      manualDay({ offset: -1, name: "WEEK MISSED", state: "missed", exercises: 6 }),
+      manualDay({ offset: 0, name: "FUNCTIONAL", state: "today", exercises: 8 }),
+    ];
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode />);
+    expect(html).toContain(">WEEK RESUME<");
+    expect(html).toContain(">WEEK MISSED<");
+    expect(html).not.toContain(">OLD RESUME<");
+    expect(html).not.toContain(">OLD MISSED<");
+    expect(html).not.toContain(">OLD DONE<");
+    expect((html.match(/data-status="resume"/g) || []).length).toBe(1);
+  });
   it("day row is one tappable button; tapping opens the day", () => {
     const day = manualDay({ offset: 0, name: "FUNCTIONAL", state: "today", exercises: 8 });
     let opened = null;
