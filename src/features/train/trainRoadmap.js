@@ -53,29 +53,103 @@ export function prescriptionParts(ex = {}) {
 // circuit the coach named Finisher/Core/Stretch/Warm-up is that final
 // (or opening) section, with the circuit as its group label. No data
 // migration: this is display-layer only.
-const PHASE_NAME = /^(warm[\s-]?up|finisher|core|stretch|cool[\s-]?down|conditioning)$/i;
+//
+// Real legacy data (Denis's FUNCTIONAL, live PR #127) does not always
+// carry the group in block.type: the blocks read
+//   { type: "straight", name: "Main" },
+//   { type: "straight", name: "Circuit x3" },
+//   { type: "straight", name: "Main" }
+// i.e. the coach named the sections by hand and the circuit was never
+// typed as one. Keying only off type turned "Circuit x3" into a
+// section of its own, splitting Main into Main / Circuit x3 / Main.
+// So a group-sounding NAME is a group whatever the type says, type
+// matching is case-insensitive, and "Main" never doubles as a group.
+const PHASES = {
+  "warm up": "Warm-up", "warm-up": "Warm-up", warmup: "Warm-up",
+  main: "Main", finisher: "Finisher", core: "Core", stretch: "Stretch",
+  "cool down": "Cool-down", "cool-down": "Cool-down", cooldown: "Cool-down",
+  conditioning: "Conditioning",
+};
+function canonicalPhase(name) {
+  return PHASES[String(name || "").trim().toLowerCase().replace(/\s+/g, " ")] || null;
+}
+function circuitLabel(rounds) {
+  const n = Number(rounds);
+  return `Circuit${Number.isFinite(n) && n > 1 ? ` x${n}` : ""}`;
+}
+// "Circuit x3" / "Circuit × 3" / "Circuit (3 rounds)" / "3-round
+// circuit" -> "Circuit x3"; a bare "Circuit" takes the block's rounds.
+function circuitNameLabel(name, rounds) {
+  const text = String(name || "").trim();
+  const m = text.match(/^circuit(?:\s*(?:x|×)?\s*(\d+))?(?:\s*\(?\s*(\d+)\s*rounds?\)?)?$/i)
+    || text.match(/^(\d+)[\s-]*rounds?\s+circuit$/i);
+  if (!m) return null;
+  return circuitLabel(m[1] || m[2] || rounds);
+}
+function supersetNameLabel(name) {
+  const text = String(name || "").trim();
+  return /superset$/i.test(text) || /^superset\b/i.test(text) ? text : null;
+}
+// A phase word carrying its group: "Finisher Circuit x2",
+// "Core Superset" -> that phase section, group inside it.
+function phaseGroupName(name, rounds) {
+  const m = String(name || "").trim().match(/^(warm[\s-]?up|finisher|core|stretch|cool[\s-]?down|conditioning|main)\s+(.+)$/i);
+  if (!m) return null;
+  const group = circuitNameLabel(m[2], rounds) || supersetNameLabel(m[2]);
+  return group ? { section: canonicalPhase(m[1]), group } : null;
+}
 export function roadmapBlockInfo(block) {
   if (!block) return { section: "Main", group: null };
-  const name = String(block.name || "").trim();
-  if (block.type === "superset") return { section: "Main", group: name || "Superset" };
-  if (block.type === "circuit") {
-    const circuit = `Circuit${block.rounds ? ` x${block.rounds}` : ""}`;
-    if (name && PHASE_NAME.test(name)) return { section: name, group: circuit };
+  const name = String(block.name || "").trim().replace(/\s+/g, " ");
+  const type = String(block.type || "").trim().toLowerCase();
+  const phase = canonicalPhase(name);
+  if (type === "superset") {
+    if (phase === "Main") return { section: "Main", group: "Superset" };
+    return { section: "Main", group: name || "Superset" };
+  }
+  if (type === "circuit") {
+    const circuit = circuitNameLabel(name, block.rounds) || circuitLabel(block.rounds);
+    if (phase && phase !== "Main") return { section: phase, group: circuit };
+    if (phase === "Main" || circuitNameLabel(name, block.rounds)) return { section: "Main", group: circuit };
+    const phased = phaseGroupName(name, block.rounds);
+    if (phased) return phased;
     return { section: "Main", group: name || circuit };
   }
+  // Straight (or untyped/legacy) blocks: the name may still be a
+  // group the coach typed by hand - that group lives inside Main.
+  const phased = phaseGroupName(name, block.rounds);
+  if (phased) return phased;
+  const group = circuitNameLabel(name, block.rounds) || supersetNameLabel(name);
+  if (group) return { section: "Main", group };
+  if (phase) return { section: phase, group: null };
   return { section: name || "Main", group: null };
 }
 export function blockSectionLabel(block) {
   return roadmapBlockInfo(block).section;
 }
 // Merge consecutive items sharing a section into one roadmap section,
-// so Main is labelled once however many blocks it spans.
+// so Main is labelled once however many blocks it spans. Items whose
+// section is itself a group label ("Circuit x3", "Superset") are
+// folded into Main as a group first, so even a pre-computed
+// Main / Circuit x3 / Main sequence comes back as one Main section
+// with the circuit inside it.
 export function mergeRoadmapSections(items) {
   const sections = [];
-  for (const item of items || []) {
+  for (const raw of items || []) {
+    let { section, group } = raw || {};
+    section = String(section || "Main").trim().replace(/\s+/g, " ");
+    const groupSection = circuitNameLabel(section) || supersetNameLabel(section);
+    if (groupSection) {
+      group = group || groupSection;
+      section = "Main";
+    } else {
+      section = canonicalPhase(section) || section;
+    }
+    if (group && String(group).trim().toLowerCase() === section.toLowerCase()) group = null;
+    const item = { ...raw, section, group: group || null };
     const last = sections[sections.length - 1];
-    if (last && last.label === item.section) last.items.push(item);
-    else sections.push({ label: item.section, items: [item] });
+    if (last && last.label.toLowerCase() === section.toLowerCase()) last.items.push(item);
+    else sections.push({ label: section, items: [item] });
   }
   return sections;
 }

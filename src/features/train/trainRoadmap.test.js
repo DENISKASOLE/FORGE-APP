@@ -32,6 +32,32 @@ describe("train roadmap helpers", () => {
     expect(merged[1].items).toHaveLength(3);
     expect(blockTitle({ name: "Core", type: "circuit", rounds: 2 }, 2)).toBe("Core");
   });
+  it("legacy FUNCTIONAL shape: straight blocks named Main / Circuit x3 / Main read as one Main", () => {
+    // Denis's live workout (PR #127): the circuit was named by hand,
+    // never typed as a circuit, so it split Main in two.
+    const blocks = [
+      { id: "b1", type: "straight", name: "Main", exercises: [{ name: "SLED PUSH" }, { name: "SLED PULL" }, { name: "SKIERG" }] },
+      { id: "b2", type: "straight", name: "Circuit x3", exercises: [{ name: "ABB CRUNCH" }, { name: "RUSSIAN TWIST" }, { name: "DECLINE SIT UPS" }] },
+      { id: "b3", type: "straight", name: "Main", exercises: [{ name: "PLANK" }, { name: "INTERVAL INCLINE TREADMILL WALK" }] },
+    ];
+    expect(blocks.map(roadmapBlockInfo)).toEqual([
+      { section: "Main", group: null },
+      { section: "Main", group: "Circuit x3" },
+      { section: "Main", group: null },
+    ]);
+    const merged = mergeRoadmapSections(blocks.map((b) => ({ block: b, ...roadmapBlockInfo(b) })));
+    expect(merged.map((x) => x.label)).toEqual(["Main"]);
+    expect(merged[0].items.map((x) => x.group)).toEqual([null, "Circuit x3", null]);
+    // Even a pre-computed Main / Circuit x3 / Main sequence folds back.
+    const folded = mergeRoadmapSections([{ section: "Main" }, { section: "Circuit x3" }, { section: "Main" }]);
+    expect(folded.map((x) => x.label)).toEqual(["Main"]);
+    expect(folded[0].items.map((x) => x.group)).toEqual([null, "Circuit x3", null]);
+    // Type/name variants of the same real data.
+    expect(roadmapBlockInfo({ type: "Circuit", name: "Circuit x3", rounds: 3 })).toEqual({ section: "Main", group: "Circuit x3" });
+    expect(roadmapBlockInfo({ type: "circuit", name: "Main", rounds: 3 })).toEqual({ section: "Main", group: "Circuit x3" });
+    expect(roadmapBlockInfo({ type: "straight", name: "main" })).toEqual({ section: "Main", group: null });
+    expect(roadmapBlockInfo({ type: "straight", name: "Killer Superset" })).toEqual({ section: "Main", group: "Killer Superset" });
+  });
   it("roadmap opens at first unfinished step", () => {
     const done = { type: "single", entry: { sets: [{ done: true }] } };
     const open = { type: "single", entry: { sets: [{ done: false }] } };
