@@ -8,8 +8,10 @@ import { useIsMobile } from "../../lib/browser.js";
 // grids, so a sticky header is trapped in its own grid row (only as
 // tall as the header itself) and scrolls straight off-screen, which
 // is exactly what live verification caught on the workout preview.
-// The bar is solid page colour (light and dark via --page) so rows
-// disappear cleanly under it, and it pads for the safe area. Inner
+// The bar is page colour (light and dark via --page) fading to
+// transparent at its bottom edge - no hairline divider, Denis called
+// that line a cut across the screen (2026-12-15); rows melt under it
+// instead of being sliced off. It pads for the safe area. Inner
 // width/padding mirror the client shell's <main> (430px/10px on
 // phones, 760px/16px above) so the header lines up with the cards.
 // Callers add matching padding-top to their content so the first row
@@ -26,8 +28,7 @@ export function FixedTopBar({ children, zIndex = 90, label = undefined }) {
         right: 0,
         top: 0,
         zIndex,
-        background: "var(--page)",
-        borderBottom: "1px solid var(--line)",
+        background: "linear-gradient(to bottom, var(--page) 0, var(--page) calc(100% - 22px), transparent 100%)",
         fontFamily: "var(--sans)",
       }}
     >
@@ -38,8 +39,8 @@ export function FixedTopBar({ children, zIndex = 90, label = undefined }) {
           margin: "0 auto",
           boxSizing: "border-box",
           padding: isMobile
-            ? "calc(4px + env(safe-area-inset-top, 0px)) 10px 10px"
-            : "calc(6px + env(safe-area-inset-top, 0px)) 16px 10px",
+            ? "calc(4px + env(safe-area-inset-top, 0px)) 10px 24px"
+            : "calc(6px + env(safe-area-inset-top, 0px)) 16px 24px",
         }}
       >
         {children}
