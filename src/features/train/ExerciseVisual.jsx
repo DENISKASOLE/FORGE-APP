@@ -228,7 +228,7 @@ export function ExerciseArtwork({ name, muscleGroup }) {
 // fill = image spans its container width at 16:9 (superset A/B switch
 // cards, Denis 2026-12-15: "make them fit the screen"). width/height
 // override the square size for a bigger selected-exercise visual.
-export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = null, height = null, radius = 16, done = false, onTap = null, large = false, fill = false, fillAspect = "16 / 9", priority = false }) {
+export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = null, height = null, radius = 16, done = false, onTap = null, large = false, fill = false, fillAspect = "16 / 9", priority = false, hidePlayBadge = false }) {
   const chain = large && thumb?.thumbsLarge?.length ? thumb.thumbsLarge : thumb?.thumbs;
   const srcs = chain?.length ? chain : thumb?.thumb ? [thumb.thumb] : [];
   const srcKey = srcs.join("|");
@@ -259,7 +259,7 @@ export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = nu
         {showPhoto
           ? <img src={src} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed({ key: srcKey, idx: idx + 1 })} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", transform: cropBars ? "scale(1.34)" : undefined }} />
           : <ExerciseArtwork name={name} muscleGroup={muscleGroup} />}
-        {showPhoto && (
+        {showPhoto && !hidePlayBadge && (
           <PlayBadge width={large ? 22 : fill ? 19 : (width || size) >= 88 ? 19 : (width || size) >= 72 ? 16 : (width || size) >= 48 ? 14 : 12} style={{ position: "absolute", right: large || fill ? 7 : 5, bottom: large || fill ? 7 : 5 }} />
         )}
       </span>
