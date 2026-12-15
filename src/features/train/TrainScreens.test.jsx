@@ -325,6 +325,31 @@ describe("train redesign smoke", () => {
     expect(coachHtml).not.toContain('data-fixed-top-bar="true"');
     expect(coachHtml).toContain("‹ Back");
   });
+  it("legacy FUNCTIONAL blocks named Main / Circuit x3 / Main show Main once in preview and logger", () => {
+    // Denis's live shape: straight blocks, sections named by hand.
+    const program = sampleProgram();
+    const week = program.weeks[0];
+    const workout = newWorkout("FUNCTIONAL");
+    const block = (name, names) => {
+      const b = newBlock("straight"); b.name = name;
+      b.exercises = names.map((n) => newExercise(n));
+      return b;
+    };
+    workout.blocks = [
+      block("Main", ["SLED PUSH", "SLED PULL", "SKIERG"]),
+      block("Circuit x3", ["ABB CRUNCH", "RUSSIAN TWIST", "DECLINE SIT UPS"]),
+      block("Main", ["PLANK", "INTERVAL INCLINE TREADMILL WALK"]),
+    ];
+    const day = { key: "functional", weekNum: 1, dow: 2, date: new Date(), dateISO: isoDate(new Date()), isRest: false, workout, state: "today", session: null };
+    const preview = renderToString(<DayDetail day={day} onBack={() => {}} onStart={() => {}} canStart />);
+    expect((preview.match(/>Main</g) || []).length).toBe(1);
+    expect((preview.match(/>Circuit x3</g) || []).length).toBe(1);
+    const session = startSession(program, week, workout);
+    const client = { id: "c1", name: "DENIS", trainer_id: null };
+    const logger = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
+    expect((logger.match(/>Main</g) || []).length).toBe(1);
+    expect((logger.match(/>Circuit x3</g) || []).length).toBe(1);
+  });
   it("future preview shows Coming up instead of an enabled start", () => {
     const day = manualDay({ offset: 3, name: "LOWER STRENGTH", state: "scheduled", exercises: 2 });
     const html = renderToString(<DayDetail day={day} onBack={() => {}} onStart={() => {}} canStart={false} />);

@@ -1011,7 +1011,10 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const first = stepEntries(step)[0];
     const block = first?.blockId ? blockById[first.blockId] : null;
     const info = first?.supersetGroupId ? { section: "Main", group: "Superset" } : roadmapBlockInfo(block);
-    const groupKey = step.type === "superset" ? `sup-${first?.id}` : block?.type === "circuit" ? `cir-${block.id}` : null;
+    // Group by block whenever the block carries a group label, typed
+    // circuit/superset or a legacy straight block named "Circuit x3":
+    // one sub-label + outline for the whole group, not one per row.
+    const groupKey = step.type === "superset" ? `sup-${first?.id}` : info.group && block?.id ? `grp-${block.id}` : null;
     return { step, i, section: info.section, group: info.group, groupKey };
   });
   const sections = mergeRoadmapSections(stepItems).map((section) => {
