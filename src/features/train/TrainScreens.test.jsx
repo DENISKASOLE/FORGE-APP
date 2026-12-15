@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail, TrainDayRow, ExercisePreviewSheet } from "./TrainScreens.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
+import { isTrainImmersive } from "./trainRoadmap.js";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays, programTiming, programNameForClient } from "../../lib/programModel.js";
 import { startSession, emptyTrainingLogs } from "../../lib/trainingLogs.js";
@@ -256,23 +257,31 @@ describe("train redesign smoke", () => {
     const noVideo = renderToString(<ExerciseVisual name="Plank" size={80} />);
     expect(noVideo).not.toContain("yt-play-badge");
   });
-  it("renders workout preview with small rows, no play badge, start button", () => {
+  it("renders workout preview with tiny name-only rows, no play badge, centred start", () => {
     const program = sampleProgram();
     const days = buildProgramDays(program, emptyTrainingLogs());
     const today = days.find((d) => !d.isRest && d.weekNum === 1);
     today.workout.blocks[1].exercises[0].videoUrl = "https://www.youtube.com/watch?v=abc123";
     const html = renderToString(<DayDetail day={today} onBack={() => {}} onStart={() => {}} canStart />);
     expect(html).toContain("Upper Body Strength");
-    expect(html).toContain("6 exercises");
+    expect(html).toContain("6 Exercises");
     expect(html).not.toContain("Week 1 of 4");
     expect(html).toContain("Warm-up");
     expect(html).toContain("Superset");
-    expect(html).toContain("A · 3 sets");
+    expect(html).toContain("A · Incline Dumbbell Press");
     expect(html).toContain('aria-label="Barbell Bench Press details"');
-    expect(html).toContain("width:44px;height:44px");
+    // Even smaller cards: 36px thumbnail, name only, no sets meta line
+    // (sets/load/reps live in the exercise sheet and logger).
+    expect(html).toContain("width:36px;height:36px");
+    expect(html).toContain("min-height:56px");
+    expect(html).not.toContain("3 sets");
+    expect(html).not.toContain("60kg");
     // Small preview rows carry no play badge, even with a video.
     expect(html).not.toContain("yt-play-badge");
+    // Start takes centre stage: big centred pill pinned bottom centre.
     expect(html).toContain("Start workout");
+    expect(html).toContain("width:min(72%, 330px)");
+    expect(html).toContain("justify-items:center");
   });
   it("future preview shows Coming up instead of an enabled start", () => {
     const day = manualDay({ offset: 3, name: "LOWER STRENGTH", state: "scheduled", exercises: 2 });
@@ -280,6 +289,15 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Coming up");
     expect(html).toContain("disabled");
     expect(html).not.toContain("Start workout");
+  });
+  it("training screens hide the bottom nav; Train home keeps it", () => {
+    // Days home: nothing open, nav stays.
+    expect(isTrainImmersive(null, null)).toBe(false);
+    // Workout preview / session report / rest day: a day is open.
+    expect(isTrainImmersive(null, "2026-12-15")).toBe(true);
+    // Logger and finish summary: a live session is open.
+    expect(isTrainImmersive({ id: "s1" }, null)).toBe(true);
+    expect(isTrainImmersive({ id: "s1" }, "2026-12-15")).toBe(true);
   });
   it("exercise sheet shows big video, chips, notes and best", () => {
     const ex = newExercise("Dumbbell Bench Press");
