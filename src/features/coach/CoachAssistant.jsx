@@ -7,6 +7,7 @@ import { modalBackdrop } from "../../components/ui/modal.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { useIsMobile } from "../../lib/browser.js";
 import { generateProgramFromAI, suggestProgramSwaps, applyProgramSwaps } from "../../lib/ai.js";
+import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 const sectionLabel = { color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 };
 const boxStyle = { background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12, marginTop: 12 };
@@ -75,7 +76,7 @@ export function CoachAssistantModal({ client, program, onClose, onApply, onApply
             <div style={{ fontSize: 24, fontWeight: 500, color: BRAND.gold }}>Coach Assistant</div>
             <div style={{ color: BRAND.muted }}>Ask in plain language. Nothing saves until you review it in Program Builder.</div>
           </div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
 
         <div style={boxStyle}>

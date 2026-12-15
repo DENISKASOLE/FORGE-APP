@@ -15,6 +15,7 @@ import { uploadClientPhoto, deleteClientPhoto, usePhotoUrl, isStoragePath } from
 import { showToast } from "../../components/ui/Toast.jsx";
 import { HealthScreeningSection } from "../screening/HealthScreeningSection.jsx";
 import { inkOn } from "../../lib/colorUtils.js";
+import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 const labelStyle = { fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, fontWeight: 500, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.14em" };
 const sectionHeadStyle = { fontFamily: BRAND.sans, color: BRAND.dim, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 20, marginBottom: 10, borderTop: `${BRAND.hairline} solid ${BRAND.line}`, paddingTop: 16 };
@@ -38,7 +39,7 @@ function TrialLinkModal({ client, onClose, onLinked }) {
       <Card style={{ width: "100%", maxWidth: 560, maxHeight: "80dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 18, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Link a saved trial</div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
         {loading && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13 }}>Loading trials...</div>}
         {!loading && trials.length === 0 && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, lineHeight: 1.6 }}>No unlinked trials found. Trials are matched by name — check the Trials tab.</div>}

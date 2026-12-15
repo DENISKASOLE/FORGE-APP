@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { useIsMobile } from "../../lib/browser.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 function inviteCodeFromUrl() {
   if (typeof window === "undefined") return "";
@@ -117,9 +118,7 @@ export function LoginScreen({ onReady, onBack }) {
     <div className="fx-screen" style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, display: "flex", justifyContent: "center" }}>
       <div style={{ width: "100%", maxWidth: 430, display: "flex", flexDirection: "column", padding: "calc(env(safe-area-inset-top) + 14px) 28px calc(env(safe-area-inset-bottom) + 32px)", boxSizing: "border-box", position: "relative" }}>
         {onBack ? (
-          <button onClick={onBack} aria-label="Back" style={{ alignSelf: "flex-start", background: "none", border: "none", padding: 6, marginLeft: -6, cursor: "pointer", color: BRAND.text }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-          </button>
+          <BackButton onClick={onBack} style={{ alignSelf: "flex-start" }} />
         ) : <div style={{ height: 34 }} />}
 
         <div style={{ marginTop: isMobile ? 30 : 48, background: "var(--hero-teal)", borderRadius: "var(--radius-hero)", padding: "22px 20px", boxShadow: "0 16px 36px -16px rgba(10,71,68,.55)" }}>

@@ -8,6 +8,7 @@ import { isoDate } from "../../lib/dateUtils.js";
 import { uploadClientFile, getSignedPhotoUrl, deleteClientPhoto } from "../../lib/storage.js";
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
 import { scansFor, latestWithChange, leanFrom, saveScans } from "../../lib/bodyComposition.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 // Progress › Body composition (Nov 19 2026). One card for body weight,
 // body fat % and lean body mass - replaces the separate "Body Weight" card
@@ -80,7 +81,7 @@ function ScanEditor({ scan, onClose, onSave, onDelete }) {
     <div className="fx-push" style={{ position: "fixed", inset: 0, zIndex: 1300, background: "var(--page)", overflowY: "auto", padding: "calc(env(safe-area-inset-top) + 12px) 22px calc(env(safe-area-inset-bottom) + 28px)", boxSizing: "border-box", fontFamily: BRAND.sans, color: BRAND.text }}>
       <div style={{ maxWidth: 460, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <button onClick={onClose} disabled={busy} style={{ background: "none", border: "none", color: BRAND.muted, fontSize: 15, fontWeight: 600, cursor: "pointer", padding: "6px 0", fontFamily: "inherit" }}>Cancel</button>
+          <BackButton onClick={onClose} disabled={busy}>Cancel</BackButton>
           {scan && onDelete && <button onClick={onDelete} style={{ background: "none", border: "none", color: BRAND.red, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Delete</button>}
         </div>
         <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" }}>{scan ? "Edit scan" : "Add body composition scan"}</div>

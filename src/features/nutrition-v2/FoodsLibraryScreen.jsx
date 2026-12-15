@@ -14,6 +14,7 @@ import { loadFoodLibrary, saveFoodLibrary, loadPlanTemplates, loadMealPresets } 
 import { FOOD_CATEGORIES, FOOD_UNITS } from "./nutritionV2Model.js";
 import { macroSanityCheck } from "./nutritionV2Math.js";
 import { seedFoods } from "./seedData.js";
+import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 const CATEGORY_LABELS = { protein: "Protein", carb: "Carb", fat: "Fat", veg: "Veg", fruit: "Fruit", dairy: "Dairy", drink: "Drink", snack: "Snack", other: "Other" };
 const STATE_OPTIONS = [["", "—"], ["raw", "Raw"], ["cooked", "Cooked"], ["dry", "Dry"]];
@@ -67,7 +68,7 @@ export function FoodFormModal({ initial, onClose, onSave, onArchiveToggle, onDel
       <Card style={{ width: "100%", maxWidth: 480, maxHeight: "90dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500, color: BRAND.text }}>{isEditing ? "Edit food" : "New food"}</div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
         <div style={{ display: "grid", gap: 10 }}>
           <Field label="Name" value={form.name} onChange={(v) => set({ name: v })} placeholder="e.g. Chicken breast" />
@@ -194,7 +195,7 @@ export function FoodsLibraryScreen({ trainerId, onBack }) {
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <Button variant="ghost" onClick={onBack} style={{ padding: "8px 14px", justifySelf: "start" }}>‹ Back</Button>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div>
           <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Foods</div>

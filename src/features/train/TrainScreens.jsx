@@ -53,6 +53,7 @@ import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
 import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
 import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
+import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
 // so every Train surface resolves library video thumbnails from one fetch.
@@ -119,7 +120,7 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <Button variant="ghost" onClick={onBack} style={{ padding: "8px 14px" }}>‹ Back</Button>
+        <BackButton onClick={onBack}>‹ Back</BackButton>
       </div>
       <div>
         <div style={{ fontSize: 26, fontWeight: 500 }}>Exercise Library</div>
@@ -196,7 +197,7 @@ export function AddCustomExerciseModal({ initial, onClose, onSave, allNames = []
       <Card style={{ width: "100%", maxWidth: 420, maxHeight: "calc(100dvh - 32px)", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ fontSize: 18, fontWeight: 500 }}>{initial ? "Edit Exercise" : "New Exercise"}</div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
         <Field label="Exercise name" value={name} onChange={setName} placeholder="e.g. Cable Crossover" />
         <div style={{ marginTop: 10 }}><Field label="Video link" value={videoUrl} onChange={setVideoUrl} placeholder="https://..." /></div>
@@ -254,7 +255,7 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
       <Card style={{ width: "100%", maxWidth: 480, maxHeight: "88dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <div style={{ fontSize: 19, fontWeight: 500 }}>Exercise Library</div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
         <div style={{ color: BRAND.muted, fontSize: 12, marginBottom: 14 }}>Add an exercise with a video link here, and it'll show up ready to pick - with the video already attached - whenever you're building a program.</div>
 
@@ -492,7 +493,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
       <Card style={{ width: "100%", maxWidth: 1100, maxHeight: "94dvh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "start", marginBottom: 12 }}>
           <div><div style={{ fontSize: 24, fontWeight: 500, color: BRAND.gold }}>Program Builder</div><div style={{ color: BRAND.muted }}>Weeks → Workouts → Blocks. Logs live separately, so edit freely.</div></div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
         <InjuryBanner client={client} />
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "2fr 1fr 1fr", gap: 10 }}>
@@ -1055,7 +1056,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     );
   }
 
-  function expandedSingle(step, i) {
+  function expandedSingle(step, i, bare = false) {
     const entry = step.entry;
     const meta = exById[entry.exerciseId];
     const ex = meta?.ex || {};
@@ -1069,7 +1070,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const subbing = subFor === entry.id;
     const done = entryDone(entry);
     return (
-      <div style={{ ...trainCard, padding: 13, minWidth: 0, borderColor: done ? TRAIN.hairline : "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
+      <div style={bare ? { minWidth: 0 } : { ...trainCard, padding: 13, minWidth: 0, borderColor: done ? TRAIN.hairline : "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
         {firstTime && thumb && !entry.sets.some((x) => x.done) && (
           <div style={{ marginBottom: 14 }}>
             <ExerciseThumb thumb={thumb} name={name} large onTap={() => setSheetEntryId(entry.id)} />
@@ -1168,11 +1169,17 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           {section.groups.map((grp, gi) => (
             <div key={gi} style={{ minWidth: 0, display: "grid", gap: 6 }}>
               {grp.group && <RoadmapPill label={grp.group} group />}
-              <div data-roadmap-group={grp.group || undefined} style={{ display: "grid", gap: 6, minWidth: 0, ...(grp.group ? { border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 18, padding: "6px 6px 6px 0", marginBottom: 10 } : {}) }}>
+              {/* One outline only (Denis, 2026-12-16): when the open
+                  exercise sits inside a superset/circuit group, this
+                  group outline IS the card and the open exercise renders
+                  bare inside it - no second surrounding box. */}
+              <div data-roadmap-group={grp.group || undefined} data-single-outline={grp.group && grp.items.some((it) => it.i === open) ? "true" : undefined} style={{ display: "grid", gap: 6, minWidth: 0, ...(grp.group ? (grp.items.some((it) => it.i === open)
+                ? { border: "1px solid color-mix(in srgb, var(--accent) 38%, var(--line))", borderRadius: 26, background: TRAIN.surface, boxShadow: TRAIN.shadowSoft, padding: 12, marginBottom: 10 }
+                : { border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 18, padding: "6px 6px 6px 0", marginBottom: 10 }) : {}) }}>
               {grp.items.map(({ step, i }) => (
                 <div key={stepEntries(step)[0]?.id || i} ref={(el) => { stepRefs.current[i] = el; }} style={{ minWidth: 0, scrollMarginTop: 84, scrollMarginBottom: 120 }}>
               {i !== open ? collapsedLine(step, i) : step.type === "superset" ? (
-                <div style={{ ...trainCard, padding: 12, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
+                <div style={grp.group ? { minWidth: 0 } : { ...trainCard, padding: 12, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
                   <SupersetLogger
                     isCoach={isCoach}
                     group={step.entries}
@@ -1195,7 +1202,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                   />
                   {step.entries.map((e) => <div key={e.id}>{renderPanel(e)}</div>)}
                 </div>
-              ) : expandedSingle(step, i)}
+              ) : expandedSingle(step, i, !!grp.group)}
                 </div>
               ))}
               </div>
@@ -1243,7 +1250,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
               <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 14px" }} />
               <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
                 <div style={{ ...trainTitle, fontSize: 21, flex: 1, minWidth: 0 }}>{name}</div>
-                <button type="button" onClick={() => setSheetEntryId(null)} aria-label="Close" style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, color: TRAIN.muted, width: 32, height: 32, borderRadius: "50%", cursor: "pointer", fontSize: 14, lineHeight: 1, flexShrink: 0, fontFamily: BRAND.sans }}>✕</button>
+                <CloseButton onClick={() => setSheetEntryId(null)} />
               </div>
               <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || `${sheetEntry.sets.length} sets`}{best ? ` · best ${fmtLoggedSet(best.set, isTimedExercise(name))}` : ""}</div>
             </div>
@@ -1586,7 +1593,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
   const pbNames = new Set(pbs.map((p) => String(p.name).toLowerCase()));
   const reportBack = (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minWidth: 0 }}>
-      <button onClick={onBack} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Back</button>
+      <BackButton onClick={onBack} />
       {!isCoach && <div style={{ color: TRAIN.muted, fontSize: 13.5, fontWeight: 600, textAlign: "right", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{day.workout.name}</div>}
     </div>
   );
@@ -1693,7 +1700,7 @@ export function ExercisePreviewSheet({ ex, thumb, meta, best, onClose, inline = 
           <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 14px" }} />
           <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
             <div style={{ ...trainTitle, fontSize: 20, flex: 1, minWidth: 0 }}>{ex.name}</div>
-            <button type="button" onClick={onClose} aria-label="Close" style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, color: TRAIN.muted, width: 32, height: 32, borderRadius: "50%", cursor: "pointer", fontSize: 14, lineHeight: 1, flexShrink: 0, fontFamily: BRAND.sans }}>✕</button>
+            <CloseButton onClick={onClose} />
           </div>
         </div>
         {thumb ? (
@@ -1741,7 +1748,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
   const isFuture = day.dateISO > isoDate(new Date());
   const dateLine = day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const backButton = (
-    <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
+    <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
   );
   if (day.isRest) {
     return (
@@ -1930,7 +1937,11 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
   ) : null;
   return (
     <div style={!isCoach && !openDay ? { ...trainPage, display: "grid", gap: 18, padding: "20px 0 24px" } : { display: "grid", gap: isMobile ? 14 : 16 }}>
-      {!isCoach && program && !openDay ? (
+      {/* Program info belongs on Train home, never on the workout
+          preview/report (Denis, 2026-12-16): with a day open the
+          header card is gone entirely, coach included - coach Share /
+          Ask AI / Edit Program stay on the coach program home. */}
+      {openDay ? null : !isCoach && program ? (
         <div>
           <div style={{ ...trainTitle, fontSize: 32 }}>Train</div>
           <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 4 }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>

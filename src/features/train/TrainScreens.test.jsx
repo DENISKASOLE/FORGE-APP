@@ -374,6 +374,9 @@ describe("train redesign smoke", () => {
     expect(html).toContain("position:fixed;left:0;right:0;top:0");
     expect(html).not.toContain("position:sticky;top:0");
     expect(html).toContain("‹ Back");
+    // Back is a bubble pill, readable over scrolling content.
+    expect(html).toContain('data-back-bubble="true"');
+    expect(html).toContain("border-radius:999px");
     // Content starts below the fixed header, not underneath it.
     expect(html).toContain("padding:116px 0 132px");
     // Coach keeps the in-flow header under the coach shell header.
@@ -414,6 +417,12 @@ describe("train redesign smoke", () => {
       expect(html.indexOf("DECLINE SIT UPS")).toBeLessThan(html.indexOf("PLANK"));
       expect(html.indexOf("PLANK")).toBeLessThan(html.indexOf("INTERVAL INCLINE TREADMILL WALK"));
     }
+    // One outline only (Denis, 2026-12-16): with the circuit exercise
+    // open, the group outline is the card - no second box inside it.
+    const done3 = { ...session, entries: session.entries.map((e, i) => i < 3 ? { ...e, sets: e.sets.map((x) => ({ ...x, done: true })) } : e) };
+    const loggerOpen = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={done3} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
+    expect((loggerOpen.match(/data-single-outline="true"/g) || []).length).toBe(1);
+    expect(loggerOpen).toContain('data-roadmap-group="Circuit x3" data-single-outline="true"');
   });
   it("future preview shows Coming up instead of an enabled start", () => {
     const day = manualDay({ offset: 3, name: "LOWER STRENGTH", state: "scheduled", exercises: 2 });

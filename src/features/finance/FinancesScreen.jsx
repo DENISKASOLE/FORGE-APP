@@ -21,6 +21,7 @@ import {
   updatePersonalPlan, updatePersonalSettings, validatePersonalPlan, validateSplit,
 } from "../../lib/finance.js";
 import { loadFinances, saveFinances } from "../../lib/financeStore.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 const TABS = [
   { key: "today", label: "Today" },
@@ -870,7 +871,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
 
   return (
     <div style={{ display: "grid", gap: 12, paddingBottom: 84 }}>
-      <Button variant="ghost" onClick={onBack} style={{ padding: "8px 14px", justifySelf: "start" }}>‹ Back</Button>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>Finances</div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>

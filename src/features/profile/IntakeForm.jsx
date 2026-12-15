@@ -6,6 +6,7 @@ import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { inputStyle } from "../../components/ui/Field.jsx";
 import { isoDate } from "../../lib/dateUtils.js";
 import { upsertSection } from "../../lib/clientData.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 export const INTAKE_FORM = [
   { name: "About you", lede: "Welcome to The Forge Method. This takes about four minutes and gives me everything I need to build your plan. The more honest you are here, the sharper it gets.", fields: [
@@ -140,7 +141,7 @@ export function IntakeForm({ client, updateClient, goTo }) {
       </Card>
       <div style={{ height: 150 }} />
       <FixedActionBar label="Intake actions" offset="calc(88px + env(safe-area-inset-bottom, 0px))">
-        {step > 0 && <Button variant="dark" onClick={() => { setShowErr(false); setStep(step - 1); }} style={{ flex: 1 }}>Back</Button>}
+        {step > 0 && <BackButton onClick={() => { setShowErr(false); setStep(step - 1); }} style={{ flex: 1 }}>‹ Back</BackButton>}
         {!isReview ? <Button onClick={next} style={{ flex: 2 }}>Next</Button> : <Button onClick={submit} disabled={saving} style={{ flex: 2 }}>{saving ? "Submitting..." : "Submit application"}</Button>}
       </FixedActionBar>
     </div>

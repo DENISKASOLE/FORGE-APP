@@ -126,7 +126,7 @@ export function FuelWeek({ client, plans, logs, marks, notes, onBack }) {
   return (
     <div ref={swipeRef} className="fx-push" style={{ width: "100%", background: FUEL.bg, color: FUEL.text, fontFamily: BRAND.sans, display: "flex", flexDirection: "column", gap: 10, padding: "2px 0 16px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <button onClick={onBack} aria-label="Back to today" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+        <button onClick={onBack} aria-label="Back to today" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: "1px solid var(--line-strong)", boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke={FUEL.text} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         <div>

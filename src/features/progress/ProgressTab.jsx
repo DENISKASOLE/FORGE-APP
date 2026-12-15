@@ -16,6 +16,7 @@ import { ProgressReportBuilder } from "../progress-report/ProgressReportBuilder.
 import { HabitsTab } from "./HabitsTab.jsx";
 import { HeroCard, KpiRow, SectionCard, ListRow, PaceChart, InsightCard } from "../../components/ui/DesignSystem.jsx";
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 function AITrainingInsightCard({ client }) {
   const [insight, setInsight] = useState(null);
@@ -276,7 +277,7 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
   // from the button next to Measurements and Progress Report.
   if (isCoach && showHabits) {
     return <div style={{ display: "grid", gap: 12 }}>
-      <div><Button variant="ghost" onClick={() => setShowHabits(false)}>‹ Back to progress</Button></div>
+      <div><BackButton onClick={() => setShowHabits(false)}>‹ Back to progress</BackButton></div>
       <HabitsTab client={client} updateClient={updateClient} isCoach />
     </div>;
   }
@@ -440,7 +441,7 @@ export function ProgressHub({ client, updateClient, isCoach, onBack = null }) {
     {/* No home icon in the dock, so the way out is a small Back by
         the Progress title; it returns to Home and the main nav. */}
     <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-      {onBack && <button type="button" onClick={onBack} style={{ background: "transparent", border: "none", color: BRAND.text, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Back</button>}
+      {onBack && <BackButton onClick={onBack} />}
       <div style={{ minWidth: 0 }}>
         <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 400, color: BRAND.muted, letterSpacing: "0.1em", marginBottom: 2 }}>PROGRESS</div>
         <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text, lineHeight: 1.1 }}>Progress</div>

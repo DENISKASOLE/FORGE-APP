@@ -1,4 +1,5 @@
 import { T } from "../../theme/tokens.js";
+import { CloseButton } from "./BubbleButton.jsx";
 
 export function Sheet({ title, onClose, children, maxWidth = 520 }) {
   return (
@@ -28,7 +29,7 @@ export function Sheet({ title, onClose, children, maxWidth = 520 }) {
         {title && (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <div style={{ fontFamily: "var(--display)", fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ink)" }}>{title}</div>
-            <button type="button" onClick={onClose} aria-label="Close" style={{ background: T.card2, border: "none", borderRadius: "50%", width: 30, height: 30, color: T.muted, fontSize: 13, fontWeight: 700, cursor: "pointer", padding: 0, display: "grid", placeItems: "center", flexShrink: 0 }}>X</button>
+            <CloseButton onClick={onClose} />
           </div>
         )}
         </div>

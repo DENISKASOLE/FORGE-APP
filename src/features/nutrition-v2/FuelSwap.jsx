@@ -155,7 +155,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
             <div style={fuelLbl}>{meal.name} · {fmtTime12(meal.time)}</div>
             <div style={{ fontFamily: "var(--display)", fontSize: 22, fontWeight: 500, marginTop: 4 }}>{only === "else" ? "Log something else" : "Change this meal"}</div>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+          <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: "1px solid var(--line-strong)", boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke={FUEL.text} strokeWidth="2.4" strokeLinecap="round" /></svg>
           </button>
         </div>

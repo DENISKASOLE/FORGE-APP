@@ -13,6 +13,7 @@ import {
   UNITS, newChallenge, challengeList, challengeStats, challengeStatus, featuredChallenge, dayState, dateForDay,
   dayTotal, targetFor, addSet, removeSet, replaceChallenge, fmtAmount, endDate,
 } from "../../lib/challenges.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 const card = { ...screenCard, padding: 16 };
 const pill = (on) => ({ padding: "8px 14px", borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 13, fontWeight: 600, background: on ? BRAND.btnBg : BRAND.card2, color: on ? BRAND.btnInk : BRAND.text });
@@ -132,7 +133,7 @@ export function ChallengeScreen({ client, updateClient, challengeId, onBack, isC
   const targetText = t.mode === "fixed" ? `${fmtAmount(t.value, ch.unit)} a day` : t.mode === "ramp" ? `from ${fmtAmount(t.start, ch.unit)}, +${t.step} a day` : "as many as you can";
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      {onBack && <button onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px", borderRadius: 999, border: `1px solid ${BRAND.line}`, background: BRAND.card2, color: BRAND.text, fontFamily: BRAND.sans, fontSize: 14, cursor: "pointer" }}>‹ Back</button>}
+      {onBack && <BackButton onClick={onBack} style={{ justifySelf: "start" }} />}
       <div>
         <div style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>{ch.name}</div>
         <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 4 }}>{ch.exercise} · {ch.days} days · {targetText}{ch.coachName ? ` · set by ${ch.coachName}` : ""}</div>
@@ -221,7 +222,7 @@ export function CoachChallengesScreen({ clients, updateClient, coachName = "", o
   const lbl = { ...screenLabel, marginTop: 14, marginBottom: 6, display: "block" };
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      {onBack && <button onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px", borderRadius: 999, border: `1px solid ${BRAND.line}`, background: BRAND.card2, color: BRAND.text, fontFamily: BRAND.sans, fontSize: 14, cursor: "pointer" }}>‹ Back</button>}
+      {onBack && <BackButton onClick={onBack} style={{ justifySelf: "start" }} />}
       <div style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em" }}>Challenges</div>
 
       <div style={card}>

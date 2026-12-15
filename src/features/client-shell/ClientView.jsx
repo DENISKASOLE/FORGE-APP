@@ -34,6 +34,7 @@ import { HomeDaily } from "../home/HomeDaily.jsx";
 import { useEdgeSwipeBack, useTabScrollMemory } from "../../lib/gestures.js";
 import { CoachSidebarShell } from "../coach/CoachSidebarShell.jsx";
 import { HeroCard } from "../../components/ui/DesignSystem.jsx";
+import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 // `tab`/`setTab` are optionally controlled: pass them (e.g. from a router
 // route) to drive navigation externally, or omit them to fall back to
@@ -122,7 +123,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
       <CoachSidebarShell>
       <div data-app="coach" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans }}>
         <header style={{ borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "8px 10px" : 14, display: "flex", gap: 9, alignItems: "center", position: "sticky", top: 0, background: "color-mix(in srgb, var(--page) 96%, transparent)", backdropFilter: "blur(16px)", zIndex: 80, maxWidth: "100%", overflow: "hidden" }}>
-          <Button variant="ghost" onClick={back} style={{ padding: isMobile ? "8px 10px" : undefined }}>Back</Button>
+          <BackButton onClick={back}>Back</BackButton>
           <ClientAvatar client={client} size={isMobile ? 44 : 56} />
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 17 : 19, fontWeight: 700, letterSpacing: "-0.03em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div><div style={{ color: BRAND.muted, fontWeight: 600, fontSize: 11.5 }}>{client.goals?.join(" + ") || client.goal}</div></div>
           <Button variant="red" onClick={delClient} style={{ padding: isMobile ? "8px 10px" : undefined }}>Delete</Button>
@@ -196,9 +197,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     <div data-app="client" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: trainHideNav ? "calc(10px + env(safe-area-inset-bottom, 0px))" : "calc(92px + env(safe-area-inset-bottom, 0px))" }}>
       <main style={{ width: "100%", maxWidth: isMobile ? 430 : 760, margin: "0 auto", padding: isMobile ? "calc(14px + env(safe-area-inset-top, 0px)) 10px 0" : "18px 16px 0", boxSizing: "border-box", overflowX: "clip" }}>
         {parentHub && (
-          <button onClick={() => setTab(parentHub)} style={{ background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, color: BRAND.muted, fontWeight: 500, fontSize: 13, padding: "10px 4px", margin: "-10px 0 4px -4px", minHeight: 44 }}>
-            <NavIcon name="back" size={15} /> Back to {parentHubLabel}
-          </button>
+          <BackButton onClick={() => setTab(parentHub)} style={{ marginBottom: 4 }}>‹ Back to {parentHubLabel}</BackButton>
         )}
         {/* Each tab change replays a short entrance; screens opened from a
             hub (Me > Profile, Train > Photos...) slide in like a pushed page. */}
@@ -270,7 +269,7 @@ function InstallPrompt({ color = BRAND.gold }) {
             <div style={{ color: BRAND.text, fontWeight: 500, fontSize: 14 }}>Add Forge to your home screen</div>
             <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 2 }}>One tap, and you'll never need the link again.</div>
           </div>
-          <button onClick={dismiss} style={{ background: "transparent", border: "none", color: BRAND.dim, fontWeight: 500, fontSize: 16, cursor: "pointer", padding: 4 }}>&times;</button>
+          <CloseButton onClick={dismiss} />
         </div>
       ) : (
         <div>
