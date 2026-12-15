@@ -8,7 +8,7 @@ import { FuelPlanView } from "./FuelPlanView.jsx";
 import { FUEL, MACRO_COLOR } from "./fuelTheme.js";
 import { PlusIcon, CheckIcon } from "./fuelUi.jsx";
 import { MealPlate } from "./MealPlate.jsx";
-import { DayStrip } from "../../components/ui/Screen.jsx";
+import { CalendarStrip } from "../../components/ui/CalendarStrip.jsx";
 import { useCoachName } from "../../lib/useCoachName.js";
 import { screenCard, screenLabel, tint } from "../../components/ui/screenStyles.js";
 
@@ -60,26 +60,28 @@ export function CalorieGauge({ now, target }) {
   );
 }
 
-// Days for the shared Home-style strip. Dot: green = every meal on plan,
-// orange = something logged but not all on plan; no plan = teal if
-// anything was logged.
+// Days for the shared calendar strip (Denis, 2026-12-16): same rings
+// as Train. Plan day scheduled/fully logged = teal, partly logged =
+// amber, past plan day unlogged = soft red missed, no plan = grey
+// dotted. Derived only from existing plan/logs/marks.
+export function fuelRingState(plans, logs, marks, iso, todayISO) {
+  const p = planForDate(plans, iso);
+  const entries = logs?.[iso] || [];
+  if (!p) return entries.length ? "done" : "rest";
+  const t = dayOnPlanTally(p, iso, todayISO, entries, marks?.[iso] || {});
+  if (t.total && t.onPlan === t.total) return "done";
+  if (entries.length || t.onPlan) return "started";
+  if (iso < todayISO) return "missed";
+  return "scheduled";
+}
 function fuelStripDays(plans, logs, marks, dateISO, todayISO) {
   const monday = startOfWeek(new Date(`${dateISO}T00:00:00`));
   return DAYS.map((name, i) => {
     const date = addDays(monday, i);
     const iso = isoDate(date);
-    const future = iso > todayISO;
-    const p = planForDate(plans, iso);
-    const entries = logs?.[iso] || [];
-    let dot = null;
-    if (!future) {
-      if (p) {
-        const t = dayOnPlanTally(p, iso, todayISO, entries, marks?.[iso] || {});
-        if (t.total && t.onPlan === t.total) dot = "var(--green)";
-        else if (entries.length || t.onPlan) dot = "var(--orange)";
-      } else if (entries.length) dot = "var(--accent)";
-    }
-    return { iso, name: name.slice(0, 3), num: date.getDate(), dot, label: date.toDateString() };
+    const state = fuelRingState(plans, logs, marks, iso, todayISO);
+    return { key: iso, iso, name: name.slice(0, 3), num: date.getDate(), state,
+      label: `${date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${state === "rest" ? "no plan" : state === "started" ? "partly logged" : state}${iso === todayISO ? ", today" : ""}` };
   });
 }
 
@@ -223,7 +225,7 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
         <>
           {/* One box: the days on top, calories + macros under them. */}
           <div style={{ ...screenCard, padding: "10px 10px 14px" }}>
-            <DayStrip days={fuelStripDays(plans, logs, marks, dateISO, todayISO)} value={dateISO} todayISO={todayISO} onSelect={(d) => setDateISO(d.iso)} />
+            <CalendarStrip days={fuelStripDays(plans, logs, marks, dateISO, todayISO)} value={dateISO} todayISO={todayISO} onSelect={(d) => setDateISO(d.iso)} />
             <div style={{ height: 1, background: BRAND.line, margin: "10px 4px 12px" }} />
             <CalorieGauge now={totals} target={target} />
           </div>

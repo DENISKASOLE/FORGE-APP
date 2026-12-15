@@ -3,7 +3,7 @@
 // week, logger and finish summary must all render from real program data.
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
-import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail, TrainDayRow, ExercisePreviewSheet } from "./TrainScreens.jsx";
+import { ProgramWeekView, ProgramMonthView, ProgramTab, WorkoutSession, DayDetail, TrainDayRow, ExercisePreviewSheet, trainRingState } from "./TrainScreens.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { isTrainImmersive } from "./trainRoadmap.js";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
@@ -94,7 +94,8 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("Today&#x27;s exercises");
     expect(html).not.toContain("Barbell Bench Press");
     expect(html).not.toContain("Sessions this week");
-    expect(html).toContain("Your program");
+    expect(html).not.toContain("Your program");
+    expect(html).toContain('data-ring-state="scheduled"');
   });
   it("scopes Resume/Missed/Done to the viewed week only, no carry-over", () => {
     const program = sampleProgram();
@@ -466,5 +467,36 @@ describe("train redesign smoke", () => {
     // Sheet grab/title/close sticks inside the sheet's own scroller.
     expect(html).toContain("position:sticky;top:-10px");
     expect(html).toContain('aria-label="Close"');
+  });
+});
+
+describe("calendar rings + week/month (Denis, 2026-12-16)", () => {
+  it("train ring states", () => {
+    const t = isoDate(new Date());
+    expect(trainRingState({ isRest: true, dateISO: t }, t)).toBe("rest");
+    expect(trainRingState({ state: "completed", dateISO: t }, t)).toBe("done");
+    expect(trainRingState({ state: "in_progress", dateISO: t }, t)).toBe("started");
+    expect(trainRingState({ state: "missed", dateISO: "2020-01-01" }, t)).toBe("missed");
+    expect(trainRingState({ state: "scheduled", dateISO: "2999-01-01" }, t)).toBe("scheduled");
+  });
+  it("client Train home: Week|Month bubble, no Week X of Y, no bottom weeks", () => {
+    const program = sampleProgram();
+    const client = { id: "c1", name: "DENIS", goal: "Build muscle", program, trainingLogs: emptyTrainingLogs(), trainer_id: null };
+    const html = renderToString(<ProgramTab client={client} updateClient={() => {}} isCoach={false} />);
+    expect(html).toContain('aria-label="Calendar view"');
+    expect(html).toContain(">Week<");
+    expect(html).toContain(">Month<");
+    expect(html).not.toContain("Week 1 of 4");
+    expect(html).not.toContain("Your program");
+    expect(html).toContain('data-testid="calendar-strip"');
+  });
+  it("month view: rings + weeks selector lives there", () => {
+    const program = sampleProgram();
+    const days = buildProgramDays(program, emptyTrainingLogs());
+    const html = renderToString(<ProgramMonthView days={days} cursor={new Date()} setCursor={() => {}} onOpen={() => {}} program={program} weekNum={1} setWeekNum={() => {}} onPickWeek={() => {}} />);
+    expect(html).toContain("Your program");
+    expect(html).toMatch(/Week.*1/);
+    expect(html).toContain("data-ring-state=");
+    expect(html).not.toContain("Scheduled days show");
   });
 });

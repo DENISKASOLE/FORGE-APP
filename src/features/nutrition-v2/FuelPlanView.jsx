@@ -5,6 +5,7 @@ import { planVersionForDate, resolvePlanDayNum, dayOfWeekISO, mealTotals, itemMa
 import { FUEL, fuelLbl, MACRO_COLOR } from "./fuelTheme.js";
 import { MealPlate } from "./MealPlate.jsx";
 import { PlanDownloadButtons } from "./PlanDownloadButtons.jsx";
+import { CalendarStrip } from "../../components/ui/CalendarStrip.jsx";
 
 function fmtDate(iso) {
   return iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
@@ -67,23 +68,9 @@ export function FuelPlanView({ plans, dateISO, todayISO, coach = false, clientNa
           <div style={{ fontSize: 15, fontWeight: 600 }}>{monthLabel}</div>
           <button onClick={() => pick(addDaysISO(sel, 7))} aria-label="Next week" style={arrow}>{chev("right")}</button>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4 }}>
-          {week.map((d) => {
-            const on = d.dISO === sel;
-            const isToday = d.dISO === today;
-            return (
-              <button key={d.dISO} onClick={() => pick(d.dISO)} aria-pressed={on}
-                style={{ border: "none", cursor: "pointer", fontFamily: "inherit", borderRadius: 14, padding: "7px 0 8px", minWidth: 0,
-                  background: on ? "var(--accent)" : "transparent", color: on ? "var(--btn-ink)" : FUEL.text }}>
-                <div style={{ fontSize: 11, fontWeight: 500, color: on ? "color-mix(in srgb, var(--btn-ink) 80%, transparent)" : isToday ? FUEL.red : FUEL.dim }}>{d.name.slice(0, 3)}</div>
-                <div style={{ fontSize: 17, fontWeight: 600, marginTop: 2 }}>{d.date.getDate()}</div>
-                <div style={{ display: "flex", justifyContent: "center", gap: 3, marginTop: 5, height: 5 }}>
-                  {d.meals.slice(0, 5).map((m) => <span key={m.key} style={{ width: 5, height: 5, borderRadius: 9, background: on ? "var(--btn-ink)" : MEAL_TINT[m.key] || FUEL.red, opacity: on ? 0.85 : 1 }} />)}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <CalendarStrip value={sel} todayISO={today} onSelect={(d) => pick(d.key)}
+          days={week.map((d) => ({ key: d.dISO, name: d.name.slice(0, 3), num: d.date.getDate(), state: d.meals.length ? "scheduled" : "rest",
+            label: `${d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${d.meals.length ? "plan day" : "no plan"}${d.dISO === today ? ", today" : ""}` }))} />
       </div>
 
       {/* Selected day */}
