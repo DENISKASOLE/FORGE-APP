@@ -53,6 +53,9 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Today&#x27;s exercises");
     expect(html).toContain("Sessions this week");
     expect(html).toContain("Your program");
+    expect(html).toContain("Next");
+    expect(html).toContain("Barbell Bench Press");
+    expect(html).toContain("border-radius:26px");
   });
   it("renders an ended program as a catch-up final week, not a dead week", () => {
     const program = sampleProgram({ name: "UDIT's Program", startOffsetDays: -35 });
@@ -68,7 +71,8 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Catch up final workout");
     expect(html).toContain("Sessions in final week");
     expect(html).toContain("Final week");
-    expect(html).toContain("Catch up ›");
+    expect(html).toContain("Catch up");
+    expect(html).toContain("Final week exercises");
     expect(html).not.toContain("Earlier this week");
   });
   it("renders an upcoming program with a preview card", () => {
@@ -115,9 +119,14 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Main");
     expect(html).toContain("Incline Dumbbell Press + Incline Bicep Curl");
     expect(html).toContain("Finisher");
-    expect(html).toContain("3 sets · 60kg · 8, 8, 8 reps");
+    expect(html).toContain("3 sets");
+    expect(html).toContain("60kg");
+    expect(html).toContain("8, 8, 8 reps");
+    expect(html).toContain("Next");
+    expect(html).toContain("Technique cues");
     expect(html).toContain("next: set 2");
     expect(html).toContain("Coach:");
+    expect(html).toContain("Pause on the chest.");
     expect(html).toContain("+ Add set");
     expect(html).toContain("History");
     const done = { ...session, status: "completed", completedAt: new Date(Date.now() + 3600e3).toISOString(), startedAt: new Date().toISOString() };

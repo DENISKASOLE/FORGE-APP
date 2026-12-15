@@ -1,8 +1,9 @@
 import { BRAND } from "../../theme/tokens.js";
 import { TRAIN } from "./trainTheme.js";
 
-// Train buttons (Denis, 2026-12-15): normal size, sized to their words,
-// never full-width banners. Primary is bright teal with white text.
+// Train buttons at Fuel quality: normal size, sized to their words,
+// never full-width banners. Primary is deep Forge teal, like Fuel's
+// NEXT pill and tick; bright teal is only a progress accent.
 export function TrainPrimary({ children, onClick, disabled = false, style = {} }) {
   return (
     <button
@@ -11,9 +12,10 @@ export function TrainPrimary({ children, onClick, disabled = false, style = {} }
       disabled={disabled}
       style={{
         fontFamily: BRAND.sans,
-        background: TRAIN.teal,
-        color: "#FFFFFF",
-        border: `1px solid ${TRAIN.teal}`,
+        background: TRAIN.deep,
+        color: TRAIN.deepInk,
+        border: `1px solid ${TRAIN.deep}`,
+        boxShadow: "0 8px 20px -12px rgba(14,94,90,.55)",
         borderRadius: 999,
         padding: "11px 20px",
         minHeight: 44,
@@ -38,9 +40,9 @@ export function TrainGhost({ children, onClick, disabled = false, style = {} }) 
       disabled={disabled}
       style={{
         fontFamily: BRAND.sans,
-        background: TRAIN.surface,
-        color: TRAIN.ink,
-        border: `1px solid ${TRAIN.lineStrong}`,
+        background: TRAIN.chip,
+        color: TRAIN.deep,
+        border: `1px solid ${TRAIN.hairline}`,
         borderRadius: 999,
         padding: "11px 18px",
         minHeight: 44,
@@ -57,13 +59,15 @@ export function TrainGhost({ children, onClick, disabled = false, style = {} }) 
   );
 }
 
-// One number with a plain label under it, separated by a hairline -
-// no card, no colour. Only ever fed real, computed values.
-export function TrainStat({ value, label, light = false }) {
+// One number with a plain label under it. The value can carry one of
+// Fuel's metric colours (deep teal / blue / amber). Only ever fed real,
+// computed values.
+export function TrainStat({ value, label, light = false, tone = null }) {
+  const tones = { sets: TRAIN.deep, reps: TRAIN.blue, rest: TRAIN.amber, volume: TRAIN.green };
   return (
     <div style={{ padding: "14px 0", minWidth: 0, overflow: "hidden" }}>
-      <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", color: light ? "#FFFFFF" : TRAIN.ink, whiteSpace: "nowrap" }}>{value}</div>
-      <div style={{ color: light ? "rgba(255,255,255,.82)" : TRAIN.muted, fontSize: 12.5, fontWeight: 500, marginTop: 2 }}>{label}</div>
+      <div style={{ fontFamily: BRAND.display, fontSize: 21, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", color: light ? "#FFFFFF" : tones[tone] || TRAIN.ink, whiteSpace: "nowrap" }}>{value}</div>
+      <div style={{ color: light ? "rgba(255,255,255,.82)" : TRAIN.muted, fontSize: 12.5, fontWeight: 500, marginTop: 2, lineHeight: 1.35 }}>{label}</div>
     </div>
   );
 }
@@ -74,8 +78,8 @@ export function TrainStat({ value, label, light = false }) {
 export function TrainField({ label, value, onChange, type = "text", textarea = false }) {
   const input = {
     width: "100%", minWidth: 0, boxSizing: "border-box",
-    background: TRAIN.surface, border: `1px solid ${TRAIN.lineStrong}`,
-    color: TRAIN.ink, borderRadius: 12, padding: "11px 12px",
+    background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`,
+    color: TRAIN.ink, borderRadius: 14, padding: "11px 12px",
     outline: "none", fontSize: 16, fontFamily: BRAND.sans,
   };
   return (

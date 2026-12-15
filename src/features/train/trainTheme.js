@@ -1,30 +1,38 @@
 import { BRAND } from "../../theme/tokens.js";
 
-// Train, Denis's final direction (2026-12-15): minimal, with the warmth
-// of the client Me screen he called the best thing in the app - cream
-// canvas, white grouped cards with hairline dividers, small soft pastel
-// tiles, grey uppercase group labels, generous spacing. Normal-size
-// buttons, small ticks. Green is Enhance-style bright turquoise-teal
-// at full strength (Denis, 2026-12-15: he likes their green and big
-// cards): ticks, today, thin progress/underlines, primary button,
-// plus big teal cards where they earn it - today's workout on Train
-// home and the finish-summary totals. Everything else stays cream,
-// white grouped cards and black type.
+// Train at Fuel quality (Denis, 2026-12-15: Fuel is the standard, Train
+// let him down). Same language as the Fuel meal cards he praised: cream
+// canvas, each exercise its own large white rounded card with a soft warm
+// border and shadow, a real image on the left, coloured key metrics like
+// Fuel's macros, sand chips, a deep-teal NEXT pill, a plain deep-teal
+// tick when done and a circular cream + when upcoming. Deep Forge teal
+// carries state and primary actions; the bright Enhance teal survives
+// only as a small progress accent. Colours read through the shared CSS
+// variables exactly like fuelTheme.js, so dark mode follows the app
+// instead of staying a hardcoded light island.
 // Presentation only: nothing here touches training data or logging logic.
 export const TRAIN = {
-  bg: "#F6F1E9", // cream canvas, like the Me screen
-  surface: "#FFFFFF", // grouped cards
-  ink: "#1C1917",
-  muted: "#7A7268",
-  faint: "#A79C8E",
-  hairline: "#EAE2D6",
-  lineStrong: "#DCD2C2",
-  tile: "#F3E9DC", // soft pastel icon tile
-  // Enhance bright turquoise-teal, full strength (see above).
+  bg: "var(--page)",
+  surface: "var(--card)",
+  surfaceSoft: "var(--card-soft)",
+  ink: "var(--ink)",
+  muted: "var(--ink-2)",
+  faint: "var(--ink-3)",
+  hairline: "var(--line)",
+  lineStrong: "var(--line-strong)",
+  chip: "var(--chip)",
+  tile: "var(--chip)",
+  deep: "var(--accent)",
+  deepInk: "var(--btn-ink)",
   teal: "#12B5B0",
+  green: "var(--green)",
+  blue: "var(--blue)",
+  amber: "var(--yellow)",
+  sand: "var(--violet)",
+  shadow: "0 10px 28px -18px rgba(60,45,30,.28)",
+  shadowSoft: "0 6px 20px -14px rgba(60,45,30,.22)",
 };
 
-// A Train screen: cream canvas, warm black type.
 export const trainPage = {
   background: TRAIN.bg,
   color: TRAIN.ink,
@@ -34,21 +42,26 @@ export const trainPage = {
   width: "100%",
 };
 
-// White grouped card on the cream canvas (Me-screen pattern): rows
-// inside are separated by hairlines, no border around each row.
-export const trainGroup = {
+// One exercise / workout card: its own large white card on the cream
+// canvas, Fuel MealRow proportions.
+export const trainCard = {
   background: TRAIN.surface,
   border: `1px solid ${TRAIN.hairline}`,
-  borderRadius: 18,
-  padding: "2px 16px",
+  borderRadius: 26,
+  boxShadow: TRAIN.shadowSoft,
+  padding: 14,
   boxSizing: "border-box",
   minWidth: 0,
 };
 
-export const trainCard = {
+// Grouped card, kept for stats strips and coach surfaces that genuinely
+// group rows; client exercises no longer share one slab.
+export const trainGroup = {
   background: TRAIN.surface,
   border: `1px solid ${TRAIN.hairline}`,
-  borderRadius: 18,
+  borderRadius: 24,
+  boxShadow: TRAIN.shadowSoft,
+  padding: "2px 16px",
   boxSizing: "border-box",
   minWidth: 0,
 };
@@ -69,7 +82,6 @@ export const trainSectionTitle = {
   marginBottom: 4,
 };
 
-// Grey uppercase group label (Warm-up / Main / Finisher), Me-screen style.
 export const trainLabel = {
   fontFamily: BRAND.sans,
   fontSize: 11,
@@ -79,19 +91,49 @@ export const trainLabel = {
   color: TRAIN.faint,
 };
 
-// Small tick: thin outline circle; done fills full-strength teal
-// with a white tick.
+// Sand chip, Fuel ingredient-chip proportions.
+export const trainChip = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  fontFamily: BRAND.sans,
+  fontSize: 11.5,
+  fontWeight: 600,
+  color: TRAIN.muted,
+  background: TRAIN.chip,
+  border: `1px solid ${TRAIN.hairline}`,
+  padding: "4px 9px",
+  borderRadius: 99,
+  lineHeight: 1.25,
+  maxWidth: "100%",
+};
+
+// Deep-teal NEXT pill, exactly Fuel's.
+export const trainNextPill = {
+  fontFamily: BRAND.sans,
+  fontSize: 10,
+  letterSpacing: ".1em",
+  textTransform: "uppercase",
+  padding: "4px 9px",
+  borderRadius: 99,
+  fontWeight: 700,
+  background: TRAIN.deep,
+  color: TRAIN.deepInk,
+  flexShrink: 0,
+};
+
+// Tick: outline circle that fills deep teal with a white tick when done.
 export const trainTick = (done) => ({
-  width: 22,
-  height: 22,
+  width: 26,
+  height: 26,
   borderRadius: "50%",
-  border: `1.5px solid ${done ? TRAIN.teal : TRAIN.lineStrong}`,
-  background: done ? TRAIN.teal : "transparent",
+  border: `1.5px solid ${done ? TRAIN.deep : TRAIN.lineStrong}`,
+  background: done ? TRAIN.deep : "transparent",
   color: done ? "#FFFFFF" : "transparent",
   display: "grid",
   placeItems: "center",
-  fontSize: 12,
-  fontWeight: 700,
+  fontSize: 13,
+  fontWeight: 800,
   lineHeight: 1,
   flexShrink: 0,
   boxSizing: "border-box",

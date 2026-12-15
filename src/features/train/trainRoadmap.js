@@ -22,6 +22,29 @@ export function prescriptionLine(ex = {}) {
   return parts.join(" · ");
 }
 
+
+// Coloured prescription metrics for the Fuel-style meta line:
+// sets in deep teal, load in ink, reps in blue, rest in amber - the
+// training equivalent of Fuel's protein/carbs/fat colours.
+export function prescriptionParts(ex = {}) {
+  const sets = ex.sets || [];
+  if (!sets.length) return [];
+  const timed = isTimedExercise(ex.name);
+  const parts = [{ text: `${sets.length} set${sets.length === 1 ? "" : "s"}`, tone: "sets" }];
+  const loads = sets.map((s) => fmtLoad(s.targetLoad, ex.loadType)).filter(Boolean);
+  const uniqLoads = [...new Set(loads)];
+  if (uniqLoads.length === 1) parts.push({ text: uniqLoads[0], tone: "load" });
+  else if (uniqLoads.length > 1) parts.push({ text: loads.join(", "), tone: "load" });
+  const reps = sets.map((s) => s.targetReps || "?");
+  if (reps.some((r) => r !== "?")) {
+    parts.push({ text: timed || reps.some((r) => /[a-z]/i.test(r)) ? reps.join(", ") : `${reps.join(", ")} reps`, tone: "reps" });
+  }
+  const rpes = [...new Set(sets.map((s) => s.targetRpe).filter(Boolean))];
+  if (rpes.length === 1) parts.push({ text: `RPE ${rpes[0]}`, tone: "rest" });
+  if (ex.rest) parts.push({ text: `rest ${ex.rest}`, tone: "rest" });
+  return parts;
+}
+
 // Section label for a block in the roadmap. Coach-named blocks win
 // (Warm-up / Main / Finisher / Core / Stretch); unnamed blocks derive
 // from their type so existing programs read sensibly with no migration.

@@ -5,8 +5,11 @@ import { BRAND } from "../../theme/tokens.js";
 import { inputStyle } from "../../components/ui/Field.jsx";
 import { swapOptions } from "../../lib/substitutes.js";
 import { TRAIN } from "./trainTheme.js";
+import { resolveExerciseThumb } from "../../lib/exerciseVideos.js";
+import { ExerciseVisual } from "./ExerciseVisual.jsx";
 
-const pill = { background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans };
+const pill = { background: TRAIN.chip, color: TRAIN.ink, border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans };
+const thumbPill = { ...pill, display: "inline-flex", alignItems: "center", gap: 9, padding: "5px 14px 5px 5px", minHeight: 44 };
 
 export function SwapExercise({ entry, library, programSubs, isCoach, open, onToggle, onPick }) {
   const [query, setQuery] = useState("");
@@ -14,7 +17,7 @@ export function SwapExercise({ entry, library, programSubs, isCoach, open, onTog
   const showSearch = isCoach || total > 6;
   return (
     <div>
-      <button onClick={() => { onToggle(); setQuery(""); }} style={{ background: TRAIN.surface, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, color: TRAIN.ink, fontWeight: 600, cursor: "pointer", fontSize: 14, padding: "10px 16px", minHeight: 44, fontFamily: BRAND.sans }}>{open ? "Cancel swap" : "⇄ Swap exercise"}</button>
+      <button onClick={() => { onToggle(); setQuery(""); }} style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, color: TRAIN.deep, fontWeight: 600, cursor: "pointer", fontSize: 14, padding: "10px 16px", minHeight: 44, fontFamily: BRAND.sans }}>{open ? "Cancel swap" : "⇄ Swap exercise"}</button>
       {open && (
         <div style={{ marginTop: 8 }}>
           {!isCoach && total === 0 ? (
@@ -22,13 +25,18 @@ export function SwapExercise({ entry, library, programSubs, isCoach, open, onTog
           ) : (
             <>
               {!isCoach && <div style={{ fontSize: 13.5, color: TRAIN.muted, marginBottom: 8 }}>Swaps your coach approved for {entry.name}:</div>}
-              {showSearch && <input placeholder={isCoach ? "Search any exercise..." : "Search swaps..."} value={query} onChange={(e) => setQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} />}
+              {showSearch && <input placeholder={isCoach ? "Search any exercise..." : "Search swaps..."} value={query} onChange={(e) => setQuery(e.target.value)} style={inputStyle({ background: TRAIN.chip, color: TRAIN.ink, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14 })} />}
             </>
           )}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
             {entry.substitutedName && <button onClick={() => onPick("")} style={pill}>Use original: {entry.name}</button>}
-            {options.map((n) => <button key={n} onClick={() => onPick(n)} style={{ ...pill, ...(entry.substitutedName === n ? { borderColor: TRAIN.ink, color: TRAIN.ink, fontWeight: 700 } : null) }}>{n}</button>)}
-            {isCoach && allowTyped && query.trim() && <button onClick={() => onPick(query.trim())} style={{ ...pill, background: TRAIN.ink, color: "#FFFFFF", border: `1px solid ${TRAIN.ink}` }}>Use “{query.trim()}”</button>}
+            {options.map((n) => (
+              <button key={n} onClick={() => onPick(n)} style={{ ...thumbPill, ...(entry.substitutedName === n ? { borderColor: TRAIN.ink, color: TRAIN.ink, fontWeight: 700 } : null) }}>
+                <ExerciseVisual name={n} thumb={resolveExerciseThumb({ name: n, library: Array.isArray(library) ? library : [] })} size={34} radius={10} />
+                {n}
+              </button>
+            ))}
+            {isCoach && allowTyped && query.trim() && <button onClick={() => onPick(query.trim())} style={{ ...pill, background: TRAIN.deep, color: TRAIN.deepInk, border: `1px solid ${TRAIN.deep}` }}>Use “{query.trim()}”</button>}
           </div>
         </div>
       )}
