@@ -14,6 +14,7 @@ import { cloneVersionWithNewIds } from "../nutrition-v2/nutritionV2Model.js";
 import { dayTypeFor } from "../nutrition-v2/fuelDayType.js";
 import { FUEL, fuelLbl, OUTCOME_MARK } from "../nutrition-v2/fuelTheme.js";
 import { BRAND } from "../../theme/tokens.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 const DAY_NUMS = [1, 2, 3, 4, 5, 6, 7];
 const DAY_SHORT = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun" };
@@ -352,10 +353,7 @@ export function CoachNutritionDashboard({ clients, selectClient, updateClient, o
 
   return (
     <div style={{ background: FUEL.bg, color: FUEL.text, fontFamily: "inherit", padding: 4, display: "flex", flexDirection: "column", gap: 18 }}>
-      <button onClick={onBack} style={{ background: "none", border: "none", color: FUEL.muted, fontSize: 12.5, fontWeight: 500, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", gap: 4, alignSelf: "flex-start" }}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        Tools
-      </button>
+      <BackButton onClick={onBack} style={{ alignSelf: "flex-start" }}>‹ Tools</BackButton>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: 14 }}>
         <div>
           <div style={fuelLbl}>Coach · Tools</div>

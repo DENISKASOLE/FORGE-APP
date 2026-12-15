@@ -13,6 +13,7 @@ import { compressImage } from "../../lib/compressImage.js";
 import { uploadClientPhoto, deleteClientPhoto, usePhotoUrl, isStoragePath } from "../../lib/storage.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
+import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 function PhotoImg({ photo, alt, style }) {
   const url = usePhotoUrl(photo?.image || photo?.url);
@@ -41,7 +42,7 @@ function CaptureModal({ onClose, onSave }) {
       <Card style={{ width: "100%", maxWidth: 460, maxHeight: "92dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500 }}>Add photos</div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
         <div style={{ color: BRAND.muted, fontSize: 13, marginBottom: 12 }}>Same light, same spot, arms relaxed. Skip any angle you don't have.</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, marginBottom: 14 }}>
@@ -77,7 +78,7 @@ function Viewer({ list, index, onClose, onNavigate, onDelete, onTag }) {
     <div style={{ ...modalBackdrop(), padding: 0 }} onTouchStart={(e) => setStartX(e.touches[0].clientX)} onTouchEnd={(e) => { if (startX !== null) { const dx = e.changedTouches[0].clientX - startX; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); } setStartX(null); }}>
       <div style={{ position: "absolute", top: 14, right: 14, zIndex: 2, display: "flex", gap: 8 }}>
         <Button variant="red" onClick={async () => { if (await confirmDialog("Delete this photo? This cannot be undone.", { danger: true, confirmLabel: "Delete" })) onDelete(photo.id); }}>Delete</Button>
-        <Button variant="ghost" onClick={onClose}>X</Button>
+        <CloseButton onClick={onClose} />
       </div>
       {index > 0 && arrow("left", -1, "‹")}
       {index < list.length - 1 && arrow("right", 1, "›")}

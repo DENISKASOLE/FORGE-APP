@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { BRAND } from "../../theme/tokens.js";
-import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
 import { getVideoThumb } from "../../lib/exerciseVideos.js";
 import { MuscleGroupTag, MovementPatternTag } from "./ExerciseTag.jsx";
 import { PlayBadge } from "./ExerciseVisual.jsx";
+import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 // Read-only exercise detail: the two taxonomy tags, primary muscle, and the
 // 3 coaching cues as a numbered list. Reuses Card/Button/modalBackdrop and
@@ -21,7 +21,7 @@ export function ExerciseDetailModal({ name, videoUrl, meta, onClose }) {
       <Card style={{ width: "100%", maxWidth: 440, maxHeight: "88dvh", overflow: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch" }}>
         <div style={{ position: "sticky", top: -18, zIndex: 2, background: "var(--card)", margin: "-18px -18px 12px", padding: "14px 18px 10px", borderRadius: "var(--radius-card) var(--radius-card) 0 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <div style={{ fontSize: 19, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
 
         {thumb && (

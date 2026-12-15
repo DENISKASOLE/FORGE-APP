@@ -10,6 +10,7 @@ import { uid } from "../../lib/uid.js";
 import { upsertTrainerData } from "../../lib/clientData.js";
 import { buildPdfDoc, downloadBlob, sharePdfBlob, safeFilename } from "../../lib/pdf.js";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
+import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 async function downloadTrialPDF(trial) {
   const sections = [
@@ -107,7 +108,7 @@ export function Trials({ user, onConvert }) {
                 <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>{openTrial.name}</div>
                 <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, marginTop: 2 }}>{openTrial.phone} · {openTrial.email}</div>
               </div>
-              <Button variant="ghost" onClick={() => setOpenTrial(null)}>X</Button>
+              <CloseButton onClick={() => setOpenTrial(null)} />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
               {Object.entries(openTrial).filter(([k]) => !["id", "savedAt"].includes(k)).map(([k, v]) => <Mini key={k} label={k.replace(/([A-Z])/g, " $1")} value={String(v || "-")} />)}

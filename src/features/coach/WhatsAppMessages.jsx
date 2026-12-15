@@ -13,6 +13,7 @@ import { updateClientRow } from "../../lib/cache.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { inputStyle } from "../../components/ui/Field.jsx";
 import { KINDS, buildQueue, mergedSettings, waLink, waNumber, DEFAULT_TEMPLATES } from "../../lib/whatsappQueue.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 const WA_GREEN = "#25D366";
 const kindLabel = Object.fromEntries(KINDS.map((k) => [k.kind, k.label]));
@@ -150,7 +151,7 @@ export function WhatsAppMessagesScreen({ trainerId, clients, onBack, updateClien
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <Button variant="ghost" onClick={showSettings ? () => setShowSettings(false) : onBack} style={{ padding: "8px 14px" }}>‹ Back</Button>
+        <BackButton onClick={showSettings ? () => setShowSettings(false) : onBack}>‹ Back</BackButton>
         {!showSettings && <Button variant="ghost" onClick={() => setShowSettings(true)} style={{ padding: "8px 14px" }}>Settings</Button>}
       </div>
       <div>

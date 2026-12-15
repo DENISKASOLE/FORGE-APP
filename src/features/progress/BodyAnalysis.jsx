@@ -11,6 +11,7 @@ import { isoDate } from "../../lib/dateUtils.js";
 import { upsertSection } from "../../lib/clientData.js";
 import { uploadClientFile, getSignedPhotoUrl, deleteClientPhoto } from "../../lib/storage.js";
 import { extractBodyAnalysis, bodyAnalysisMetric, MAX_BODY_ANALYSIS_BYTES } from "../../lib/ai.js";
+import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 // The metrics worth showing big at the top when the report has them - the
 // rest still render in the full list below, nothing extracted is hidden.
@@ -44,7 +45,7 @@ function UploadModal({ onClose, onSave }) {
       <Card style={{ width: "100%", maxWidth: 440, maxHeight: "90dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500 }}>Upload body analysis</div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
         <label style={{ display: "grid", placeItems: "center", minHeight: 120, background: BRAND.card2, border: `2px dashed ${BRAND.line}`, borderRadius: 14, marginBottom: 14, cursor: "pointer", color: file ? BRAND.text : BRAND.muted, fontWeight: 500, fontSize: 13, padding: 14, textAlign: "center" }}>
           {file ? file.name : "+ Choose a PDF report"}
@@ -80,7 +81,7 @@ function ReportDetail({ report, onClose }) {
             <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500 }}>{ex.reportType || "Body analysis"}</div>
             <div style={{ color: BRAND.muted, fontSize: 12 }}>{ex.testDate || report.date}</div>
           </div>
-          <Button variant="ghost" onClick={onClose}>X</Button>
+          <CloseButton onClick={onClose} />
         </div>
 
         {ex.summary && <div style={{ color: BRAND.text, fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>{ex.summary}</div>}

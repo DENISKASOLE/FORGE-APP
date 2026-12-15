@@ -4,6 +4,7 @@ import { Sheet } from "../../components/ui/Sheet.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { useFatSecretResults, getFoodServings, lookupBarcode } from "../../lib/fatsecret.js";
 import { mealChoices, foodEntry, addFoodEntry } from "./quickLogData.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 const inputS = { width: "100%", boxSizing: "border-box", height: 48, borderRadius: 14, border: `1px solid ${BRAND.line}`, background: BRAND.card2, color: BRAND.text, padding: "0 14px", fontSize: 16, fontFamily: "inherit" };
 const chip = (on) => ({ padding: "8px 12px", borderRadius: 12, border: `1px solid ${on ? BRAND.gold : BRAND.line}`, background: on ? "color-mix(in srgb, var(--accent) 12%, transparent)" : "transparent", color: on ? BRAND.gold : BRAND.text, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" });
@@ -81,7 +82,7 @@ function ServingStep({ client, updateClient, food, onDone, onBack, mealKey: fixe
           <button onClick={add} disabled={saving || !s} style={primary}>{saving ? "Saving…" : `Add to ${mealName}`}</button>
         </>
       )}
-      <button onClick={onBack} style={{ background: "none", border: "none", color: BRAND.muted, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Back</button>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
     </div>
   );
 }

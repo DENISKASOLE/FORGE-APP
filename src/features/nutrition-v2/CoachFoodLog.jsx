@@ -36,7 +36,7 @@ function MealPhoto({ path, alt }) {
         <div onClick={() => setOpen(false)} role="dialog" aria-label="Meal photo"
           style={{ position: "fixed", inset: 0, zIndex: 2000, background: "rgba(0,0,0,.92)", display: "grid", placeItems: "center", padding: 16, cursor: "zoom-out" }}>
           <img src={url} alt={alt} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 12 }} />
-          <div style={{ position: "fixed", top: 16, right: 18, color: "#fff", fontSize: 28, lineHeight: 1 }}>×</div>
+          <div aria-hidden="true" style={{ position: "fixed", top: "calc(16px + env(safe-area-inset-top))", right: 18, width: 44, height: 44, borderRadius: "50%", background: "rgba(20,20,22,.72)", border: "1px solid rgba(255,255,255,.35)", color: "#fff", fontSize: 20, lineHeight: 1, display: "grid", placeItems: "center" }}>✕</div>
         </div>, document.body)}
     </>
   );

@@ -13,6 +13,7 @@ import { DAYS } from "../../lib/dateUtils.js";
 import { timeLabel } from "../../lib/clientData.js";
 import { usePhotoUrl } from "../../lib/storage.js";
 import { inkOn } from "../../lib/colorUtils.js";
+import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 export function ScheduledView({ clients, selectClient }) {
   const isMobile = useIsMobile(520);
@@ -237,7 +238,7 @@ export function ClientSettingsModal({ client, onClose }) {
       <Card style={{ width: "100%", maxWidth: 460, padding: 0, overflow: "hidden" }}>
         <div style={{ padding: "16px 18px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 800, letterSpacing: "-0.4px", color: BRAND.text }}>Settings</div>
-          <button onClick={onClose} style={{ width: 28, height: 28, borderRadius: 8, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, color: BRAND.muted, cursor: "pointer", fontSize: 14, display: "grid", placeItems: "center" }}>&times;</button>
+          <CloseButton onClick={onClose} />
         </div>
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
           <SettingsGroup label="Account">

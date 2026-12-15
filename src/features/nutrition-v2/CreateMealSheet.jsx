@@ -5,6 +5,7 @@ import { useFatSecretResults } from "../../lib/fatsecret.js";
 import { FatSecretResultRow, FatSecretGroupLabel, FatSecretServingSheet } from "./FatSecretSearch.jsx";
 import { NT, MACRO_COLORS } from "./nutritionV2Theme.js";
 import { MacroBarRow } from "./NutritionRing.jsx";
+import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 const MEAL_TYPE_LABELS = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack", any: "Anytime" };
 const STEP_UNITS = new Set(["g", "ml"]); // these step by 10; anything else (piece, a FatSecret serving label) steps by 1
@@ -61,9 +62,7 @@ export function CreateMealSheet({ foods, onClose, onSave }) {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: NT.bg, display: "flex", flexDirection: "column" }}>
       <div style={{ flexShrink: 0, padding: "18px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${NT.line}` }}>
-        <button onClick={onClose} aria-label="Cancel" style={{ width: 32, height: 32, border: "none", background: "transparent", color: NT.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-        </button>
+        <CloseButton onClick={onClose} label="Cancel" />
         <span style={{ fontFamily: NT.display, fontSize: 16.5, fontWeight: 560, color: NT.text }}>Build a meal</span>
         <button onClick={save} style={{ background: "none", border: "none", color: NT.accent, fontFamily: NT.sans, fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "6px 2px" }}>Save</button>
       </div>

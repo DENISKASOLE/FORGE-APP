@@ -64,7 +64,7 @@ function FreeMealLog({ client, updateClient, meal, dateISO, entries, dateMarks, 
   return (
     <div ref={swipeRef} className="fx-push" style={{ width: "100%", minWidth: 0, maxWidth: "100%", color: FUEL.text, fontFamily: BRAND.sans, display: "flex", flexDirection: "column", padding: "2px 0 16px" }}>
       <div style={{ display: "grid", gridTemplateColumns: "40px 1fr 40px", alignItems: "center" }}>
-        <button onClick={onBack} aria-label="Back" style={{ width: 40, height: 40, borderRadius: 99, background: FUEL.card2, border: `1px solid ${FUEL.line}`, display: "grid", placeItems: "center", cursor: "pointer", color: FUEL.text }}><Chevron dir="left" /></button>
+        <button onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: `1px solid var(--line-strong)`, boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", display: "grid", placeItems: "center", cursor: "pointer", color: "var(--accent)", flexShrink: 0 }}><Chevron dir="left" /></button>
         <div style={{ textAlign: "center" }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 600, letterSpacing: "-0.02em" }}>{cap(meal.name)}</div>
           <div style={{ fontSize: 12, fontWeight: 600, color: FUEL.red }}>{dateLabel}</div>
@@ -171,7 +171,7 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
   return (
     <div ref={swipeRef} className="fx-push" style={{ width: "100%", minWidth: 0, maxWidth: "100%", color: FUEL.text, fontFamily: BRAND.sans, display: "flex", flexDirection: "column", padding: "2px 0 16px" }}>
       <div style={{ display: "grid", gridTemplateColumns: "40px 1fr 40px", alignItems: "center" }}>
-        <button onClick={onBack} aria-label="Back" style={{ width: 40, height: 40, borderRadius: 99, background: FUEL.card2, border: `1px solid ${FUEL.line}`, display: "grid", placeItems: "center", cursor: "pointer", color: FUEL.text }}><Chevron dir="left" color={FUEL.text} /></button>
+        <button onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: `1px solid var(--line-strong)`, boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", display: "grid", placeItems: "center", cursor: "pointer", color: "var(--accent)", flexShrink: 0 }}><Chevron dir="left" /></button>
         <div style={{ textAlign: "center" }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 600, letterSpacing: "-0.02em" }}>{cap(meal.name)}</div>
           <div style={{ fontSize: 12, fontWeight: 600, color: FUEL.red }}>{dateLabel} · {meal.time}</div>

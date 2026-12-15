@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 // Client-only "Delete my account" (Nov 19 2026). Full screen, explains what
 // goes, and needs the word DELETE typed to enable the button. Progress photos
@@ -45,7 +46,7 @@ export function DeleteAccountScreen({ client, onClose }) {
     <div className="fx-push" style={{ position: "fixed", inset: 0, zIndex: 1300, background: "var(--page)", color: BRAND.text, overflowY: "auto",
       padding: "calc(env(safe-area-inset-top) + 14px) 24px calc(env(safe-area-inset-bottom) + 28px)", boxSizing: "border-box", fontFamily: BRAND.sans }}>
       <div style={{ maxWidth: 460, margin: "0 auto" }}>
-        <button onClick={onClose} disabled={busy} style={{ background: "none", border: "none", padding: "6px 0", color: BRAND.muted, fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>‹ Back</button>
+        <BackButton onClick={onClose} disabled={busy} />
         <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em", marginTop: 18 }}>Delete my account</div>
         <div style={{ fontSize: 15, lineHeight: 1.55, color: BRAND.muted, marginTop: 10 }}>
           This permanently deletes your Forge account and everything in it. It can't be undone, and your coach won't be able to get it back.

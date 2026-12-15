@@ -9,6 +9,7 @@ import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { moneyAED, upsertSection, upsertTrainerData } from "../../lib/clientData.js";
 import { isoDate } from "../../lib/dateUtils.js";
 import { uid } from "../../lib/uid.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 async function loadPackageCatalog(trainerId) {
   const { data, error } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "package_catalog").maybeSingle();
@@ -129,7 +130,7 @@ export function PackageDesigner({ user, clients, updateClient, onBack }) {
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <Button variant="ghost" onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px" }}>‹ Back</Button>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Packages</div>
