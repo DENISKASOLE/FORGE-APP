@@ -186,6 +186,7 @@ describe("train redesign smoke", () => {
     const week = program.weeks[0];
     const workout = week.workouts[0];
     const session = startSession(program, week, workout);
+    session.startedAt = new Date(Date.now() - 754 * 1000).toISOString();
     session.entries[0].sets[0] = { ...session.entries[0].sets[0], duration: "3 min", done: true };
     session.entries[1].sets[0] = { ...session.entries[1].sets[0], load: "60", reps: "8", rpe: "8", done: true };
     const client = { id: "c1", name: "DENIS", trainer_id: null };
@@ -200,7 +201,19 @@ describe("train redesign smoke", () => {
     expect(html).toContain("8, 8, 8 reps");
     expect(html).toContain("Next");
     expect(html).toContain("Technique cues");
-    expect(html).toContain("next: set 2");
+    // No rest timer in the logger (Denis, 2026-12-15): no pinned bar,
+    // no countdown controls, no next-set line. The elapsed whole-session
+    // clock up top stays, and rest stays as prescription info only.
+    expect(html).toContain("12:34");
+    expect(html).toContain("rest 90s");
+    expect(html).not.toContain("next: set");
+    expect(html).not.toContain("superset round");
+    expect(html).not.toContain("rest paused");
+    expect(html).not.toContain("Close rest timer");
+    expect(html).not.toContain("Start rest");
+    expect(html).not.toContain("Pause rest");
+    expect(html).not.toContain("seconds less rest");
+    expect(html).not.toContain("seconds more rest");
     expect(html).toContain("Coach:");
     expect(html).toContain("Pause on the chest.");
     expect(html).toContain("+ Add set");
