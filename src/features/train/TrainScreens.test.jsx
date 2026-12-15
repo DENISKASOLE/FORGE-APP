@@ -163,6 +163,8 @@ describe("train redesign smoke", () => {
     const withVideo = renderToString(<ExerciseVisual name="Russian Twist" thumb={thumb} size={80} />);
     expect(withVideo).toContain('data-testid="yt-play-badge"');
     expect(withVideo).toContain("background:#FF0000");
+    // Very small on a standard 80px card (Denis: "make it very small").
+    expect(withVideo).toContain("width:16px;height:11px");
     expect(withVideo).toContain('fill="#FFFFFF"');
     const noVideo = renderToString(<ExerciseVisual name="Plank" size={80} />);
     expect(noVideo).not.toContain("yt-play-badge");

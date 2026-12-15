@@ -356,7 +356,7 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
             {open && <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 8, marginTop: 8 }}>
               <label><div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, marginBottom: 3 }}>Coach note (client sees this)</div><input value={ex.note || ""} onChange={(e) => patchEx(ei, { note: e.target.value })} placeholder="Cue, setup, intent..." style={inputStyle()} /></label>
               <label><div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, marginBottom: 3 }}>Video link</div><input value={ex.videoUrl || ""} onChange={(e) => patchEx(ei, { videoUrl: e.target.value })} placeholder="https://..." style={inputStyle()} />
-                {getVideoThumb(ex.videoUrl) && (() => { const t = getVideoThumb(ex.videoUrl); return <button onClick={() => setPlayingVideo({ videoId: t.videoId, title: ex.name })} style={{ padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-block", position: "relative", marginTop: 8 }}><img src={t.thumb} alt="Exercise video" style={{ width: 140, height: 79, objectFit: "cover", borderRadius: BRAND.radiusControl, border: `${BRAND.hairline} solid ${BRAND.line}` }} /><div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><PlayBadge width={36} /></div></button>; })()}
+                {getVideoThumb(ex.videoUrl) && (() => { const t = getVideoThumb(ex.videoUrl); return <button onClick={() => setPlayingVideo({ videoId: t.videoId, title: ex.name })} style={{ padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-block", position: "relative", marginTop: 8 }}><img src={t.thumb} alt="Exercise video" style={{ width: 140, height: 79, objectFit: "cover", borderRadius: BRAND.radiusControl, border: `${BRAND.hairline} solid ${BRAND.line}` }} /><div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><PlayBadge width={24} /></div></button>; })()}
               </label>
             </div>}
             {open && (() => {
@@ -1251,7 +1251,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
               <button onClick={() => setPlayingVideo({ videoId: thumb.videoId, title: name })} aria-label={`Watch ${name} video`}
                 style={{ width: "100%", height: 200, padding: 0, border: `1px solid ${TRAIN.hairline}`, borderRadius: 12, overflow: "hidden", cursor: "pointer", position: "relative", background: TRAIN.tile, display: "block", marginTop: 14 }}>
                 <img src={thumb.thumb} alt="" referrerPolicy="no-referrer" onError={(e) => { const fb = thumb.thumbs?.[1]; if (fb && e.currentTarget.src !== fb) e.currentTarget.src = fb; }} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><PlayBadge width={64} /></span>
+                <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><PlayBadge width={40} /></span>
               </button>
             )}
             <div style={{ marginTop: 14 }}>
