@@ -28,7 +28,7 @@ import { loadCustomExerciseLibrary, setCachedCustomExerciseLibrary } from "../..
 import { useCustomExerciseLibrary } from "./useCustomExerciseLibrary.js";
 import { GOAL_OPTIONS } from "../../lib/constants.js";
 import {
-  fmtLoad, fmtSetTarget, fmtExerciseSummary, blockTitle, exerciseTag, parseSeconds, fmtClock,
+  fmtLoad, fmtSetTarget, fmtExerciseSummary, blockTitle, exerciseTag, fmtClock,
   emptyTrainingLogs, startSession, sessionForWorkout, upsertSessionInLogs, setScoreV2, fmtLoggedSet,
   suggestProgression, suggestPlateauBump, lastSessionSetsFor, lastNSessionSetsFor, bestSetFor, exerciseHistoryV2, sessionStatsV2, detectSessionPBs, groupSessionSteps,
 } from "../../lib/trainingLogs.js";
@@ -598,7 +598,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const [swapName, setSwapName] = useState("");
   const [swapQuery, setSwapQuery] = useState("");
   const [swapQueue, setSwapQueue] = useState([]);
-  const [rest, setRest] = useState(null); // { until, total, pausedLeft }
   const [finished, setFinished] = useState(() => (session.status === "completed" && !editing ? session : null));
   const [showFinishDetails, setShowFinishDetails] = useState(false);
   const [rpePickerFor, setRpePickerFor] = useState(null);
@@ -634,12 +633,12 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const next = nextSteps.findIndex((s, i) => i > stepIdx && !stepDone(s));
     if (next !== -1) setOpenIdx(next);
   }
-  function toggleDone(entry, si, opts = {}) {
+  function toggleDone(entry, si) {
     const meta = exById[entry.exerciseId];
     const target = meta?.ex.sets[si];
     const timed = isTimedExercise(entry.substitutedName || entry.name);
     const s = paddedSets(entry, si)[si];
-    if (s.done) { patchSet(entry.id, si, { done: false }); setRest(null); return; }
+    if (s.done) { patchSet(entry.id, si, { done: false }); return; }
     const patch = { done: true };
     const lastSets = lastSessionSetsFor(logsBefore, entry.substitutedName || entry.name);
     const prev = lastSets[si] || {};
@@ -647,10 +646,9 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     else { if (!s.reps) patch.reps = prev.reps || cleanReps(target?.targetReps) || ""; if (!s.load && (meta?.ex.loadType || "kg") === "kg") patch.load = prev.load || target?.targetLoad || ""; }
     const nextEntries = session.entries.map((e) => (e.id === entry.id ? { ...e, sets: paddedSets(e, si).map((x, i) => (i === si ? { ...x, ...patch } : x)) } : e));
     onUpdate({ ...session, entries: nextEntries });
-    if (opts.startRest !== false) {
-      const restSec = parseSeconds(meta?.ex.rest || "");
-      if (restSec > 0) setRest({ until: Date.now() + restSec * 1000, total: restSec, pausedLeft: null });
-    }
+    // No rest timer in the logger (Denis, 2026-12-15): ticking a set
+    // never starts a countdown. The elapsed session clock up top stays,
+    // and "rest 90s" remains as prescription info in the meta line.
     // Single exercise finished: collapse it and open the next one.
     const stepIdx = steps.findIndex((st) => stepEntries(st).some((e) => e.id === entry.id));
     if (stepIdx !== -1 && steps[stepIdx].type === "single") {
@@ -711,22 +709,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     setMenuFor(null);
   }
   function handleExit() { if (session.startedAt && session.status !== "completed") { const e = Math.round((Date.now() - new Date(session.startedAt)) / 1000); onUpdate({ ...session, startedAt: null, elapsedSec: e }); } onExit(); }
-  const restLeft = rest ? (rest.pausedLeft != null ? rest.pausedLeft : Math.ceil((rest.until - Date.now()) / 1000)) : 0;
-  if (rest && rest.pausedLeft == null && restLeft <= 0) setTimeout(() => setRest(null), 0);
-  function adjustRest(delta) {
-    if (rest && restLeft > 0) {
-      const nl = Math.max(5, restLeft + delta);
-      setRest({ until: Date.now() + nl * 1000, total: Math.max(rest.total, nl), pausedLeft: rest.pausedLeft != null ? nl : null });
-    } else {
-      const base = Math.max(15, restTotal + delta);
-      setRest({ until: Date.now() + base * 1000, total: base, pausedLeft: null });
-    }
-  }
-  function toggleRestPause() {
-    if (!rest) { setRest({ until: Date.now() + restTotal * 1000, total: restTotal, pausedLeft: null }); return; }
-    if (rest.pausedLeft != null) setRest({ ...rest, until: Date.now() + rest.pausedLeft * 1000, pausedLeft: null });
-    else setRest({ ...rest, pausedLeft: Math.max(0, restLeft) });
-  }
   const sessionRef = useRef(session); sessionRef.current = session;
   useEffect(() => () => { const sn = sessionRef.current; if (sn && sn.startedAt && sn.status !== "completed") { const e = Math.round((Date.now() - new Date(sn.startedAt)) / 1000); onUpdate({ ...sn, startedAt: null, elapsedSec: e }); } }, []);
   useEffect(() => {
@@ -740,8 +722,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const stats = sessionStatsV2(session);
   const openStep = steps[open];
   const openEntry = openStep && openStep.type === "single" ? openStep.entry : null;
-  const openMeta = openEntry ? exById[openEntry.exerciseId] : null;
-  const openEx = openMeta?.ex || {};
   const openName = openEntry ? (openEntry.substitutedName || openEntry.name) : "";
   const openTimed = isTimedExercise(openName);
   const openLastSets = openEntry ? lastSessionSetsFor(logsBefore, openName) : [];
@@ -749,7 +729,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const openProg = openEntry ? (suggestPlateauBump(logsBefore, openName) || suggestProgression(openLastSets)) : null;
   const aiProg = useProgressionSuggestion(openName, openProg, openExMeta, openLastSets, openTimed);
   const displayProg = aiProg ? { ...openProg, ai: aiProg } : openProg;
-  const restTotal = (rest?.total) || parseSeconds(openEx.rest || "") || 120;
 
   function thumbFor(entry) {
     const name = entry.substitutedName || entry.name;
@@ -1005,13 +984,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   );
   if (!total) return <div style={{ ...trainPage, padding: "20px 0" }}><div style={{ color: TRAIN.muted }}>No exercises in this session.</div>{swapPanel && <div style={{ marginTop: 14 }}>{swapPanel}</div>}<div style={{ marginTop: 14 }}><TrainGhost onClick={handleExit}>Exit</TrainGhost></div></div>;
 
-  // Next set the rest bar counts down to, from the open exercise.
-  const nextSetIdx = openEntry ? openEntry.sets.findIndex((x) => !x.done) : -1;
-  const nextUp = openStep?.type === "superset"
-    ? "superset round"
-    : nextSetIdx >= 0
-      ? `next: set ${nextSetIdx + 1}${openEx.sets?.[nextSetIdx]?.targetLoad ? ` · ${openEx.sets[nextSetIdx].targetLoad}kg` : ""}${openEx.sets?.[nextSetIdx]?.targetReps ? `×${openEx.sets[nextSetIdx].targetReps}` : ""}`
-      : "exercise complete";
   const setsDoneCount = session.entries.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
   const setsTotalCount = session.entries.reduce((n, e) => n + e.sets.length, 0);
   const sheetEntry = sheetEntryId ? session.entries.find((e) => e.id === sheetEntryId) : null;
@@ -1211,28 +1183,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           )}
         </div>
       )}
-      {/* Rest timer pinned to the bottom of the workout (HubFit copy). */}
-      <div style={{ position: "sticky", bottom: "calc(84px + env(safe-area-inset-bottom, 0px))", zIndex: 30, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 24, boxShadow: TRAIN.shadow, padding: "12px 16px 14px", marginTop: 14, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", color: TRAIN.ink, minWidth: 50 }}>
-            {rest && restLeft > 0 ? fmtClock(restLeft) : fmtClock(restTotal)}
-          </div>
-          <div style={{ flex: 1, minWidth: 0, color: TRAIN.muted, fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {rest && restLeft > 0 && rest.pausedLeft != null ? "rest paused" : nextUp}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
-            <button aria-label="30 seconds less rest" onClick={() => adjustRest(-30)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, cursor: "pointer", minWidth: 33, minHeight: 44, fontFamily: BRAND.sans }}>−</button>
-            <button aria-label="30 seconds more rest" onClick={() => adjustRest(30)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, cursor: "pointer", minWidth: 33, minHeight: 44, fontFamily: BRAND.sans }}>+</button>
-            <button aria-label={rest && rest.pausedLeft == null && restLeft > 0 ? "Pause rest" : "Start rest"} onClick={toggleRestPause} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 14, fontWeight: 700, cursor: "pointer", minWidth: 33, minHeight: 44, fontFamily: BRAND.sans }}>
-              {rest && rest.pausedLeft == null && restLeft > 0 ? "❚❚" : "▶"}
-            </button>
-            <button aria-label="Close rest timer" onClick={() => setRest(null)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 16, cursor: "pointer", minWidth: 33, minHeight: 44, fontFamily: BRAND.sans }}>✕</button>
-          </div>
-        </div>
-        <div style={{ height: 4, borderRadius: 99, background: TRAIN.hairline, overflow: "hidden", marginTop: 8 }}>
-          <div style={{ height: "100%", borderRadius: 99, width: `${rest && restLeft > 0 ? Math.max(0, Math.min(1, restLeft / rest.total)) * 100 : 100}%`, background: TRAIN.deep, transition: "width .5s linear" }} />
-        </div>
-      </div>
     </div>
     {sheetEntry && (() => {
       const name = sheetEntry.substitutedName || sheetEntry.name;

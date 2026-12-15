@@ -44,9 +44,9 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
   function selectTab(i) { setActiveIdx(i); setJustCompleted(false); setSubFor(null); }
   function handleToggleDone(en, si) {
     const marking = !en.sets[si]?.done;
-    // Rest only after the last exercise of the round (ticking B), never
-    // between A and B. Ticking A flips straight to B.
-    toggleDone(en, si, { startRest: active === group.length - 1 });
+    // No rest countdown (Denis, 2026-12-15): ticking A flips straight
+    // to B, ticking B flips back to A for the next round.
+    toggleDone(en, si);
     setJustCompleted(marking);
     if (marking) {
       const simulated = group.map((g) => (g.id === en.id
