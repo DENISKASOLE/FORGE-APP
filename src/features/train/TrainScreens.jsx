@@ -34,6 +34,7 @@ import {
   newSet, newExercise, newBlock, newWorkout, newProgWeek, newProgram, cloneWithNewIds,
   DOW_LETTER, DOW_LABEL, programStart, dayDate, restNoteFor, weekDayMap, workoutForDay,
   unassignedWorkouts, normalizeProgramDays, buildProgramDays, currentProgramWeek,
+  programTiming, programNameForClient, programDisplayName,
   exerciseCountOf, findPrescribedExercise, spliceProgramFromWeek,
 } from "../../lib/programModel.js";
 import { EXERCISE_LIBRARY } from "./exerciseLibraryData.js";
@@ -450,7 +451,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
   }, [trainerId]);
   async function loadTemplate(t) {
     const copy = cloneWithNewIds(t.program);
-    const incoming = { ...copy, id: uid(), name: p.name || copy.name, templateId: t.id };
+    const incoming = { ...copy, id: uid(), name: programNameForClient(p.name || copy.name, client.name), templateId: t.id };
     if (hadExistingProgram) {
       const spliced = await askStartWeekAndSplice(p, incoming, `Load "${t.name}"?`);
       if (!spliced) return;
@@ -1282,6 +1283,15 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   const done = training.filter((d) => d.state === "completed").length;
   const todayISO = isoDate(new Date());
   const todayDay = weekDaysList.find((d) => d.dateISO === todayISO) || null;
+  const timing = programTiming(program);
+  const isFirstWeek = week.weekNum === program.weeks[0]?.weekNum;
+  const isFinalWeek = week.weekNum === program.weeks[program.weeks.length - 1]?.weekNum;
+  const programEnded = timing.phase === "ended" && isFinalWeek;
+  const programUpcoming = timing.phase === "upcoming" && isFirstWeek;
+  const catchUpDay = programEnded
+    ? training.find((d) => d.state === "in_progress") || training.find((d) => d.state !== "completed") || training[training.length - 1] || null
+    : null;
+  const firstWorkoutDay = programUpcoming ? training[0] || null : null;
   const today = weekDaysList.filter((d) => d.dateISO === todayISO);
   // Rest days show in the week strip only, not in Coming up (Denis, Nov 20).
   const upcoming = weekDaysList.filter((d) => d.dateISO > todayISO && !d.isRest);
@@ -1289,7 +1299,7 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   // Week numbers, from real logged sessions only - nothing invented.
   const weekVolume = training.filter((d) => d.state === "completed" && d.session).reduce((t, d) => t + sessionStatsV2(d.session).volume, 0);
   const weekSets = training.filter((d) => d.state === "completed" && d.session).reduce((t, d) => t + sessionStatsV2(d.session).setsDone, 0);
-  const weekTiles = [{ value: `${done}/${training.length}`, label: "Sessions this week" }];
+  const weekTiles = [{ value: `${done}/${training.length}`, label: programEnded ? "Sessions in final week" : programUpcoming ? "Sessions in week 1" : "Sessions this week" }];
   if (weekVolume > 0) weekTiles.push({ value: `${weekVolume.toLocaleString()} kg`, label: "Volume lifted", accent: true });
   if (weekSets > 0) weekTiles.push({ value: String(weekSets), label: "Sets done" });
   if (weekTiles.length < 3) weekTiles.push({ value: String(training.reduce((t, d) => t + exerciseCountOf(d.workout), 0)), label: "Exercises planned" });
@@ -1375,7 +1385,43 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
         })}
       </div>
 
-      {todayDay && !todayDay.isRest ? (
+      {programEnded ? (
+        <div style={{ background: TRAIN.teal, borderRadius: 24, padding: "22px 20px", boxSizing: "border-box", minWidth: 0 }}>
+          <div style={{ ...trainLabel, color: "rgba(255,255,255,.78)" }}>
+            Program complete · Week {week.weekNum} of {program.weeks.length}
+          </div>
+          <div style={{ ...trainTitle, fontSize: 30, marginTop: 6, color: "#FFFFFF" }}>
+            {catchUpDay && catchUpDay.state !== "completed" ? "Finish your final week" : "Block complete"}
+          </div>
+          <div style={{ color: "rgba(255,255,255,.88)", fontSize: 14.5, lineHeight: 1.55, marginTop: 6 }}>
+            {catchUpDay && catchUpDay.state !== "completed"
+              ? `${catchUpDay.workout.name} is still open from ${catchUpDay.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. You can catch it up here.`
+              : `Your final week ended ${timing.endDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. Your coach will set your next block.`}
+          </div>
+          {catchUpDay && (
+            <div style={{ marginTop: 18 }}>
+              <TrainPrimary style={{ background: "#FFFFFF", color: TRAIN.teal, border: "1px solid #FFFFFF" }} onClick={() => (catchUpDay.state === "completed" ? onOpen(catchUpDay) : (onStartDay ? onStartDay(catchUpDay) : onOpen(catchUpDay)))}>
+                {catchUpDay.state === "completed" ? "Review final workout" : catchUpDay.state === "in_progress" ? "Resume final workout" : "Catch up final workout"}
+              </TrainPrimary>
+            </div>
+          )}
+        </div>
+      ) : programUpcoming ? (
+        <div style={{ background: TRAIN.teal, borderRadius: 24, padding: "22px 20px", boxSizing: "border-box", minWidth: 0 }}>
+          <div style={{ ...trainLabel, color: "rgba(255,255,255,.78)" }}>
+            Starts {timing.startDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+          </div>
+          <div style={{ ...trainTitle, fontSize: 30, marginTop: 6, color: "#FFFFFF" }}>{firstWorkoutDay ? firstWorkoutDay.workout.name : "Your next block"}</div>
+          <div style={{ color: "rgba(255,255,255,.88)", fontSize: 14.5, lineHeight: 1.55, marginTop: 6 }}>
+            Week 1 of {program.weeks.length}{firstWorkoutDay ? ` · ${exerciseCountOf(firstWorkoutDay.workout)} exercises` : ""}. Preview it now, then start when the week opens.
+          </div>
+          {firstWorkoutDay && (
+            <div style={{ marginTop: 18 }}>
+              <TrainPrimary style={{ background: "#FFFFFF", color: TRAIN.teal, border: "1px solid #FFFFFF" }} onClick={() => onOpen(firstWorkoutDay)}>Preview first workout</TrainPrimary>
+            </div>
+          )}
+        </div>
+      ) : todayDay && !todayDay.isRest ? (
         <div style={{ background: TRAIN.teal, borderRadius: 24, padding: "22px 20px", boxSizing: "border-box", minWidth: 0 }}>
           <div style={{ ...trainLabel, color: "rgba(255,255,255,.78)" }}>
             {todayDay.state === "completed" ? "Done today" : todayDay.state === "in_progress" ? "Workout in progress" : "Today"} · {todayDay.date.toLocaleDateString("en-GB", { weekday: "long" })}
@@ -1442,8 +1488,8 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
       )}
 
       {focusLine}
-      {upcoming.length > 0 && <DaySection title="Coming up" days={upcoming} onOpen={onOpen} />}
-      {past.length > 0 && <DaySection title="Earlier this week" days={past} onOpen={onOpen} />}
+      {upcoming.length > 0 && <DaySection title={programUpcoming ? "Week 1" : "Coming up"} days={upcoming} onOpen={onOpen} />}
+      {past.length > 0 && <DaySection title={programEnded ? "Final week" : "Earlier this week"} days={past} onOpen={onOpen} catchUp={programEnded} />}
       <div>
         <div style={{ ...trainLabel, marginBottom: 8, paddingLeft: 4 }}>Your program</div>
         <div style={{ ...trainGroup, padding: "2px 16px" }}>{weekChips}</div>
@@ -1451,7 +1497,7 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
     </div>
   );
 }
-export function DaySection({ title, days, onOpen }) {
+export function DaySection({ title, days, onOpen, catchUp = false }) {
   return (
     <div style={{ minWidth: 0 }}>
       <div style={{ ...trainLabel, marginBottom: 8, paddingLeft: 4 }}>{title}</div>
@@ -1477,7 +1523,9 @@ export function DaySection({ title, days, onOpen }) {
               {d.state === "today" && <span style={{ color: TRAIN.ink, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>Start ›</span>}
               {d.state === "in_progress" && <span style={{ color: TRAIN.ink, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>Resume ›</span>}
               {d.state === "completed" && <span style={trainTick(true)}>✓</span>}
-              {d.state === "missed" && <span style={{ color: TRAIN.faint, fontSize: 13, fontWeight: 500, flexShrink: 0 }}>Missed</span>}
+              {d.state === "missed" && (catchUp
+                ? <span style={{ color: TRAIN.teal, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>Catch up ›</span>
+                : <span style={{ color: TRAIN.faint, fontSize: 13, fontWeight: 500, flexShrink: 0 }}>Missed</span>)}
             </button>
           );
         })}
@@ -1738,7 +1786,15 @@ export function ProgramTab({ client, updateClient, isCoach }) {
     return <WorkoutSession isCoach={isCoach} updateClient={updateClient} client={client} program={program} week={liveWeek} workout={liveWorkout} session={live} logsBefore={logsBefore} onUpdate={updateLive} onFinish={() => { setLive(null); setOpenKey(null); }} onExit={() => setLive(null)} editing={live.status === "completed"} />;
   }
   const openDay = openKey ? days.find((d) => d.key === openKey) : null;
-  const todayISO = isoDate(new Date());
+  const timing = programTiming(program);
+  const finalWeekNum = program?.weeks?.[program.weeks.length - 1]?.weekNum;
+  const canStartOpenDay = !!openDay && !openDay.isRest && (
+    isCoach
+    || (openDay.dateISO >= isoDate(startOfWeek(new Date())) && openDay.dateISO <= isoDate(addDays(startOfWeek(new Date()), 6)))
+    // After the block ends, the final week stays open for catch-up instead
+    // of locking unfinished sessions behind a dead calendar state.
+    || (timing.phase === "ended" && openDay.weekNum === finalWeekNum)
+  );
   const modeToggle = program && !openDay ? (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
       <div style={{ color: isCoach ? BRAND.muted : TRAIN.muted, fontSize: 13.5, fontWeight: 600 }}>
@@ -1756,7 +1812,7 @@ export function ProgramTab({ client, updateClient, isCoach }) {
       {!isCoach && program && !openDay ? (
         <div>
           <div style={{ ...trainTitle, fontSize: 30 }}>Train</div>
-          <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 4 }}>{program.name || `${client.name}'s Program`}{program.goal ? ` · ${program.goal}` : ""}</div>
+          <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 4 }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>
         </div>
       ) : !isCoach && !program ? (
         <div style={{ ...trainTitle, fontSize: 30 }}>Train</div>
@@ -1779,7 +1835,7 @@ export function ProgramTab({ client, updateClient, isCoach }) {
       {program && openDay && (
         openDay.state === "completed"
           ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => setOpenKey(null)} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
-          : <DayDetail day={openDay} onBack={() => setOpenKey(null)} onStart={startOrContinue} canStart={!openDay.isRest && (isCoach || (openDay.dateISO >= isoDate(startOfWeek(new Date())) && openDay.dateISO <= isoDate(addDays(startOfWeek(new Date()), 6))))} />
+          : <DayDetail day={openDay} onBack={() => setOpenKey(null)} onStart={startOrContinue} canStart={canStartOpenDay} />
       )}
       {program && !openDay && (
         <>

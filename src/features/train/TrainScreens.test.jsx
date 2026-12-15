@@ -4,13 +4,13 @@
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail } from "./TrainScreens.jsx";
-import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays } from "../../lib/programModel.js";
+import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays, programTiming, programNameForClient } from "../../lib/programModel.js";
 import { startSession, emptyTrainingLogs } from "../../lib/trainingLogs.js";
-import { isoDate, startOfWeek } from "../../lib/dateUtils.js";
+import { isoDate, startOfWeek, addDays } from "../../lib/dateUtils.js";
 
-function sampleProgram() {
-  const p = newProgram("Strength Block", "Build muscle", 4);
-  p.startDate = isoDate(startOfWeek(new Date()));
+function sampleProgram({ name = "Strength Block", startOffsetDays = 0 } = {}) {
+  const p = newProgram(name, "Build muscle", 4);
+  p.startDate = isoDate(addDays(startOfWeek(new Date()), startOffsetDays));
   const todayDow = ((new Date().getDay() + 6) % 7) + 1;
   const wo = newWorkout("Upper Body Strength");
   wo.dayOfWeek = todayDow;
@@ -53,6 +53,41 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Today&#x27;s exercises");
     expect(html).toContain("Sessions this week");
     expect(html).toContain("Your program");
+  });
+  it("renders an ended program as a catch-up final week, not a dead week", () => {
+    const program = sampleProgram({ name: "UDIT's Program", startOffsetDays: -35 });
+    const finalWorkout = newWorkout("Push Strength");
+    finalWorkout.dayOfWeek = 1;
+    finalWorkout.blocks = program.weeks[0].workouts[0].blocks;
+    program.weeks[3].workouts = [finalWorkout];
+    const days = buildProgramDays(program, emptyTrainingLogs());
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={4} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
+    expect(programTiming(program).phase).toBe("ended");
+    expect(html).toContain("Program complete");
+    expect(html).toContain("Finish your final week");
+    expect(html).toContain("Catch up final workout");
+    expect(html).toContain("Sessions in final week");
+    expect(html).toContain("Final week");
+    expect(html).toContain("Catch up ›");
+    expect(html).not.toContain("Earlier this week");
+  });
+  it("renders an upcoming program with a preview card", () => {
+    const program = sampleProgram({ startOffsetDays: 7 });
+    const days = buildProgramDays(program, emptyTrainingLogs());
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
+    expect(programTiming(program).phase).toBe("upcoming");
+    expect(html).toContain("Preview first workout");
+    expect(html).toContain("Sessions in week 1");
+  });
+  it("rewrites another client's possessive program name but keeps custom names", () => {
+    expect(programNameForClient("UDIT's Program", "DENIS")).toBe("DENIS's Program");
+    expect(programNameForClient("DENIS's Program", "DENIS")).toBe("DENIS's Program");
+    expect(programNameForClient("ENHANCE Strength Block", "DENIS")).toBe("ENHANCE Strength Block");
+    const program = sampleProgram({ name: "UDIT's Program" });
+    const client = { id: "c1", name: "DENIS", goal: "Build muscle", program, trainingLogs: emptyTrainingLogs(), trainer_id: null };
+    const html = renderToString(<ProgramTab client={client} updateClient={() => {}} isCoach={false} />);
+    expect(html).toContain("DENIS&#x27;s Program");
+    expect(html).not.toContain("UDIT");
   });
   it("renders coach week view", () => {
     const program = sampleProgram();
