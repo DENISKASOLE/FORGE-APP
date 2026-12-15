@@ -23,7 +23,7 @@ export function Sheet({ title, onClose, children, maxWidth = 520 }) {
           background: "var(--sheet)",
         }}
       >
-        <div style={{ position: "sticky", top: -10, zIndex: 2, background: "var(--sheet)", paddingTop: 10, marginTop: -10 }}>
+        <div style={{ position: "sticky", top: -10, zIndex: 2, background: "var(--sheet)", padding: "10px 18px 0", margin: "-10px -18px 0" }}>
         <div style={{ width: 36, height: 4, borderRadius: 999, background: T.lineStrong, margin: "4px auto 14px" }} />
         {title && (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>

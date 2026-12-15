@@ -9,6 +9,7 @@ import { Field, inputStyle } from "../../components/ui/Field.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
 import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
+import { FixedTopBar } from "../../components/ui/FixedTopBar.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { SupersetLogger } from "./SupersetLogger.jsx";
@@ -1113,20 +1114,30 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     );
   }
 
-  return (
+  // Exit / elapsed clock / session name / progress stay pinned while
+  // logging. Client: fixed portal bar (sticky is trapped in its grid
+  // row here and scrolls off - see FixedTopBar). Coach keeps the
+  // in-flow header under the coach shell's own sticky header.
+  const loggerHeader = (
     <>
-    <InjuryBanner client={client} />
-    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: "14px 0 124px" }}>
-      <div style={{ position: "sticky", top: 0, zIndex: 60, background: "color-mix(in srgb, var(--page) 94%, transparent)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "4px 0 8px", margin: "-4px 0 0", borderBottom: `1px solid ${TRAIN.hairline}` }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minWidth: 0 }}>
         <button onClick={handleExit} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Exit</button>
         <div style={{ fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
         <div style={{ color: TRAIN.muted, fontSize: 13.5, fontWeight: 600, textAlign: "right", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
       </div>
       <div style={{ height: 4, borderRadius: 99, background: TRAIN.hairline, overflow: "hidden" }} aria-label={`${setsDoneCount} of ${setsTotalCount} sets done`}>
-        <div style={{ height: "100%", borderRadius: 99, width: `${setsTotalCount ? (setsDoneCount / setsTotalCount) * 100 : 0}%`, background: TRAIN.teal, transformOrigin: "left", transform: `scaleX(${setsTotalCount ? setsDoneCount / setsTotalCount : 0})`, width: "100%", transition: "transform .3s ease" }} />
+        <div style={{ height: "100%", borderRadius: 99, width: "100%", background: TRAIN.teal, transformOrigin: "left", transform: `scaleX(${setsTotalCount ? setsDoneCount / setsTotalCount : 0})`, transition: "transform .3s ease" }} />
       </div>
-      </div>
+    </>
+  );
+  return (
+    <>
+    {!isCoach && <FixedTopBar label="Workout header">{loggerHeader}</FixedTopBar>}
+    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: isCoach ? "14px 0 124px" : "48px 0 124px" }}>
+      {isCoach && (
+        <div style={{ padding: "4px 0 8px", margin: "-4px 0 0", borderBottom: `1px solid ${TRAIN.hairline}` }}>{loggerHeader}</div>
+      )}
+      <InjuryBanner client={client} />
       {swapPanel}
       {sections.map((section, si) => (
         <div key={si} style={{ minWidth: 0 }}>
@@ -1198,9 +1209,14 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         <div style={{ ...modalBackdrop(), alignItems: "flex-end", padding: 0 }} onClick={() => setSheetEntryId(null)}>
           <div role="dialog" aria-label={`${name} details`} onClick={(e) => e.stopPropagation()}
             style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "26px 26px 0 0", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", maxHeight: "88dvh", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", boxSizing: "border-box", fontFamily: BRAND.sans }}>
-            <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 16px" }} />
-            <div style={{ ...trainTitle, fontSize: 21 }}>{name}</div>
-            <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || `${sheetEntry.sets.length} sets`}{best ? ` · best ${fmtLoggedSet(best.set, isTimedExercise(name))}` : ""}</div>
+            <div style={{ position: "sticky", top: -10, zIndex: 2, background: TRAIN.surface, margin: "-10px -20px 0", padding: "10px 20px 10px" }}>
+              <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 14px" }} />
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+                <div style={{ ...trainTitle, fontSize: 21, flex: 1, minWidth: 0 }}>{name}</div>
+                <button type="button" onClick={() => setSheetEntryId(null)} aria-label="Close" style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, color: TRAIN.muted, width: 32, height: 32, borderRadius: "50%", cursor: "pointer", fontSize: 14, lineHeight: 1, flexShrink: 0, fontFamily: BRAND.sans }}>✕</button>
+              </div>
+              <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || `${sheetEntry.sets.length} sets`}{best ? ` · best ${fmtLoggedSet(best.set, isTimedExercise(name))}` : ""}</div>
+            </div>
             {thumb && (
               <button onClick={() => setPlayingVideo({ videoId: thumb.videoId, title: name })} aria-label={`Watch ${name} video`}
                 style={{ width: "100%", height: 200, padding: 0, border: `1px solid ${TRAIN.hairline}`, borderRadius: 12, overflow: "hidden", cursor: "pointer", position: "relative", background: TRAIN.tile, display: "block", marginTop: 14 }}>
@@ -1538,9 +1554,17 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
   const logsBefore = { ...logs, sessions: (logs?.sessions || []).filter((s) => s.id !== session.id) };
   const pbs = detectSessionPBs(session, logsBefore);
   const pbNames = new Set(pbs.map((p) => String(p.name).toLowerCase()));
+  const reportBack = (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minWidth: 0 }}>
+      <button onClick={onBack} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Back</button>
+      {!isCoach && <div style={{ color: TRAIN.muted, fontSize: 13.5, fontWeight: 600, textAlign: "right", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{day.workout.name}</div>}
+    </div>
+  );
   return (
-    <div style={{ ...trainPage, display: "grid", gap: 18, padding: "18px 0 24px" }}>
-      <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
+    <>
+    {!isCoach && <FixedTopBar label="Session report header">{reportBack}</FixedTopBar>}
+    <div style={{ ...trainPage, display: "grid", gap: 18, padding: isCoach ? "18px 0 24px" : "56px 0 24px" }}>
+      {isCoach && reportBack}
       <div>
         <div style={trainLabel}>
           {day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · Week {day.weekNum}
@@ -1620,6 +1644,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
         </div>
       )}
     </div>
+    </>
   );
 }
 // Exercise sheet from the workout preview (Denis, 2026-12-15, HubFit
@@ -1633,11 +1658,13 @@ export function ExercisePreviewSheet({ ex, thumb, meta, best, onClose, inline = 
   const sheet = (
     <div style={{ ...modalBackdrop(), alignItems: "flex-end", padding: 0, ...(inline ? { position: "absolute" } : {}) }} onClick={onClose}>
       <div role="dialog" aria-label={`${ex.name} details`} onClick={(e) => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "26px 26px 0 0", padding: "10px 18px calc(24px + env(safe-area-inset-bottom))", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", fontFamily: BRAND.sans }}>
-        <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 14px" }} />
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-          <div style={{ ...trainTitle, fontSize: 20, flex: 1, minWidth: 0 }}>{ex.name}</div>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, color: TRAIN.muted, width: 32, height: 32, borderRadius: "50%", cursor: "pointer", fontSize: 14, lineHeight: 1, flexShrink: 0, fontFamily: BRAND.sans }}>✕</button>
+        style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "26px 26px 0 0", padding: "10px 18px calc(24px + env(safe-area-inset-bottom))", maxHeight: "90dvh", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", boxSizing: "border-box", fontFamily: BRAND.sans }}>
+        <div style={{ position: "sticky", top: -10, zIndex: 2, background: TRAIN.surface, margin: "-10px -18px 0", padding: "10px 18px 10px" }}>
+          <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 14px" }} />
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+            <div style={{ ...trainTitle, fontSize: 20, flex: 1, minWidth: 0 }}>{ex.name}</div>
+            <button type="button" onClick={onClose} aria-label="Close" style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, color: TRAIN.muted, width: 32, height: 32, borderRadius: "50%", cursor: "pointer", fontSize: 14, lineHeight: 1, flexShrink: 0, fontFamily: BRAND.sans }}>✕</button>
+          </div>
         </div>
         {thumb ? (
           <button type="button" onClick={() => setPlaying(true)} aria-label={`Watch ${ex.name} video`}
@@ -1677,22 +1704,28 @@ export function ExercisePreviewSheet({ ex, thumb, meta, best, onClose, inline = 
 // Start pill takes centre stage pinned bottom centre, and the shell
 // hides the bottom nav on every training screen (see ProgramTab).
 // Start-window rules are unchanged (canStart comes from ProgramTab).
-export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, logs = null, startLabel = null }) {
+export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, logs = null, startLabel = null, isCoach = false }) {
   const taxonomyMap = useExerciseTaxonomyMap();
   const customExercises = useCustomExerciseLibrary(trainerId);
   const [sheetEx, setSheetEx] = useState(null);
   const isFuture = day.dateISO > isoDate(new Date());
   const dateLine = day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const backButton = (
+    <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
+  );
   if (day.isRest) {
     return (
-      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "18px 0 24px" }}>
-        <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
+      <>
+      {!isCoach && <FixedTopBar label="Rest day header">{backButton}</FixedTopBar>}
+      <div style={{ ...trainPage, display: "grid", gap: 14, padding: isCoach ? "18px 0 24px" : "56px 0 24px" }}>
+        {isCoach && backButton}
         <div>
           <div style={trainLabel}>{dateLine}</div>
           <div style={{ ...trainTitle, fontSize: 28, marginTop: 5 }}>Rest day</div>
           <div style={{ color: TRAIN.muted, fontSize: 15, marginTop: 8, lineHeight: 1.55 }}>{day.note || "No session scheduled. Recover well."}</div>
         </div>
       </div>
+      </>
     );
   }
   const doneNames = new Set(
@@ -1704,18 +1737,27 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
   const buttonLabel = startLabel || (day.session?.status === "in_progress" || day.state === "in_progress" ? "Resume workout" : "Start workout");
   const firstEx = (day.workout.blocks || []).flatMap((b) => b.exercises || [])[0] || null;
   const firstMeta = firstEx ? getExerciseMeta(firstEx.name, { dbMetaByName: taxonomyMap, customItems: customExercises }) : null;
-  return (
-    <div style={{ ...trainPage, display: "grid", gap: 14, padding: "14px 0 132px" }}>
-      <div style={{ position: "sticky", top: 0, zIndex: 60, background: "color-mix(in srgb, var(--page) 94%, transparent)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "2px 0 10px", margin: "-2px 0 -4px" }}>
-      <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+  // Back + session name/count stay pinned while the exercise list
+  // scrolls under them. Client: fixed portal bar (sticky is trapped
+  // in its grid row here and scrolls off - see FixedTopBar). Coach
+  // keeps the in-flow header under the coach shell's sticky header.
+  const previewHeader = (
+    <>
+      {backButton}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 2 }}>
         {firstEx && <ExerciseVisual name={firstEx.name} muscleGroup={firstMeta?.muscleGroup} thumb={resolveExerciseThumb({ exercise: firstEx, library: customExercises, meta: firstMeta })} size={48} radius={14} hidePlayBadge />}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ ...trainTitle, fontSize: 22, lineHeight: 1.15 }}>{day.workout.name}</div>
-          <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 3 }}>{`${count} Exercise${count === 1 ? "" : "s"} · ${dateLine}`}</div>
+          <div style={{ ...trainTitle, fontSize: 22, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{day.workout.name}</div>
+          <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{`${count} Exercise${count === 1 ? "" : "s"} · ${dateLine}`}</div>
         </div>
       </div>
-      </div>
+    </>
+  );
+  return (
+    <>
+    {!isCoach && <FixedTopBar label="Workout preview header">{previewHeader}</FixedTopBar>}
+    <div style={{ ...trainPage, display: "grid", gap: 14, padding: isCoach ? "14px 0 132px" : "104px 0 132px" }}>
+      {isCoach && <div>{previewHeader}</div>}
       {day.workout.note && <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55 }}>{day.workout.note}</div>}
       <div>
         {(day.workout.blocks || []).map((b, bi) => (
@@ -1761,6 +1803,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
         />
       )}
     </div>
+    </>
   );
 }
 // ---------- ProgramTab: coach + client entry point ----------
@@ -1880,7 +1923,7 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
       {program && openDay && (
         openDay.state === "completed"
           ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => setOpenKey(null)} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
-          : <DayDetail day={openDay} onBack={() => setOpenKey(null)} onStart={startOrContinue} canStart={canStartOpenDay} trainerId={client?.trainer_id} logs={logs} startLabel={openDay.session?.status === "in_progress" ? "Resume workout" : timing.phase === "ended" && openDay.weekNum === finalWeekNum && openDay.dateISO < isoDate(new Date()) ? "Catch up workout" : "Start workout"} />
+          : <DayDetail isCoach={isCoach} day={openDay} onBack={() => setOpenKey(null)} onStart={startOrContinue} canStart={canStartOpenDay} trainerId={client?.trainer_id} logs={logs} startLabel={openDay.session?.status === "in_progress" ? "Resume workout" : timing.phase === "ended" && openDay.weekNum === finalWeekNum && openDay.dateISO < isoDate(new Date()) ? "Catch up workout" : "Start workout"} />
       )}
       {program && !openDay && (
         <>

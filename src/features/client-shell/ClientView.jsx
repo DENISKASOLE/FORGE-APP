@@ -55,8 +55,12 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const [showSettings, setShowSettings] = useState(false);
   // Training screens (workout preview, logger, finish, report) hide the
   // bottom nav; ProgramTab reports when one is open. Train home keeps it.
+  // Progress replaces the main nav with its own four-option dock
+  // (Denis: no home icon, just Trends/Photos/Check-in/Habits; a small
+  // Back by the Progress title returns Home and the main nav).
   const [trainImmersive, setTrainImmersive] = useState(false);
-  const hideBottomNav = tab === "program" && trainImmersive;
+  const trainHideNav = tab === "program" && trainImmersive;
+  const hideBottomNav = trainHideNav || tab === "progress_hub";
   const [quickView, setQuickView] = useState(null);
   // Native navigation feel (client side): swipe from the left edge to go
   // back from a sub-screen, and each tab remembers where you scrolled to.
@@ -94,7 +98,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     {tab === "program" && <ProgramTab client={client} updateClient={updateClient} isCoach={isCoach} onImmersiveChange={!isCoach ? setTrainImmersive : null} />}
     {tab === "nutrition" && <NutritionFlow client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "progress" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
-    {tab === "progress_hub" && <ProgressHub client={client} updateClient={updateClient} isCoach={isCoach} />}
+    {tab === "progress_hub" && <ProgressHub client={client} updateClient={updateClient} isCoach={isCoach} onBack={!isCoach ? () => setTab("home") : null} />}
     {tab === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "schedule" && <ScheduleTab client={client} updateClient={updateClient} />}
     {tab === "packages" && <PackagesTab client={client} updateClient={updateClient} isCoach={isCoach} />}
@@ -189,7 +193,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   ];
   function handleMeOpen(key) { if (key === "settings") setShowSettings(true); else if (key === "whatsapp") window.open("https://wa.me/971567088638", "_blank"); else setTab(key); }
   return (
-    <div data-app="client" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: hideBottomNav ? "calc(10px + env(safe-area-inset-bottom, 0px))" : "calc(92px + env(safe-area-inset-bottom, 0px))" }}>
+    <div data-app="client" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: trainHideNav ? "calc(10px + env(safe-area-inset-bottom, 0px))" : "calc(92px + env(safe-area-inset-bottom, 0px))" }}>
       <main style={{ width: "100%", maxWidth: isMobile ? 430 : 760, margin: "0 auto", padding: isMobile ? "calc(14px + env(safe-area-inset-top, 0px)) 10px 0" : "18px 16px 0", boxSizing: "border-box", overflowX: "clip" }}>
         {parentHub && (
           <button onClick={() => setTab(parentHub)} style={{ background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, color: BRAND.muted, fontWeight: 500, fontSize: 13, padding: "10px 4px", margin: "-10px 0 4px -4px", minHeight: 44 }}>
