@@ -244,13 +244,20 @@ describe("train redesign smoke", () => {
     // page where it scrolls away. Denis 2026-12-15: Exit left bigger
     // and teal, session name centre bold capitals, clock right, NO
     // progress line and no hairline cutting the screen in half -
-    // the bar fades into the page instead.
+    // the bar fades into the page instead. Denis 2026-12-16: Exit
+    // and timer each in a glass capsule pill, name plain between
+    // them, equal side columns so the name stays truly centred.
     expect(html).toContain('data-fixed-top-bar="true"');
     expect(html).toContain("position:fixed;left:0;right:0;top:0");
     expect(html).not.toContain("position:sticky;top:0");
     expect(html.indexOf("‹ Exit")).toBeLessThan(html.indexOf("12:34"));
     expect(html).toContain("text-transform:uppercase");
-    expect(html).toContain("font-size:17px");
+    expect(html).toContain('data-logger-exit-pill="true"');
+    expect(html).toContain('data-logger-timer-pill="true"');
+    expect(html).toContain("grid-template-columns:96px minmax(0,1fr) 96px");
+    expect((html.match(/border-radius:999px/g) || []).length).toBeGreaterThanOrEqual(2);
+    expect(html).toContain("min-height:44px");
+    expect(html).toContain("width:96px");
     expect(html).not.toContain("sets done");
     expect(html).toContain("linear-gradient(to bottom, var(--page)");
     expect(html).not.toContain("border-bottom:1px solid var(--line)");

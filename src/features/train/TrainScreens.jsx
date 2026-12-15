@@ -1116,17 +1116,41 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     );
   }
 
-  // Exit left (bigger, teal, easy to tap), session name centre in
-  // bold capitals, elapsed clock right - Denis's layout 2026-12-15.
-  // No progress line, no divider under it: the bar fades into the
-  // page (see FixedTopBar). Client: fixed portal bar (sticky is
-  // trapped in its grid row here and scrolls off). Coach keeps the
-  // in-flow header under the coach shell's own sticky header.
+  // Exit left, session name centre in bold capitals, elapsed clock
+  // right - Denis's layout 2026-12-15, refined 2026-12-16: Exit and
+  // the timer each sit in a capsule pill, shape from his screenshot
+  // but Forge's own button design (TrainGhost: chip surface, hairline
+  // border, teal accent), not the screenshot's colours. The session
+  // name stays plain between them. Equal fixed side columns keep the
+  // name truly centred and ellipsising instead of sliding under a
+  // pill; both pills share one width so they read as a matched pair.
+  // No progress line, no divider
+  // under it: the bar fades into the page (see FixedTopBar).
+  // Client: fixed portal bar (sticky is trapped in its grid row
+  // here and scrolls off). Coach keeps the in-flow header under the
+  // coach shell's own sticky header.
+  const headerPill = {
+    display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7,
+    minHeight: 44, width: 96, boxSizing: "border-box", padding: "11px 10px",
+    borderRadius: 999, border: `1px solid ${TRAIN.hairline}`,
+    background: TRAIN.chip,
+    fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, whiteSpace: "nowrap",
+  };
   const loggerHeader = (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 10, minWidth: 0 }}>
-      <button onClick={handleExit} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.deep, fontWeight: 700, fontSize: 17, cursor: "pointer", padding: "10px 16px 10px 0", marginLeft: -2, minHeight: 48, minWidth: 72, textAlign: "left", fontFamily: BRAND.sans }}>‹ Exit</button>
-      <div style={{ fontFamily: BRAND.display, fontWeight: 800, color: TRAIN.ink, fontSize: 16, letterSpacing: ".04em", textTransform: "uppercase", textAlign: "center", minWidth: 0, maxWidth: "42vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
-      <div style={{ justifySelf: "end", fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 16, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
+    <div style={{ display: "grid", gridTemplateColumns: "96px minmax(0,1fr) 96px", alignItems: "center", gap: 8, minWidth: 0 }}>
+      <button data-logger-exit-pill="true" onClick={handleExit} style={{ ...headerPill, justifySelf: "start", color: TRAIN.deep, cursor: "pointer" }}>‹ Exit</button>
+      <div style={{ fontFamily: BRAND.display, fontWeight: 800, color: TRAIN.ink, fontSize: 15, letterSpacing: ".04em", textTransform: "uppercase", textAlign: "center", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
+      <div data-logger-timer-pill="true" style={{ ...headerPill, justifySelf: "end", color: TRAIN.ink, fontVariantNumeric: "tabular-nums" }}>
+        {!editing && (
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0, opacity: .75 }}>
+            <path d="M10 2.5h4" />
+            <path d="M12 5.5v2" />
+            <circle cx="12" cy="14" r="7.5" />
+            <path d="M12 10.5V14l2.5 1.5" />
+          </svg>
+        )}
+        {editing ? "Editing" : fmtClock(elapsed)}
+      </div>
     </div>
   );
   return (
