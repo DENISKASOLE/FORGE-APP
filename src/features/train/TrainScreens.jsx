@@ -50,9 +50,9 @@ import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
 import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
 import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, trainLabel } from "./trainTheme.js";
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
-import { ExerciseCardHeader, ChipRow, LoggedLayers, NextPill, StateMark } from "./trainCards.jsx";
+import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
-import { prescriptionLine, prescriptionParts, blockSectionLabel, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
+import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
 // so every Train surface resolves library video thumbnails from one fetch.
@@ -310,9 +310,10 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <div style={{ color: BRAND.gold, fontWeight: 500 }}>{blockTitle(block, index)}</div>
-          <input value={block.name || ""} onChange={(e) => patch({ name: e.target.value })} placeholder="Block name (Warm-up, Main, Finisher...)" aria-label="Block name" style={inputStyle({ padding: "6px 8px", width: 210 })} />
-          <select value={block.type} onChange={(e) => patch({ type: e.target.value })} style={inputStyle({ padding: "6px 8px", width: "auto" })}>
-            <option value="straight">Straight sets</option><option value="superset">Superset</option><option value="circuit">Circuit</option>
+          <span style={{ fontSize: 11, fontWeight: 700, color: BRAND.gold, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "4px 9px" }}>{roadmapBlockInfo(block).section}{roadmapBlockInfo(block).group ? ` · ${roadmapBlockInfo(block).group}` : ""}</span>
+          <input value={block.name || ""} onChange={(e) => patch({ name: e.target.value })} placeholder={block.type === "straight" ? "Section name (Warm-up, Main, Finisher...)" : "Group name (optional, inside Main)"} aria-label="Block name" style={inputStyle({ padding: "6px 8px", width: 210 })} />
+          <select value={block.type} onChange={(e) => patch({ type: e.target.value })} aria-label="Block type" style={inputStyle({ padding: "6px 8px", width: "auto" })}>
+            <option value="straight">Straight sets</option><option value="superset">Superset (in Main)</option><option value="circuit">Circuit (in Main)</option>
           </select>
           {block.type === "circuit" && <input value={block.rounds || ""} onChange={(e) => patch({ rounds: Number(e.target.value || 1) })} placeholder="Rounds" style={inputStyle({ width: 70 })} />}
         </div>
@@ -482,7 +483,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
   function duplicateWorkout(i) { const copy = cloneWithNewIds(week.workouts[i]); copy.name = `${copy.name} (copy)`; patchWeek({ workouts: [...week.workouts.slice(0, i + 1), copy, ...week.workouts.slice(i + 1)] }); }
   function deleteWorkout(i) { patchWeek({ workouts: week.workouts.filter((_, j) => j !== i) }); setWo(0); }
   function copyWorkoutToAllWeeks() { const src = week.workouts[safeWo]; setP((prev) => ({ ...prev, weeks: prev.weeks.map((w, i) => (i === safeWk ? w : { ...w, workouts: [...w.workouts, cloneWithNewIds(src)] })) })); }
-  function addBlock(type) { patchWorkout({ blocks: [...workout.blocks, newBlock(type)] }); }
+  function addBlock(type, name = "") { patchWorkout({ blocks: [...workout.blocks, newBlock(type, name)] }); }
   function patchBlock(bi, next) { patchWorkout({ blocks: workout.blocks.map((b, i) => (i === bi ? next : b)) }); }
   function deleteBlock(bi) { patchWorkout({ blocks: workout.blocks.filter((_, i) => i !== bi) }); }
   function moveBlock(bi, dir) { const j = bi + dir; if (j < 0 || j >= workout.blocks.length) return; const next = [...workout.blocks]; [next[bi], next[j]] = [next[j], next[bi]]; patchWorkout({ blocks: next }); }
@@ -564,9 +565,11 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
           <div style={{ marginTop: 12 }}>
             {workout.blocks.map((b, bi) => <BlockEditor key={b.id} block={b} index={bi} isMobile={isMobile} trainerId={client.trainer_id} onChange={(next) => patchBlock(bi, next)} onDelete={() => deleteBlock(bi)} onMoveUp={() => moveBlock(bi, -1)} onMoveDown={() => moveBlock(bi, 1)} />)}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Button variant="dark" onClick={() => addBlock("straight")}>+ Exercise</Button>
-              <Button variant="dark" onClick={() => addBlock("superset")}>+ Superset</Button>
-              <Button variant="dark" onClick={() => addBlock("circuit")}>+ Circuit</Button>
+              <Button variant="dark" onClick={() => addBlock("straight", "Warm-up")}>+ Warm-up</Button>
+              <Button variant="dark" onClick={() => addBlock("straight", "Main")}>+ Main</Button>
+              <Button variant="dark" onClick={() => addBlock("superset")}>+ Superset (in Main)</Button>
+              <Button variant="dark" onClick={() => addBlock("circuit")}>+ Circuit (in Main)</Button>
+              <Button variant="dark" onClick={() => addBlock("straight", "Finisher")}>+ Finisher</Button>
             </div>
           </div>
         </> : <Card style={{ background: BRAND.card2, marginTop: 12 }}><div style={{ color: BRAND.muted }}>No workouts in week {week.weekNum} yet. Add one above, or duplicate another week.</div></Card>}
@@ -584,8 +587,8 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
 // ---------- Client: Live Workout Session ----------
 // Card image at Fuel plate size: real video thumbnail when the exercise
 // has one, category artwork otherwise. Never a beige play placeholder.
-function ExerciseThumb({ thumb, done, name, muscleGroup, onTap, large = false, size = 92 }) {
-  return <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={size} radius={16} done={done} large={large} onTap={onTap} priority={large} />;
+function ExerciseThumb({ thumb, name, muscleGroup, onTap, large = false, size = 92 }) {
+  return <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={size} radius={16} large={large} onTap={onTap} priority={large} />;
 }
 
 export function WorkoutSession({ client, program, week, workout, session, logsBefore, onUpdate, onFinish, onExit, editing = false, isCoach = false, updateClient }) {
@@ -611,7 +614,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const steps = groupSessionSteps(session, workout);
   const total = steps.length;
   const [openIdx, setOpenIdx] = useState(() => firstOpenStep(groupSessionSteps(session, workout)));
-  const open = Math.min(openIdx, Math.max(0, total - 1));
+  const open = openIdx; // may equal total: everything done, all small rows
   const [, forceTick] = useState(0);
   useEffect(() => { const t = setInterval(() => forceTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const exById = {};
@@ -634,8 +637,17 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   function advanceFrom(stepIdx, nextEntries) {
     const nextSteps = groupSessionSteps({ ...session, entries: nextEntries }, workout);
     const next = nextSteps.findIndex((s, i) => i > stepIdx && !stepDone(s));
-    if (next !== -1) setOpenIdx(next);
+    // Done exercise collapses small; next opens big. None left: all
+    // collapse to small ticked rows.
+    setOpenIdx(next === -1 ? nextSteps.length : next);
   }
+  // Smooth-scroll the newly opened exercise into view (not on mount).
+  const stepRefs = useRef({});
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    if (!mountedRef.current) { mountedRef.current = true; return; }
+    stepRefs.current[openIdx]?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [openIdx]);
   function toggleDone(entry, si) {
     const meta = exById[entry.exerciseId];
     const target = meta?.ex.sets[si];
@@ -883,7 +895,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           {summary.exercises.map((ex) => (
             <div key={ex.id} style={{ ...trainCard, padding: 13, marginTop: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <ExerciseVisual name={ex.name} thumb={resolveExerciseThumb({ exercise: exById[finished.entries?.find((e) => e.id === ex.id)?.exerciseId]?.ex, name: ex.name, library: customExercises })} size={52} radius={12} done />
+                <ExerciseVisual name={ex.name} thumb={resolveExerciseThumb({ exercise: exById[finished.entries?.find((e) => e.id === ex.id)?.exerciseId]?.ex, name: ex.name, library: customExercises })} size={52} radius={12} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 650, fontSize: 16.5, color: TRAIN.ink }}>{ex.name}</span>
@@ -991,66 +1003,51 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const setsTotalCount = session.entries.reduce((n, e) => n + e.sets.length, 0);
   const sheetEntry = sheetEntryId ? session.entries.find((e) => e.id === sheetEntryId) : null;
 
-  // Roadmap sections: consecutive steps under one block label.
-  const sections = [];
-  steps.forEach((step, i) => {
+  // Roadmap (Denis, 2026-12-15): Warm-up -> Main -> Finisher, with
+  // supersets/circuits as outlined groups inside Main. Every non-open
+  // exercise is the same small row as the preview; only the open one
+  // is big. A thread connects them top to bottom.
+  const stepItems = steps.map((step, i) => {
     const first = stepEntries(step)[0];
-    const label = first?.blockId ? blockSectionLabel(blockById[first.blockId]) : "Main";
-    const last = sections[sections.length - 1];
-    if (last && last.label === label) last.items.push({ step, i });
-    else sections.push({ label, items: [{ step, i }] });
+    const block = first?.blockId ? blockById[first.blockId] : null;
+    const info = first?.supersetGroupId ? { section: "Main", group: "Superset" } : roadmapBlockInfo(block);
+    const groupKey = step.type === "superset" ? `sup-${first?.id}` : block?.type === "circuit" ? `cir-${block.id}` : null;
+    return { step, i, section: info.section, group: info.group, groupKey };
+  });
+  const sections = mergeRoadmapSections(stepItems).map((section) => {
+    const groups = [];
+    for (const item of section.items) {
+      const last = groups[groups.length - 1];
+      if (item.groupKey && last && last.groupKey === item.groupKey) last.items.push(item);
+      else groups.push({ group: item.group, groupKey: item.groupKey, items: [item] });
+    }
+    return { label: section.label, groups };
   });
 
+  // Small row(s) for a non-open step. A superset is two small rows,
+  // A and B, each with its own tick; tapping either opens the pair.
   function collapsedLine(step, i) {
-    const entries = stepEntries(step);
-    const done = stepDone(step);
-    const isNext = i === firstOpenStep(steps);
     if (step.type === "superset") {
-      const names = entries.map((e) => e.substitutedName || e.name).join(" + ");
-      const rounds = Math.max(...entries.map((e) => e.sets.length));
       return (
-        <div role="button" tabIndex={0} onClick={() => setOpenIdx(i)} onKeyDown={(e) => { if (e.key === "Enter") setOpenIdx(i); }} aria-label={`Open superset ${names}`}
-          style={{ ...trainCard, cursor: "pointer", fontFamily: BRAND.sans }}>
-          <ExerciseCardHeader
-            name={names}
-            ex={exById[entries[0].exerciseId]?.ex || {}}
-            thumb={thumbFor(entries[0])}
-            state={done ? "done" : isNext ? null : "upcoming"}
-            next={isNext && !done}
-            chips={[`Superset · ${rounds} rounds`, "A then B"]}
-            metaFallback={`${rounds} rounds`}
-            dimTitle={done}
-            onVisualTap={(ev) => { ev.stopPropagation(); setSheetEntryId(entries[0].id); }}
-          />
-          {done && (
-            <LoggedLayers rows={entries.map((e) => ({ label: e.substitutedName || e.name, value: loggedLine(e) })).filter((r) => r.value)} />
-          )}
+        <div style={{ display: "grid", gap: 6 }}>
+          {step.entries.map((entry, ei) => {
+            const name = entry.substitutedName || entry.name;
+            const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
+            return (
+              <SmallExerciseRow key={entry.id} name={name} letter={String.fromCharCode(65 + ei)}
+                thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup} done={entryDone(entry)}
+                onTap={() => setOpenIdx(i)} />
+            );
+          })}
         </div>
       );
     }
     const entry = step.entry;
     const name = entry.substitutedName || entry.name;
-    const ex = exById[entry.exerciseId]?.ex || {};
     const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
     return (
-      <div role="button" tabIndex={0} onClick={() => setOpenIdx(i)} onKeyDown={(e) => { if (e.key === "Enter") setOpenIdx(i); }} aria-label={`Open ${name}`}
-        style={{ ...trainCard, cursor: "pointer", fontFamily: BRAND.sans }}>
-        <ExerciseCardHeader
-          name={name}
-          ex={ex}
-          muscleGroup={exMeta?.muscleGroup}
-          thumb={thumbFor(entry)}
-          state={done ? "done" : isNext ? null : "upcoming"}
-          next={isNext && !done}
-          chips={[entry.tag || null, exMeta?.muscleGroup, ex.tempo ? `Tempo ${ex.tempo}` : null]}
-          metaFallback={`${entry.sets.length} sets`}
-          dimTitle={done}
-          onVisualTap={(ev) => { ev.stopPropagation(); setSheetEntryId(entry.id); }}
-        />
-        {done && loggedLine(entry) && (
-          <LoggedLayers rows={[{ label: "Logged", value: loggedLine(entry) }]} />
-        )}
-      </div>
+      <SmallExerciseRow name={name} thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup}
+        done={entryDone(entry)} onTap={() => setOpenIdx(i)} />
     );
   }
 
@@ -1071,7 +1068,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       <div style={{ ...trainCard, padding: 13, minWidth: 0, borderColor: done ? TRAIN.hairline : "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
         {firstTime && thumb && !entry.sets.some((x) => x.done) && (
           <div style={{ marginBottom: 14 }}>
-            <ExerciseThumb thumb={thumb} done={false} name={name} large onTap={() => setSheetEntryId(entry.id)} />
+            <ExerciseThumb thumb={thumb} name={name} large onTap={() => setSheetEntryId(entry.id)} />
             <div style={{ color: TRAIN.muted, fontSize: 13, marginTop: 8 }}>First time doing this exercise. Watch the video, then log set 1.</div>
           </div>
         )}
@@ -1133,18 +1130,22 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   return (
     <>
     {!isCoach && <FixedTopBar label="Workout header">{loggerHeader}</FixedTopBar>}
-    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: isCoach ? "14px 0 124px" : "48px 0 124px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: isCoach ? "14px 0 124px" : "72px 0 124px" }}>
       {isCoach && (
         <div style={{ padding: "4px 0 8px", margin: "-4px 0 0", borderBottom: `1px solid ${TRAIN.hairline}` }}>{loggerHeader}</div>
       )}
       <InjuryBanner client={client} />
       {swapPanel}
+      <RoadmapThread>
       {sections.map((section, si) => (
-        <div key={si} style={{ minWidth: 0 }}>
-          <div style={{ ...trainLabel, marginTop: si ? 24 : 18, marginBottom: 10 }}>{section.label}</div>
-          <div style={{ display: "grid", gap: 12 }}>
-          {section.items.map(({ step, i }) => (
-            <div key={stepEntries(step)[0]?.id || i} style={{ minWidth: 0 }}>
+        <div key={si} style={{ minWidth: 0, display: "grid", gap: 6 }}>
+          <RoadmapPill label={section.label} first={si === 0} />
+          {section.groups.map((grp, gi) => (
+            <div key={gi} style={{ minWidth: 0, display: "grid", gap: 6 }}>
+              {grp.group && <RoadmapPill label={grp.group} group />}
+              <div style={{ display: "grid", gap: 6, minWidth: 0, ...(grp.group ? { border: `1px solid ${TRAIN.hairline}`, borderRadius: 18, padding: "6px 6px 6px 0" } : {}) }}>
+              {grp.items.map(({ step, i }) => (
+                <div key={stepEntries(step)[0]?.id || i} ref={(el) => { stepRefs.current[i] = el; }} style={{ minWidth: 0, scrollMarginTop: 84, scrollMarginBottom: 120 }}>
               {i !== open ? collapsedLine(step, i) : step.type === "superset" ? (
                 <div style={{ ...trainCard, padding: 12, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
                   <SupersetLogger
@@ -1175,11 +1176,14 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                   ))}
                 </div>
               ) : expandedSingle(step, i)}
+                </div>
+              ))}
+              </div>
             </div>
           ))}
-          </div>
         </div>
       ))}
+      </RoadmapThread>
       <FixedActionBar label="Finish workout">
         <TrainPrimary onClick={editing ? handleExit : finish} style={{ padding: "14px 28px", fontSize: 16 }}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
         <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontWeight: 600, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0 }}>+ Add exercise</button>
@@ -1476,7 +1480,7 @@ export function DaySection({ title, days, onOpen, catchUp = false, customExercis
               <div style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0 }}>
                 {d.isRest
                   ? <ExerciseVisual name="Stretch mobility" size={64} radius={13} />
-                  : <ExerciseVisual name={firstExercise?.name || d.workout.name} thumb={resolveExerciseThumb({ exercise: firstExercise, library: customExercises })} size={64} radius={13} done={d.state === "completed"} />}
+                  : <ExerciseVisual name={firstExercise?.name || d.workout.name} thumb={resolveExerciseThumb({ exercise: firstExercise, library: customExercises })} size={64} radius={13} />}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 650, fontSize: 16.5, color: d.isRest ? TRAIN.muted : TRAIN.ink }}>{d.isRest ? "Rest day" : d.workout.name}</span>
@@ -1597,7 +1601,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
           return (
             <div key={e.id} style={{ ...trainCard, padding: 13 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <ExerciseVisual name={name} thumb={resolveExerciseThumb({ exercise: prescribed, name: e.name, substitutedName: e.substitutedName, library: customExercises })} size={56} radius={12} done />
+                <ExerciseVisual name={name} thumb={resolveExerciseThumb({ exercise: prescribed, name: e.name, substitutedName: e.substitutedName, library: customExercises })} size={56} radius={12} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 650, fontSize: 16, color: TRAIN.ink }}>{name}</span>
@@ -1760,27 +1764,30 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
       {isCoach && <div>{previewHeader}</div>}
       {day.workout.note && <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55 }}>{day.workout.note}</div>}
       <div>
-        {(day.workout.blocks || []).map((b, bi) => (
-          <div key={b.id || bi}>
-            <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, color: TRAIN.deep, background: "color-mix(in srgb, var(--accent) 12%, var(--card))", borderRadius: 99, padding: "4px 10px", margin: `${bi ? 14 : 0}px 0 7px 2px`, fontFamily: BRAND.sans }}>{blockSectionLabel(b)}</span>
-            <div style={{ position: "relative", display: "grid", gap: 6, ...(b.type === "superset" ? { border: `1px solid ${TRAIN.hairline}`, borderRadius: 18, padding: 6 } : {}) }}>
-              <span aria-hidden="true" style={{ position: "absolute", left: b.type === "superset" ? 35 : 29, top: -4, bottom: -4, width: 2, background: TRAIN.hairline }} />
-              {(b.exercises || []).map((ex, ei) => {
-                const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap, customItems: customExercises });
-                const isDone = doneNames.has(String(ex.name).toLowerCase());
-                const letter = b.type === "superset" ? String.fromCharCode(65 + ei) : null;
-                return (
-                  <button key={ex.id} type="button" onClick={() => setSheetEx(ex)} aria-label={`${ex.name} details`}
-                    style={{ ...trainCard, position: "relative", width: "100%", minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "9px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
-                    <ExerciseVisual name={ex.name} muscleGroup={exMeta?.muscleGroup} thumb={resolveExerciseThumb({ exercise: ex, library: customExercises, meta: exMeta })} size={36} radius={10} hidePlayBadge />
-                    <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 15, color: isDone ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{letter ? `${letter} · ${ex.name}` : ex.name}</span>
-                    {isDone && <span aria-label="Done" style={{ color: TRAIN.deep, fontWeight: 900, fontSize: 14, flexShrink: 0 }}>✓</span>}
-                  </button>
-                );
-              })}
-            </div>
+        <RoadmapThread>
+        {mergeRoadmapSections((day.workout.blocks || []).map((b) => ({ block: b, ...roadmapBlockInfo(b) }))).map((section, si) => (
+          <div key={si} style={{ minWidth: 0, display: "grid", gap: 6 }}>
+            <RoadmapPill label={section.label} first={si === 0} />
+            {section.items.map(({ block: b, group }, bi) => (
+              <div key={b.id || bi} style={{ minWidth: 0, display: "grid", gap: 6 }}>
+                {group && <RoadmapPill label={group} group />}
+                <div style={{ display: "grid", gap: 6, ...(group ? { border: `1px solid ${TRAIN.hairline}`, borderRadius: 18, padding: "6px 6px 6px 0" } : {}) }}>
+                  {(b.exercises || []).map((ex, ei) => {
+                    const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap, customItems: customExercises });
+                    const isDone = doneNames.has(String(ex.name).toLowerCase());
+                    const letter = b.type === "superset" ? String.fromCharCode(65 + ei) : null;
+                    return (
+                      <SmallExerciseRow key={ex.id} name={ex.name} letter={letter} done={isDone}
+                        thumb={resolveExerciseThumb({ exercise: ex, library: customExercises, meta: exMeta })}
+                        muscleGroup={exMeta?.muscleGroup} onTap={() => setSheetEx(ex)} ariaLabel={`${ex.name} details`} />
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         ))}
+        </RoadmapThread>
         {count === 0 && <div style={{ ...trainCard, color: TRAIN.muted }}>Empty workout.</div>}
       </div>
       <FixedActionBar label="Workout actions">

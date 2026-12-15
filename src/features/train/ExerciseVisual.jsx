@@ -218,8 +218,9 @@ export function ExerciseArtwork({ name, muscleGroup }) {
 }
 
 // The card image: real video thumbnail when there is one, category
-// artwork otherwise. A small play badge only when a video exists; a
-// deep-teal tick badge when the exercise is done. Thumbnail loading
+// artwork otherwise. A small play badge only when a video exists.
+// Done exercises carry ONE plain tick on the right of their row
+// (Denis, 2026-12-15) - never a second tick badge on the thumbnail.
 // falls back mq -> hq -> illustration (mq is true 16:9, no black
 // letterbox bars; hq is scaled to crop its baked-in bars out), and
 // the failure state resets whenever the thumbnail changes (library
@@ -228,7 +229,7 @@ export function ExerciseArtwork({ name, muscleGroup }) {
 // fill = image spans its container width at 16:9 (superset A/B switch
 // cards, Denis 2026-12-15: "make them fit the screen"). width/height
 // override the square size for a bigger selected-exercise visual.
-export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = null, height = null, radius = 16, done = false, onTap = null, large = false, fill = false, fillAspect = "16 / 9", priority = false, hidePlayBadge = false }) {
+export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = null, height = null, radius = 16, onTap = null, large = false, fill = false, fillAspect = "16 / 9", priority = false, hidePlayBadge = false }) {
   const chain = large && thumb?.thumbsLarge?.length ? thumb.thumbsLarge : thumb?.thumbs;
   const srcs = chain?.length ? chain : thumb?.thumb ? [thumb.thumb] : [];
   const srcKey = srcs.join("|");
@@ -263,9 +264,6 @@ export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = nu
           <PlayBadge width={large ? 22 : fill ? 19 : (width || size) >= 88 ? 19 : (width || size) >= 72 ? 16 : (width || size) >= 48 ? 14 : 12} style={{ position: "absolute", right: large || fill ? 7 : 5, bottom: large || fill ? 7 : 5 }} />
         )}
       </span>
-      {done && (
-        <span aria-label="Done" style={{ position: "absolute", top: fill ? 7 : -6, right: fill ? 7 : -6, width: 22, height: 22, borderRadius: "50%", background: TRAIN.deep, border: `2px solid ${TRAIN.surface}`, color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "grid", placeItems: "center", lineHeight: 1, zIndex: 2 }}>✓</span>
-      )}
     </>
   );
   if (!onTap) return <span style={style}>{inner}</span>;

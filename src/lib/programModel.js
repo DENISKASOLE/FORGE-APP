@@ -6,7 +6,7 @@ export function newSet() { return { id: uid(), targetReps: "", targetLoad: "", t
 export function newExercise(name = "") {
   return { id: uid(), name, loadType: "kg", tempo: "", rest: "", note: "", videoUrl: "", sets: [newSet(), newSet(), newSet()] };
 }
-export function newBlock(type = "straight") { return { id: uid(), type, name: "", rounds: type === "circuit" ? 3 : 1, exercises: [] }; }
+export function newBlock(type = "straight", name = "") { return { id: uid(), type, name, rounds: type === "circuit" ? 3 : 1, exercises: [] }; }
 export function newWorkout(name = "Workout") { return { id: uid(), name, note: "", blocks: [], dayOfWeek: null }; }
 export function newProgWeek(n = 1) { return { id: uid(), weekNum: n, label: "", focus: "", targetRpe: "", workouts: [], restDays: {} }; }
 export function newProgram(name = "New Program", goal = "General Fitness", weeksCount = 4) {

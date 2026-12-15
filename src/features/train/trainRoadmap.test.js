@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { prescriptionLine, blockSectionLabel, firstOpenStep, loggedLine, plateMath, trackingFieldsFor, sessionSummary } from "./trainRoadmap.js";
+import { prescriptionLine, blockSectionLabel, roadmapBlockInfo, mergeRoadmapSections, firstOpenStep, loggedLine, plateMath, trackingFieldsFor, sessionSummary } from "./trainRoadmap.js";
 import { groupSessionSteps, blockTitle } from "../../lib/trainingLogs.js";
 
 describe("train roadmap helpers", () => {
@@ -18,8 +18,18 @@ describe("train roadmap helpers", () => {
     expect(blockSectionLabel({ name: "Warm-up", type: "straight" })).toBe("Warm-up");
     expect(blockSectionLabel({ name: "Finisher", type: "circuit", rounds: 2 })).toBe("Finisher");
     expect(blockSectionLabel({ type: "straight" })).toBe("Main");
-    expect(blockSectionLabel({ type: "superset" })).toBe("Superset");
-    expect(blockSectionLabel({ type: "circuit", rounds: 3 })).toBe("Circuit x3");
+    // Supersets/circuits are groups inside Main, never a section.
+    expect(blockSectionLabel({ type: "superset" })).toBe("Main");
+    expect(blockSectionLabel({ type: "circuit", rounds: 3 })).toBe("Main");
+    expect(roadmapBlockInfo({ type: "superset" })).toEqual({ section: "Main", group: "Superset" });
+    expect(roadmapBlockInfo({ type: "circuit", rounds: 3 })).toEqual({ section: "Main", group: "Circuit x3" });
+    expect(roadmapBlockInfo({ name: "Killer Superset", type: "superset" })).toEqual({ section: "Main", group: "Killer Superset" });
+    expect(roadmapBlockInfo({ name: "Finisher", type: "circuit", rounds: 2 })).toEqual({ section: "Finisher", group: "Circuit x2" });
+    const merged = mergeRoadmapSections([
+      { section: "Warm-up" }, { section: "Main" }, { section: "Main" }, { section: "Main" }, { section: "Finisher" },
+    ]);
+    expect(merged.map((x) => x.label)).toEqual(["Warm-up", "Main", "Finisher"]);
+    expect(merged[1].items).toHaveLength(3);
     expect(blockTitle({ name: "Core", type: "circuit", rounds: 2 }, 2)).toBe("Core");
   });
   it("roadmap opens at first unfinished step", () => {

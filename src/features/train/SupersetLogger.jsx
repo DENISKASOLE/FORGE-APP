@@ -79,7 +79,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
               }}>
               {/* Thumbnail fills the card width (Denis, 2026-12-15:
                   "make them fit the screen"), 16:9, no letterbox bars. */}
-              <ExerciseVisual name={enName} thumb={enThumb} fill fillAspect="21 / 9" radius="18px 18px 0 0" done={allDone} priority={enActive} />
+              <ExerciseVisual name={enName} thumb={enThumb} fill fillAspect="21 / 9" radius="18px 18px 0 0" priority={enActive} />
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", padding: "9px 11px 10px" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                   <span style={{ color: enActive ? TRAIN.deep : TRAIN.faint, fontWeight: 800, fontSize: 12.5 }}>{letters[i]}</span>
