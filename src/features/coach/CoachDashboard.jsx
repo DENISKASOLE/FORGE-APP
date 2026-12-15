@@ -24,7 +24,7 @@ import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { recentAlertSignals, LOW_ADHERENCE_WINDOW_DAYS, HEAVY_EXTRAS_DAYS_OF_7 } from "../nutrition-v2/nutritionV2Math.js";
 import { normalizePlans, normalizeLogs, normalizeMarks } from "../../lib/nutritionV2.js";
-import { buildProgramDays, cloneWithNewIds } from "../../lib/programModel.js";
+import { buildProgramDays, cloneWithNewIds, programNameForClient } from "../../lib/programModel.js";
 import { overallAdherence, recentPBsAcrossHistory } from "../progress/ProgressTab.jsx";
 import { ExerciseLibraryScreen, ProgramBuilder } from "../train/TrainScreens.jsx";
 import { CoachContentScreen } from "../learn/LearnTab.jsx";
@@ -645,7 +645,7 @@ export function CoachTemplates({ user, clients, refresh, onBack }) {
     if (!client) return;
     if (!await confirmDialog(`Assign "${assigningTemplate.name}" to ${client.name}? ${client.program ? "This replaces their current program." : ""} Logged history is never touched.`, { confirmLabel: "Assign" })) return;
     setAssigning(true);
-    const nextProgram = { ...cloneWithNewIds(assigningTemplate.program), id: uid(), startDate: isoDate(), templateId: assigningTemplate.id };
+    const nextProgram = { ...cloneWithNewIds(assigningTemplate.program), id: uid(), name: programNameForClient(assigningTemplate.program?.name, client.name), startDate: isoDate(), templateId: assigningTemplate.id };
     const { error } = await upsertSection(client.id, "program", nextProgram);
     setAssigning(false);
     if (error) { showToast(error.message || "Couldn't assign that template. Check your connection and try again.", "error"); return; }

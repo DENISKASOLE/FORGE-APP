@@ -126,6 +126,36 @@ export function currentProgramWeek(program) {
   const diff = Math.floor((new Date(`${isoDate(new Date())}T00:00:00`) - new Date(`${isoDate(programStart(program))}T00:00:00`)) / 86400000);
   return Math.min(Math.max(1, Math.floor(diff / 7) + 1), program.weeks.length);
 }
+// Where today sits against the whole program. Train home needs this because
+// "no workout today" can mean three different things: the block has not
+// started, today is a rest day inside it, or the final week is already over.
+export function programTiming(program, today = new Date()) {
+  if (!program?.weeks?.length) return { phase: "none", startDate: null, endDate: null };
+  const startDate = programStart(program);
+  const endDate = addDays(startDate, program.weeks.length * 7 - 1);
+  const todayISO = isoDate(today);
+  const phase = todayISO < isoDate(startDate) ? "upcoming" : todayISO > isoDate(endDate) ? "ended" : "active";
+  return { phase, startDate, endDate };
+}
+// A copied program can keep the previous client's possessive name
+// ("UDIT's Program" assigned to DENIS). Custom program names are the coach's
+// choice and stay untouched; only a possessive name belonging to somebody
+// else is rewritten for the client who actually owns this copy.
+export function programNameForClient(programName, clientName) {
+  const name = String(programName || "").trim();
+  const client = String(clientName || "").trim();
+  if (!client) return name;
+  const fallback = `${client}'s Program`;
+  if (!name) return fallback;
+  const possessive = name.match(/^(.+?)['’]s Program$/i);
+  if (!possessive) return name;
+  const owner = possessive[1].trim().toLowerCase();
+  const firstName = client.split(/\s+/)[0].toLowerCase();
+  return owner === client.toLowerCase() || owner === firstName ? name : fallback;
+}
+export function programDisplayName(program, clientName) {
+  return programNameForClient(program?.name, clientName);
+}
 export function exerciseCountOf(workout) {
   return (workout?.blocks || []).reduce((n, b) => n + (b.exercises?.length || 0), 0);
 }
