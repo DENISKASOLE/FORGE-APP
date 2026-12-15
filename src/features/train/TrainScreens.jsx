@@ -1114,28 +1114,25 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     );
   }
 
-  // Exit / elapsed clock / session name / progress stay pinned while
-  // logging. Client: fixed portal bar (sticky is trapped in its grid
-  // row here and scrolls off - see FixedTopBar). Coach keeps the
+  // Exit left (bigger, teal, easy to tap), session name centre in
+  // bold capitals, elapsed clock right - Denis's layout 2026-12-15.
+  // No progress line, no divider under it: the bar fades into the
+  // page (see FixedTopBar). Client: fixed portal bar (sticky is
+  // trapped in its grid row here and scrolls off). Coach keeps the
   // in-flow header under the coach shell's own sticky header.
   const loggerHeader = (
-    <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minWidth: 0 }}>
-        <button onClick={handleExit} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Exit</button>
-        <div style={{ fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
-        <div style={{ color: TRAIN.muted, fontSize: 13.5, fontWeight: 600, textAlign: "right", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
-      </div>
-      <div style={{ height: 4, borderRadius: 99, background: TRAIN.hairline, overflow: "hidden" }} aria-label={`${setsDoneCount} of ${setsTotalCount} sets done`}>
-        <div style={{ height: "100%", borderRadius: 99, width: "100%", background: TRAIN.teal, transformOrigin: "left", transform: `scaleX(${setsTotalCount ? setsDoneCount / setsTotalCount : 0})`, transition: "transform .3s ease" }} />
-      </div>
-    </>
+    <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 10, minWidth: 0 }}>
+      <button onClick={handleExit} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.deep, fontWeight: 700, fontSize: 17, cursor: "pointer", padding: "10px 16px 10px 0", marginLeft: -2, minHeight: 48, minWidth: 72, textAlign: "left", fontFamily: BRAND.sans }}>‹ Exit</button>
+      <div style={{ fontFamily: BRAND.display, fontWeight: 800, color: TRAIN.ink, fontSize: 16, letterSpacing: ".04em", textTransform: "uppercase", textAlign: "center", minWidth: 0, maxWidth: "42vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
+      <div style={{ justifySelf: "end", fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 16, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
+    </div>
   );
   return (
     <>
     {!isCoach && <FixedTopBar label="Workout header">{loggerHeader}</FixedTopBar>}
-    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: isCoach ? "14px 0 124px" : "72px 0 124px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: isCoach ? "14px 0 124px" : "76px 0 124px" }}>
       {isCoach && (
-        <div style={{ padding: "4px 0 8px", margin: "-4px 0 0", borderBottom: `1px solid ${TRAIN.hairline}` }}>{loggerHeader}</div>
+        <div style={{ padding: "4px 0 8px", margin: "-4px 0 0" }}>{loggerHeader}</div>
       )}
       <InjuryBanner client={client} />
       {swapPanel}
@@ -1146,7 +1143,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           {section.groups.map((grp, gi) => (
             <div key={gi} style={{ minWidth: 0, display: "grid", gap: 6 }}>
               {grp.group && <RoadmapPill label={grp.group} group />}
-              <div style={{ display: "grid", gap: 6, minWidth: 0, ...(grp.group ? { border: `1px solid ${TRAIN.hairline}`, borderRadius: 18, padding: "6px 6px 6px 0" } : {}) }}>
+              <div data-roadmap-group={grp.group || undefined} style={{ display: "grid", gap: 6, minWidth: 0, ...(grp.group ? { border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 18, padding: "6px 6px 6px 0", marginBottom: 10 } : {}) }}>
               {grp.items.map(({ step, i }) => (
                 <div key={stepEntries(step)[0]?.id || i} ref={(el) => { stepRefs.current[i] = el; }} style={{ minWidth: 0, scrollMarginTop: 84, scrollMarginBottom: 120 }}>
               {i !== open ? collapsedLine(step, i) : step.type === "superset" ? (
@@ -1570,7 +1567,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
   return (
     <>
     {!isCoach && <FixedTopBar label="Session report header">{reportBack}</FixedTopBar>}
-    <div style={{ ...trainPage, display: "grid", gap: 18, padding: isCoach ? "18px 0 24px" : "56px 0 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 18, padding: isCoach ? "18px 0 24px" : "68px 0 24px" }}>
       {isCoach && reportBack}
       <div>
         <div style={trainLabel}>
@@ -1724,7 +1721,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
     return (
       <>
       {!isCoach && <FixedTopBar label="Rest day header">{backButton}</FixedTopBar>}
-      <div style={{ ...trainPage, display: "grid", gap: 14, padding: isCoach ? "18px 0 24px" : "56px 0 24px" }}>
+      <div style={{ ...trainPage, display: "grid", gap: 14, padding: isCoach ? "18px 0 24px" : "68px 0 24px" }}>
         {isCoach && backButton}
         <div>
           <div style={trainLabel}>{dateLine}</div>
@@ -1763,7 +1760,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
   return (
     <>
     {!isCoach && <FixedTopBar label="Workout preview header">{previewHeader}</FixedTopBar>}
-    <div style={{ ...trainPage, display: "grid", gap: 14, padding: isCoach ? "14px 0 132px" : "104px 0 132px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 14, padding: isCoach ? "14px 0 132px" : "116px 0 132px" }}>
       {isCoach && <div>{previewHeader}</div>}
       {day.workout.note && <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55 }}>{day.workout.note}</div>}
       <div>
@@ -1774,7 +1771,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
             {section.items.map(({ block: b, group }, bi) => (
               <div key={b.id || bi} style={{ minWidth: 0, display: "grid", gap: 6 }}>
                 {group && <RoadmapPill label={group} group />}
-                <div style={{ display: "grid", gap: 6, ...(group ? { border: `1px solid ${TRAIN.hairline}`, borderRadius: 18, padding: "6px 6px 6px 0" } : {}) }}>
+                <div data-roadmap-group={group || undefined} style={{ display: "grid", gap: 6, ...(group ? { border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 18, padding: "6px 6px 6px 0", marginBottom: 10 } : {}) }}>
                   {(b.exercises || []).map((ex, ei) => {
                     const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap, customItems: customExercises });
                     const isDone = doneNames.has(String(ex.name).toLowerCase());

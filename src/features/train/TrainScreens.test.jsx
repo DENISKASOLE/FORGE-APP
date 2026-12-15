@@ -232,11 +232,20 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Pause on the chest.");
     expect(html).toContain("+ Add set");
     expect(html).toContain("History");
-    // Logger top bar (Exit / elapsed / title / progress) is FIXED via
-    // portal, never sticky in the grid page where it scrolls away.
+    // Logger top bar is FIXED via portal, never sticky in the grid
+    // page where it scrolls away. Denis 2026-12-15: Exit left bigger
+    // and teal, session name centre bold capitals, clock right, NO
+    // progress line and no hairline cutting the screen in half -
+    // the bar fades into the page instead.
     expect(html).toContain('data-fixed-top-bar="true"');
     expect(html).toContain("position:fixed;left:0;right:0;top:0");
     expect(html).not.toContain("position:sticky;top:0");
+    expect(html.indexOf("‹ Exit")).toBeLessThan(html.indexOf("12:34"));
+    expect(html).toContain("text-transform:uppercase");
+    expect(html).toContain("font-size:17px");
+    expect(html).not.toContain("sets done");
+    expect(html).toContain("linear-gradient(to bottom, var(--page)");
+    expect(html).not.toContain("border-bottom:1px solid var(--line)");
     expect(html).toContain("‹ Exit");
     const coachHtml = renderToString(<WorkoutSession isCoach client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
     expect(coachHtml).not.toContain('data-fixed-top-bar="true"');
@@ -319,7 +328,7 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("position:sticky;top:0");
     expect(html).toContain("‹ Back");
     // Content starts below the fixed header, not underneath it.
-    expect(html).toContain("padding:104px 0 132px");
+    expect(html).toContain("padding:116px 0 132px");
     // Coach keeps the in-flow header under the coach shell header.
     const coachHtml = renderToString(<DayDetail isCoach day={today} onBack={() => {}} onStart={() => {}} canStart />);
     expect(coachHtml).not.toContain('data-fixed-top-bar="true"');
@@ -349,6 +358,15 @@ describe("train redesign smoke", () => {
     const logger = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
     expect((logger.match(/>Main</g) || []).length).toBe(1);
     expect((logger.match(/>Circuit x3</g) || []).length).toBe(1);
+    // Circuit outline contains ONLY Abb/Russian/Decline; Plank and
+    // Interval are plain Main rows below the closed outline.
+    for (const html of [preview, logger]) {
+      expect((html.match(/data-roadmap-group="Circuit x3"/g) || []).length).toBe(1);
+      const outline = html.indexOf('data-roadmap-group="Circuit x3"');
+      expect(outline).toBeLessThan(html.indexOf("ABB CRUNCH"));
+      expect(html.indexOf("DECLINE SIT UPS")).toBeLessThan(html.indexOf("PLANK"));
+      expect(html.indexOf("PLANK")).toBeLessThan(html.indexOf("INTERVAL INCLINE TREADMILL WALK"));
+    }
   });
   it("future preview shows Coming up instead of an enabled start", () => {
     const day = manualDay({ offset: 3, name: "LOWER STRENGTH", state: "scheduled", exercises: 2 });
