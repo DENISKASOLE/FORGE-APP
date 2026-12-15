@@ -145,15 +145,19 @@ img { -webkit-user-drag: none; }
 html[data-focus="workout"] .me-top-row { display: none !important; }
 
 /* ---------- Motion (screens, sheets, menus) ---------- */
-@keyframes fx-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes fx-push { from { opacity: .4; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+/* Content is visible by default: entrances move, never fade from
+   invisible. A stalled/throttled animation (background tab, slow
+   device) with backwards fill used to pin whole screens at
+   opacity 0, blank cream with only the bottom nav. */
+@keyframes fx-fade-up { from { opacity: 1; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fx-push { from { opacity: 1; transform: translateX(20px); } to { opacity: 1; transform: none; } }
 @keyframes fx-sheet { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes fx-scrim { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fx-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes fx-modal { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
-.fx-screen { animation: fx-fade-up .22s cubic-bezier(.2,.8,.2,1) backwards; }
-.fx-fade { animation: fx-scrim .18s ease backwards; }
-.fx-push { animation: fx-push .28s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes fx-scrim { from { opacity: .55; } to { opacity: 1; } }
+@keyframes fx-pop { from { opacity: 1; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes fx-modal { from { opacity: 1; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.fx-screen { animation: fx-fade-up .15s cubic-bezier(.2,.8,.2,1) both; }
+.fx-fade { animation: fx-fade-up .15s ease both; }
+.fx-push { animation: fx-push .18s cubic-bezier(.2,.8,.2,1) both; }
 .fx-sheet { animation: fx-sheet .34s cubic-bezier(.32,.72,0,1) both; }
 .fx-scrim { animation: fx-scrim .2s ease both; }
 .fx-pop { animation: fx-pop .24s cubic-bezier(.2,.8,.2,1) both; transform-origin: 85% 100%; }
@@ -383,7 +387,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .spin { animation: spin 0.8s linear infinite; }
 
 @keyframes forge-toast-in {
-  from { opacity: 0; transform: translateY(-8px); }
+  from { opacity: 1; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
