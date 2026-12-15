@@ -107,15 +107,20 @@ export function LoggedLayers({ rows = [] }) {
 
 
 // The one small exercise row (Denis, 2026-12-15): preview and logger
-// share it exactly - 56px tall, 36px thumbnail, name only, no meta,
-// no chips, no +, no NEXT, no play badge. Done greys the name and
-// shows ONE plain tick on the right; nothing on the thumbnail.
-export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, letter = null, onTap, ariaLabel = null }) {
+// share it - 56px tall, 36px thumbnail, no chips, no +, no NEXT, no
+// play badge. Preview is name-only; the logger adds one small grey
+// meta line under the name (prescribed upcoming, actual when done,
+// Denis 2026-12-16). Done greys the name and shows ONE plain tick
+// on the right; nothing on the thumbnail.
+export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, letter = null, meta = "", onTap, ariaLabel = null }) {
   return (
     <button type="button" data-small-exercise-row="true" onClick={onTap} aria-label={ariaLabel || `Open ${name}`}
-      style={{ ...trainCard, position: "relative", width: "100%", minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "9px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
+      style={{ ...trainCard, position: "relative", width: "100%", minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "8px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
       <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={36} radius={10} hidePlayBadge />
-      <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 15, color: done ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{letter ? `${letter} · ${name}` : name}</span>
+      <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 1 }}>
+        <span style={{ fontWeight: 600, fontSize: 15, lineHeight: 1.25, color: done ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{letter ? `${letter} · ${name}` : name}</span>
+        {meta && <span data-small-row-meta="true" style={{ fontWeight: 500, fontSize: 12, lineHeight: 1.3, color: TRAIN.muted, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta}</span>}
+      </span>
       {done && <span aria-label="Done" style={{ color: TRAIN.deep, fontWeight: 900, fontSize: 14, flexShrink: 0 }}>✓</span>}
     </button>
   );

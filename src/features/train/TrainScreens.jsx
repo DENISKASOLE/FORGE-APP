@@ -52,7 +52,7 @@ import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, 
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
 import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
-import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
+import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
 // so every Train surface resolves library video thumbnails from one fetch.
@@ -1038,6 +1038,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
             return (
               <SmallExerciseRow key={entry.id} name={name} letter={String.fromCharCode(65 + ei)}
+                meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
                 thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup} done={entryDone(entry)}
                 onTap={() => setOpenIdx(i)} />
             );
@@ -1049,7 +1050,8 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const name = entry.substitutedName || entry.name;
     const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
     return (
-      <SmallExerciseRow name={name} thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup}
+      <SmallExerciseRow name={name} meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
+        thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup}
         done={entryDone(entry)} onTap={() => setOpenIdx(i)} />
     );
   }

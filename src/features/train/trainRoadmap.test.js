@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { prescriptionLine, blockSectionLabel, roadmapBlockInfo, mergeRoadmapSections, firstOpenStep, loggedLine, plateMath, trackingFieldsFor, sessionSummary } from "./trainRoadmap.js";
+import { prescriptionLine, blockSectionLabel, roadmapBlockInfo, mergeRoadmapSections, firstOpenStep, loggedLine, smallRowMeta, plateMath, trackingFieldsFor, sessionSummary } from "./trainRoadmap.js";
 import { groupSessionSteps, blockTitle } from "../../lib/trainingLogs.js";
 
 describe("train roadmap helpers", () => {
@@ -63,7 +63,36 @@ describe("train roadmap helpers", () => {
     const open = { type: "single", entry: { sets: [{ done: false }] } };
     expect(firstOpenStep([done, open, done])).toBe(1);
     expect(firstOpenStep([done, done])).toBe(1);
-    expect(loggedLine({ name: "Bench Press", sets: [{ load: "60", reps: "8", done: true }, { load: "75", reps: "6", done: true }, { load: "", reps: "", done: false }] })).toBe("60 x 8 · 75 x 6");
+    expect(loggedLine({ name: "Bench Press", sets: [{ load: "60", reps: "8", done: true }, { load: "75", reps: "6", done: true }, { load: "", reps: "", done: false }] })).toBe("60kg x 8 · 75kg x 6");
+  });
+  it("small row meta: prescribed upcoming, actual done, both when partial", () => {
+    const ex = { name: "Russian Twist", loadType: "kg", sets: [1,2,3].map(() => ({ targetReps: "12", targetLoad: "15" })) };
+    const untouched = { name: "Russian Twist", sets: [1,2,3].map(() => ({ load: "", reps: "", done: false })) };
+    expect(smallRowMeta(untouched, ex)).toBe("3 x 12 · 15kg");
+    const done = { name: "Russian Twist", sets: [
+      { load: "12", reps: "3", done: true }, { load: "12", reps: "4", done: true }, { load: "10", reps: "5", done: true },
+    ] };
+    expect(smallRowMeta(done, ex)).toBe("12kg x 3 · 12kg x 4 · 10kg x 5");
+    const partial = { name: "Russian Twist", sets: [
+      { load: "12", reps: "10", done: true }, { load: "", reps: "", done: false }, { load: "", reps: "", done: false },
+    ] };
+    expect(smallRowMeta(partial, ex)).toBe("12kg x 10 · +2 x 12");
+    // Timed, distance and bodyweight formats.
+    expect(smallRowMeta({ name: "Plank", sets: [{}, {}, {}] },
+      { name: "Plank", sets: [1,2,3].map(() => ({ targetReps: "40" })) })).toBe("3 x 40s");
+    expect(smallRowMeta({ name: "SkiErg", sets: [{}, {}, {}] },
+      { name: "SkiErg", sets: [1,2,3].map(() => ({ targetReps: "250m" })) })).toBe("3 x 250m");
+    expect(smallRowMeta({ name: "Pull-up", sets: [{}, {}, {}] },
+      { name: "Pull-up", loadType: "BW", sets: [1,2,3].map(() => ({ targetReps: "12" })) })).toBe("3 x 12 · BW");
+    expect(smallRowMeta({ name: "Pull-up", sets: [{ reps: "12", done: true }] },
+      { name: "Pull-up", loadType: "BW", sets: [{ targetReps: "12" }] })).toBe("BW x 12");
+    expect(smallRowMeta({ name: "Plank", sets: [{ duration: "45", done: true }, { duration: "40s", done: true }] },
+      { name: "Plank", sets: [{ targetReps: "45s" }, { targetReps: "45s" }] })).toBe("45s · 40s");
+    // Varying reps and ramp loads stay one small line.
+    expect(smallRowMeta({ name: "Bench Press", sets: [{}, {}, {}] },
+      { name: "Bench Press", sets: [{ targetReps: "12", targetLoad: "60" }, { targetReps: "10", targetLoad: "60" }, { targetReps: "12", targetLoad: "60" }] })).toBe("12/10/12 · 60kg");
+    expect(smallRowMeta({ name: "Bench Press", sets: [{}, {}, {}] },
+      { name: "Bench Press", sets: [{ targetReps: "8", targetLoad: "60" }, { targetReps: "8", targetLoad: "75" }, { targetReps: "8", targetLoad: "82.5" }] })).toBe("3 x 8 · 60/75/82.5kg");
   });
   it("plate math per side on a 20kg bar", () => {
     expect(plateMath(82.5)).toEqual([25, 5, 1.25]);

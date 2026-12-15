@@ -204,7 +204,15 @@ describe("train redesign smoke", () => {
     expect(html).toContain(">Superset<");
     expect(html).toContain(">Circuit x2<");
     expect(html).toContain('data-roadmap-thread="true"');
-    // Small rows: 56px/36px, name only, no play badge, one tick right.
+    // Small logger rows: name + small meta line (Denis 2026-12-16):
+    // done Bike shows actual, upcoming superset A/B + Plank show
+    // prescribed. Preview rows stay name-only (asserted below).
+    expect(html).toContain('data-small-row-meta="true"');
+    expect(html).toContain("3 min");
+    expect(html).toContain("3 x 12 · 30kg");
+    expect(html).toContain("3 x 12 · 14kg");
+    expect(html).toContain("3 x 45s");
+    // Small rows: 56px/36px, no play badge, one tick right.
     expect(html).toContain('data-small-exercise-row="true"');
     expect(html).toContain("min-height:56px");
     expect(html).toContain("width:36px;height:36px");
@@ -310,6 +318,7 @@ describe("train redesign smoke", () => {
     expect(html).toContain("min-height:56px");
     expect(html).not.toContain("3 sets");
     expect(html).not.toContain("60kg");
+    expect(html).not.toContain('data-small-row-meta="true"');
     // Small preview rows carry no play badge, even with a video.
     expect(html).not.toContain("yt-play-badge");
     // Start takes centre stage: big centred pill pinned bottom centre.
