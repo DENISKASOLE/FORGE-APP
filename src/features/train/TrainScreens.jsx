@@ -6,7 +6,6 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
-import { Mini } from "../../components/ui/Mini.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
@@ -29,7 +28,7 @@ import { GOAL_OPTIONS } from "../../lib/constants.js";
 import {
   fmtLoad, fmtSetTarget, fmtExerciseSummary, blockTitle, exerciseTag, parseSeconds, fmtClock,
   emptyTrainingLogs, startSession, sessionForWorkout, upsertSessionInLogs, setScoreV2, fmtLoggedSet,
-  suggestProgression, suggestPlateauBump, lastSessionSetsFor, bestSetFor, exerciseHistoryV2, sessionStatsV2, detectSessionPBs, groupSessionSteps,
+  suggestProgression, suggestPlateauBump, lastSessionSetsFor, lastNSessionSetsFor, bestSetFor, exerciseHistoryV2, sessionStatsV2, detectSessionPBs, groupSessionSteps,
 } from "../../lib/trainingLogs.js";
 import {
   newSet, newExercise, newBlock, newWorkout, newProgWeek, newProgram, cloneWithNewIds,
@@ -44,6 +43,9 @@ import { MuscleGroupTag, MovementPatternTag } from "./ExerciseTag.jsx";
 import { ExerciseDetailModal } from "./ExerciseDetailModal.jsx";
 import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
 import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
+import { TRAIN, trainPage, trainGroup, trainTitle, trainSectionTitle, trainLabel, trainTick } from "./trainTheme.js";
+import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
+import { prescriptionLine, blockSectionLabel, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText } from "./trainRoadmap.js";
 
 // Coach's own exercises. Last copy kept on the device so the library and
 // workout swaps still work offline.
@@ -324,6 +326,7 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <div style={{ color: BRAND.gold, fontWeight: 500 }}>{blockTitle(block, index)}</div>
+          <input value={block.name || ""} onChange={(e) => patch({ name: e.target.value })} placeholder="Block name (Warm-up, Main, Finisher...)" aria-label="Block name" style={inputStyle({ padding: "6px 8px", width: 210 })} />
           <select value={block.type} onChange={(e) => patch({ type: e.target.value })} style={inputStyle({ padding: "6px 8px", width: "auto" })}>
             <option value="straight">Straight sets</option><option value="superset">Superset</option><option value="circuit">Circuit</option>
           </select>
@@ -594,13 +597,31 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
 }
 
 // ---------- Client: Live Workout Session ----------
+// Small exercise thumbnail with a teal tick badge when done. Tap opens
+// the detail sheet. No video: a quiet placeholder, never a broken image.
+function ExerciseThumb({ thumb, done, name, onTap, large = false }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const w = large ? "100%" : 52;
+  const h = large ? 170 : 44;
+  return (
+    <button onClick={onTap} aria-label={`${name} details and video`} style={{ width: w, height: h, padding: 0, border: `1px solid ${TRAIN.hairline}`, borderRadius: 10, overflow: "visible", cursor: "pointer", position: "relative", background: TRAIN.tile, flexShrink: 0, display: "block" }}>
+      <span style={{ position: "absolute", inset: 0, borderRadius: 10, overflow: "hidden", display: "block" }}>
+        {thumb && !imgFailed
+          ? <img src={thumb.thumb} alt="" loading="lazy" onError={() => setImgFailed(true)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          : <span style={{ display: "grid", placeItems: "center", height: "100%", color: TRAIN.teal, fontSize: large ? 22 : 13 }}>▶</span>}
+        {thumb && !imgFailed && <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#FFFFFF", fontSize: large ? 22 : 12, textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>▶</span>}
+      </span>
+      {done && <span aria-label="Done" style={{ position: "absolute", top: -6, right: -6, width: 18, height: 18, borderRadius: "50%", background: TRAIN.teal, border: `1.5px solid ${TRAIN.surface}`, color: "#FFFFFF", fontSize: 10, fontWeight: 800, display: "grid", placeItems: "center", lineHeight: 1 }}>✓</span>}
+    </button>
+  );
+}
+
 export function WorkoutSession({ client, program, week, workout, session, logsBefore, onUpdate, onFinish, onExit, editing = false, isCoach = false, updateClient }) {
   const isMobile = useIsMobile(520);
   const taxonomyMap = useExerciseTaxonomyMap();
   const trainerId = client?.trainer_id;
   const [customExercises, setCustomExercises] = useState([]);
   useEffect(() => { if (trainerId) loadExerciseLibraryData(trainerId).then(setCustomExercises); }, [trainerId]);
-  // Swap / add suggestions come from the coach's own exercises only.
   const exerciseLibrary = useMemo(() => customExercises.map((it) => it.name).filter(Boolean).sort((a, b) => a.localeCompare(b)), [customExercises]);
   const [subFor, setSubFor] = useState(null);
   const [addingExercise, setAddingExercise] = useState(false);
@@ -609,46 +630,67 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const [swapName, setSwapName] = useState("");
   const [swapQuery, setSwapQuery] = useState("");
   const [swapQueue, setSwapQueue] = useState([]);
-  const [rest, setRest] = useState(null);
+  const [rest, setRest] = useState(null); // { until, total, pausedLeft }
   const [finished, setFinished] = useState(() => (session.status === "completed" && !editing ? session : null));
-  const [rpePickerFor, setRpePickerFor] = useState(null); // `${entryId}:${si}` of the set currently choosing an RPE, or null
-  const [playingVideo, setPlayingVideo] = useState(null); // { videoId, title } or null
-  const [current, setCurrent] = useState(0);
+  const [showFinishDetails, setShowFinishDetails] = useState(false);
+  const [rpePickerFor, setRpePickerFor] = useState(null);
+  const [playingVideo, setPlayingVideo] = useState(null);
+  const [sheetEntryId, setSheetEntryId] = useState(null);
+  const [menuFor, setMenuFor] = useState(null);
+  const [panel, setPanel] = useState(null); // { entryId, kind: comment|fields|history|plate }
+  const steps = groupSessionSteps(session, workout);
+  const total = steps.length;
+  const [openIdx, setOpenIdx] = useState(() => firstOpenStep(groupSessionSteps(session, workout)));
+  const open = Math.min(openIdx, Math.max(0, total - 1));
   const [, forceTick] = useState(0);
   useEffect(() => { const t = setInterval(() => forceTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const exById = {};
   (workout?.blocks || []).forEach((b) => (b.exercises || []).forEach((ex) => { exById[ex.id] = { ex, block: b }; }));
+  const blockById = {};
+  (workout?.blocks || []).forEach((b) => { blockById[b.id] = b; });
+
   function patchEntry(entryId, patch) { onUpdate({ ...session, entries: session.entries.map((e) => (e.id === entryId ? { ...e, ...patch } : e)) }); }
-  function patchSet(entryId, si, patch) { onUpdate({ ...session, entries: session.entries.map((e) => (e.id === entryId ? { ...e, sets: e.sets.map((s, i) => (i === si ? { ...s, ...patch } : s)) } : e)) }); }
+  function paddedSets(entry, si) {
+    const sets = [...entry.sets];
+    while (sets.length <= si) sets.push({ setId: null, reps: "", load: "", duration: "", rpe: "", done: false });
+    return sets;
+  }
+  function patchSet(entryId, si, patch) { onUpdate({ ...session, entries: session.entries.map((e) => (e.id === entryId ? { ...e, sets: paddedSets(e, si).map((s, i) => (i === si ? { ...s, ...patch } : s)) } : e)) }); }
   function addSet(entryId) {
     const entry = session.entries.find((e) => e.id === entryId);
     if (!entry) return;
     patchEntry(entryId, { sets: [...entry.sets, { setId: null, reps: "", load: "", duration: "", rpe: "", done: false }] });
   }
-  function toggleDone(entry, si) {
+  function advanceFrom(stepIdx, nextEntries) {
+    const nextSteps = groupSessionSteps({ ...session, entries: nextEntries }, workout);
+    const next = nextSteps.findIndex((s, i) => i > stepIdx && !stepDone(s));
+    if (next !== -1) setOpenIdx(next);
+  }
+  function toggleDone(entry, si, opts = {}) {
     const meta = exById[entry.exerciseId];
     const target = meta?.ex.sets[si];
     const timed = isTimedExercise(entry.substitutedName || entry.name);
-    const s = entry.sets[si];
+    const s = paddedSets(entry, si)[si];
     if (s.done) { patchSet(entry.id, si, { done: false }); setRest(null); return; }
     const patch = { done: true };
     const lastSets = lastSessionSetsFor(logsBefore, entry.substitutedName || entry.name);
     const prev = lastSets[si] || {};
     if (timed) { if (!s.duration) patch.duration = prev.duration || cleanReps(target?.targetReps) || ""; }
     else { if (!s.reps) patch.reps = prev.reps || cleanReps(target?.targetReps) || ""; if (!s.load && (meta?.ex.loadType || "kg") === "kg") patch.load = prev.load || target?.targetLoad || ""; }
-    patchSet(entry.id, si, patch);
-    const restSec = parseSeconds(meta?.ex.rest || "");
-    if (restSec > 0) setRest({ until: Date.now() + restSec * 1000, total: restSec });
+    const nextEntries = session.entries.map((e) => (e.id === entry.id ? { ...e, sets: paddedSets(e, si).map((x, i) => (i === si ? { ...x, ...patch } : x)) } : e));
+    onUpdate({ ...session, entries: nextEntries });
+    if (opts.startRest !== false) {
+      const restSec = parseSeconds(meta?.ex.rest || "");
+      if (restSec > 0) setRest({ until: Date.now() + restSec * 1000, total: restSec, pausedLeft: null });
+    }
+    // Single exercise finished: collapse it and open the next one.
+    const stepIdx = steps.findIndex((st) => stepEntries(st).some((e) => e.id === entry.id));
+    if (stepIdx !== -1 && steps[stepIdx].type === "single") {
+      const updated = nextEntries.find((e) => e.id === entry.id);
+      if (entryDone(updated)) advanceFrom(stepIdx, nextEntries);
+    }
   }
-  // Only reachable when !editing (the last-step button calls handleExit
-  // instead while editing) - an already-completed session's status and
-  // completedAt stay untouched throughout an edit (see editSession() in
-  // ProgramTab), so there's never a stale completedAt to overwrite here.
   function finish() { const completed = { ...session, status: "completed", completedAt: new Date().toISOString() }; setFinished(completed); onUpdate(completed); }
-  // An exercise logged on the fly at the end of a workout - never part of
-  // the program, so exerciseId/blockId stay null (same "no backing plan
-  // item" convention addSet() above already uses for setId) rather than
-  // inventing fake ids that could collide with a real block/exercise.
   function addAdHocExercise(name) {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -657,15 +699,10 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       sets: [0, 1, 2].map(() => ({ setId: null, reps: "", load: "", duration: "", rpe: "", done: false })),
     };
     onUpdate({ ...session, entries: [...session.entries, entry] });
-    setCurrent(total);
+    setOpenIdx(total);
     setAddingExercise(false);
     setAddQuery("");
   }
-  // Swapping the whole day - a client shows up for one session a week and
-  // the planned split doesn't fit, so the coach improvises a full-body (or
-  // whatever) on the spot. Only today's session.entries changes - program
-  // (and the workout this session was started from) are never touched, so
-  // next time this day comes around the original plan is exactly as it was.
   function openSwapWorkout() { setSwapName(session.workoutName || workout?.name || ""); setSwapQuery(""); setSwapQueue([]); setSwappingWorkout(true); }
   function addToSwapQueue(name) {
     const trimmed = name.trim();
@@ -683,326 +720,772 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       sets: [0, 1, 2].map(() => ({ setId: null, reps: "", load: "", duration: "", rpe: "", done: false })),
     }));
     onUpdate({ ...session, workoutName: swapName.trim() || session.workoutName, entries });
-    setCurrent(0);
+    setOpenIdx(0);
     setSwappingWorkout(false);
   }
+  async function deleteEntry(entry) {
+    const logged = entry.sets.some((s) => s.done || s.load || s.reps || s.duration);
+    if (logged && !(await confirmDialog(`Remove ${entry.substitutedName || entry.name} from today's session? Logged sets for it will be gone. The program is not changed.`, { confirmLabel: "Remove", danger: true }))) return;
+    onUpdate({ ...session, entries: session.entries.filter((e) => e.id !== entry.id) });
+    setMenuFor(null); setPanel(null);
+  }
+  function pairSuperset(entry) {
+    const idx = session.entries.findIndex((e) => e.id === entry.id);
+    const next = session.entries[idx + 1];
+    if (!next) { showToast("No exercise after this one to pair with.", "warn"); return; }
+    const gid = uid();
+    onUpdate({ ...session, entries: session.entries.map((e) => (e.id === entry.id || e.id === next.id ? { ...e, supersetGroupId: gid } : e)) });
+    setMenuFor(null);
+    showToast(`Superset: ${entry.substitutedName || entry.name} + ${next.substitutedName || next.name}`);
+  }
+  function unpairSuperset(entry) {
+    onUpdate({ ...session, entries: session.entries.map((e) => (e.supersetGroupId === entry.supersetGroupId ? { ...e, supersetGroupId: null } : e)) });
+    setMenuFor(null);
+  }
   function handleExit() { if (session.startedAt && session.status !== "completed") { const e = Math.round((Date.now() - new Date(session.startedAt)) / 1000); onUpdate({ ...session, startedAt: null, elapsedSec: e }); } onExit(); }
-  function adjustRest(delta) { if (rest && restLeft > 0) { const nl = Math.max(5, restLeft + delta); setRest({ until: Date.now() + nl * 1000, total: Math.max(rest.total, nl) }); } else { const base = Math.max(15, restTotal + delta); setRest({ until: Date.now() + base * 1000, total: base }); } }
+  const restLeft = rest ? (rest.pausedLeft != null ? rest.pausedLeft : Math.ceil((rest.until - Date.now()) / 1000)) : 0;
+  if (rest && rest.pausedLeft == null && restLeft <= 0) setTimeout(() => setRest(null), 0);
+  function adjustRest(delta) {
+    if (rest && restLeft > 0) {
+      const nl = Math.max(5, restLeft + delta);
+      setRest({ until: Date.now() + nl * 1000, total: Math.max(rest.total, nl), pausedLeft: rest.pausedLeft != null ? nl : null });
+    } else {
+      const base = Math.max(15, restTotal + delta);
+      setRest({ until: Date.now() + base * 1000, total: base, pausedLeft: null });
+    }
+  }
+  function toggleRestPause() {
+    if (!rest) { setRest({ until: Date.now() + restTotal * 1000, total: restTotal, pausedLeft: null }); return; }
+    if (rest.pausedLeft != null) setRest({ ...rest, until: Date.now() + rest.pausedLeft * 1000, pausedLeft: null });
+    else setRest({ ...rest, pausedLeft: Math.max(0, restLeft) });
+  }
   const sessionRef = useRef(session); sessionRef.current = session;
   useEffect(() => () => { const sn = sessionRef.current; if (sn && sn.startedAt && sn.status !== "completed") { const e = Math.round((Date.now() - new Date(sn.startedAt)) / 1000); onUpdate({ ...sn, startedAt: null, elapsedSec: e }); } }, []);
-  // A session left "running" (app closed mid-workout, phone locked
-  // overnight) must not resume showing e.g. 29 hours: if it was started
-  // more than 3 h ago, restart the clock from the time already logged.
   useEffect(() => {
     if (session.startedAt && session.status !== "completed" && Date.now() - new Date(session.startedAt) > 3 * 3600 * 1000) {
       onUpdate({ ...session, startedAt: new Date(Date.now() - (session.elapsedSec || 0) * 1000).toISOString() });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Hide the top-right photo row while a workout is on screen (focus mode).
   useEffect(() => { document.documentElement.dataset.focus = "workout"; return () => { delete document.documentElement.dataset.focus; }; }, []);
   const elapsed = session.startedAt ? Math.round((Date.now() - new Date(session.startedAt)) / 1000) : (session.elapsedSec || 0);
   const stats = sessionStatsV2(session);
-  const restLeft = rest ? Math.ceil((rest.until - Date.now()) / 1000) : 0;
-  if (rest && restLeft <= 0) setTimeout(() => setRest(null), 0);
-  // Hoisted above the early returns below (finished / no-steps) so
-  // useProgressionSuggestion - a real hook - is always called in the same
-  // order every render, per React's Rules of Hooks. Every line here is
-  // null-tolerant since `step`/`entry` may not exist yet at this point.
-  const steps = groupSessionSteps(session, workout);
-  const total = steps.length;
-  const cur = Math.min(current, Math.max(0, total - 1));
-  const step = steps[cur];
-  const isSuperset = step?.type === "superset";
-  const entry = step ? (isSuperset ? step.entries[0] : step.entry) : null;
-  const meta = entry ? exById[entry.exerciseId] : null;
-  const ex = isSuperset ? {} : (meta?.ex || {});
-  const block = entry ? (workout?.blocks || []).find((b) => b.id === entry.blockId) : null;
-  const effectiveName = entry ? (entry.substitutedName || entry.name) : "";
-  const timed = isTimedExercise(effectiveName);
-  const side = entry ? sideUnit(ex, effectiveName) : null;
-  const lastSets = entry ? lastSessionSetsFor(logsBefore, effectiveName) : [];
-  const best = entry ? bestSetFor(logsBefore, effectiveName) : null;
-  const exMeta = entry ? getExerciseMeta(effectiveName, { dbMetaByName: taxonomyMap, customItems: customExercises }) : null;
-  // The library's current link wins, so editing a video in the Exercise
-  // Library updates every program that already uses that exercise.
-  const libVideo = customExercises.find((it) => it.name === effectiveName && it.videoUrl)?.videoUrl;
-  const thumb = getVideoThumb(libVideo || ex.videoUrl);
-  const subbing = entry ? subFor === entry.id : false;
-  const prog = entry ? (suggestPlateauBump(logsBefore, effectiveName) || suggestProgression(lastSets)) : null;
-  const aiProg = useProgressionSuggestion(effectiveName, prog, exMeta, lastSets, timed);
-  const displayProg = aiProg ? { ...prog, ai: aiProg } : prog;
-  if (finished) {
-    const fStats = sessionStatsV2(finished);
-    const pbs = detectSessionPBs(finished, logsBefore);
+  const openStep = steps[open];
+  const openEntry = openStep && openStep.type === "single" ? openStep.entry : null;
+  const openMeta = openEntry ? exById[openEntry.exerciseId] : null;
+  const openEx = openMeta?.ex || {};
+  const openName = openEntry ? (openEntry.substitutedName || openEntry.name) : "";
+  const openTimed = isTimedExercise(openName);
+  const openLastSets = openEntry ? lastSessionSetsFor(logsBefore, openName) : [];
+  const openExMeta = openEntry ? getExerciseMeta(openName, { dbMetaByName: taxonomyMap, customItems: customExercises }) : null;
+  const openProg = openEntry ? (suggestPlateauBump(logsBefore, openName) || suggestProgression(openLastSets)) : null;
+  const aiProg = useProgressionSuggestion(openName, openProg, openExMeta, openLastSets, openTimed);
+  const displayProg = aiProg ? { ...openProg, ai: aiProg } : openProg;
+  const restTotal = (rest?.total) || parseSeconds(openEx.rest || "") || 120;
+
+  function thumbFor(entry) {
+    const name = entry.substitutedName || entry.name;
+    const libVideo = customExercises.find((it) => it.name === name && it.videoUrl)?.videoUrl;
+    return getVideoThumb(libVideo || exById[entry.exerciseId]?.ex?.videoUrl);
+  }
+  function openPanel(entry, kind) { setMenuFor(null); setPanel(panel?.entryId === entry.id && panel.kind === kind ? null : { entryId: entry.id, kind }); }
+
+  // The ... menu (HubFit copy, minimal): everything secondary behind one tap.
+  function renderMenu(entry) {
+    const block = blockById[entry.blockId];
+    const inProgramSuperset = block?.type === "superset" && !entry.supersetGroupId;
+    const item = { display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", borderBottom: `1px solid ${TRAIN.hairline}`, padding: "12px 2px", fontSize: 14.5, color: TRAIN.ink, cursor: "pointer", fontFamily: BRAND.sans, minHeight: 44 };
     return (
-      <Card style={{ padding: isMobile ? 14 : 18 }}>
-        <div style={{ textAlign: "center", marginBottom: 14 }}><div style={{ fontSize: 30, fontWeight: 500, color: BRAND.gold }}>Session Complete</div><div style={{ color: BRAND.muted }}>{finished.workoutName} · Week {finished.weekNum}</div></div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginBottom: 14 }}>
-          <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12, textAlign: "center", overflow: "hidden" }}><div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>DURATION</div><div style={{ fontWeight: 500, fontSize: 20 }}>{fStats.durationSec ? fmtClock(fStats.durationSec) : "-"}</div></div>
-          <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12, textAlign: "center", overflow: "hidden" }}><div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>VOLUME</div><div style={{ fontWeight: 500, fontSize: 20 }}>{fStats.volume.toLocaleString()}kg</div></div>
-          <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12, textAlign: "center", overflow: "hidden" }}><div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>SETS</div><div style={{ fontWeight: 500, fontSize: 20 }}>{fStats.setsDone}/{fStats.setsTotal}</div></div>
-        </div>
-        {pbs.length > 0 && <div style={{ background: BRAND.greenBg, border: `${BRAND.hairline} solid ${BRAND.green}`, borderRadius: BRAND.radiusCard, padding: 12, marginBottom: 14 }}><div style={{ color: BRAND.green, fontWeight: 500, marginBottom: 6 }}>Personal bests</div>{pbs.map((pb) => <div key={pb.name} style={{ fontWeight: 500 }}>{pb.name}: <span style={{ color: BRAND.green }}>{pb.detail}</span></div>)}</div>}
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, minmax(0, 1fr))", gap: 10, marginBottom: 10 }}>
-          <Field label="Session RPE (1-10)" value={finished.sessionRpe} onChange={(v) => { const next = { ...finished, sessionRpe: v }; setFinished(next); onUpdate(next); }} />
-          <Field label="Kcals" value={finished.metrics?.kcal || ""} onChange={(v) => { const next = { ...finished, metrics: { ...finished.metrics, kcal: v } }; setFinished(next); onUpdate(next); }} type="number" />
-          <Field label="Max HR" value={finished.metrics?.maxHR || ""} onChange={(v) => { const next = { ...finished, metrics: { ...finished.metrics, maxHR: v } }; setFinished(next); onUpdate(next); }} type="number" />
-          <Field label="Avg HR" value={finished.metrics?.avgHR || ""} onChange={(v) => { const next = { ...finished, metrics: { ...finished.metrics, avgHR: v } }; setFinished(next); onUpdate(next); }} type="number" />
-        </div>
-        <Field label="How did it feel?" value={finished.notes} onChange={(v) => { const next = { ...finished, notes: v }; setFinished(next); onUpdate(next); }} textarea />
-        {/* Coach only: ask before using a session - never automatic (Nov 28 2026). */}
-        {isCoach && updateClient && <div style={{ marginTop: 12 }}><UseSessionPrompt client={client} updateClient={updateClient} date={finished.date || isoDate(new Date())} /></div>}
-        <Button onClick={() => onFinish(finished)} style={{ width: "100%", marginTop: 12 }}>Done</Button>
-      </Card>
+      <div style={{ position: "relative", flexShrink: 0 }}>
+        <button aria-label={`Options for ${entry.substitutedName || entry.name}`} aria-expanded={menuFor === entry.id} onClick={() => setMenuFor(menuFor === entry.id ? null : entry.id)}
+          style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, fontWeight: 700, cursor: "pointer", minWidth: 44, minHeight: 44, fontFamily: BRAND.sans }}>···</button>
+        {menuFor === entry.id && (
+          <div style={{ position: "absolute", top: "calc(100% + 2px)", right: 0, zIndex: 40, width: 230, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, padding: "2px 14px", boxShadow: "0 16px 40px -18px rgba(0,0,0,.35)" }}>
+            <button style={item} onClick={() => openPanel(entry, "comment")}>Leave comment</button>
+            {!inProgramSuperset && (entry.supersetGroupId
+              ? <button style={item} onClick={() => unpairSuperset(entry)}>Remove superset</button>
+              : <button style={item} onClick={() => pairSuperset(entry)}>Add superset</button>)}
+            <button style={item} onClick={() => { setMenuFor(null); setSubFor(entry.id); }}>Swap exercise</button>
+            <button style={item} onClick={() => openPanel(entry, "fields")}>Tracking fields</button>
+            <button style={item} onClick={() => openPanel(entry, "history")}>History</button>
+            <button style={item} onClick={() => openPanel(entry, "plate")}>Plate math</button>
+            <button style={{ ...item, borderBottom: "none", color: "#B3261E" }} onClick={() => deleteEntry(entry)}>Delete exercise</button>
+          </div>
+        )}
+      </div>
     );
   }
-  // Coach-only (Nov 2026, Denis): clients follow the planned session and
-  // can't swap the whole workout themselves.
+
+  function renderPanel(entry) {
+    if (!panel || panel.entryId !== entry.id) return null;
+    const name = entry.substitutedName || entry.name;
+    const wrap = { borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 12, marginTop: 12 };
+    if (panel.kind === "comment") {
+      return (
+        <div style={wrap}>
+          <TrainField label={`Comment on ${name}`} value={entry.comment || ""} onChange={(v) => patchEntry(entry.id, { comment: v })} textarea />
+          <div style={{ color: TRAIN.faint, fontSize: 12.5, marginTop: 6 }}>Saved with today's session, your coach sees it in the summary.</div>
+        </div>
+      );
+    }
+    if (panel.kind === "fields") {
+      const chosen = trackingFieldsFor(entry);
+      return (
+        <div style={wrap}>
+          <div style={trainSectionTitle}>Tracking fields</div>
+          <div style={{ color: TRAIN.muted, fontSize: 13, marginBottom: 8 }}>Choose up to 4 columns for this exercise.</div>
+          {TRACKING_FIELDS.map((f) => {
+            const on = chosen.includes(f.key);
+            return (
+              <button key={f.key} aria-pressed={on} onClick={() => {
+                const next = on ? chosen.filter((k) => k !== f.key) : chosen.length >= 4 ? chosen : [...chosen, f.key];
+                if (next.length) patchEntry(entry.id, { trackingFields: next });
+              }} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", background: "transparent", border: "none", borderTop: `1px solid ${TRAIN.hairline}`, padding: "12px 2px", fontSize: 14.5, color: TRAIN.ink, cursor: "pointer", fontFamily: BRAND.sans, minHeight: 44 }}>
+                <span>{f.label}</span>
+                {on && <span style={{ color: TRAIN.teal, fontWeight: 800 }}>✓</span>}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+    if (panel.kind === "history") {
+      const sessions = lastNSessionSetsFor(logsBefore, name, 4);
+      const timed = isTimedExercise(name);
+      return (
+        <div style={wrap}>
+          <div style={trainSectionTitle}>History</div>
+          {sessions.length === 0
+            ? <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>No previous sessions logged for {name} yet.</div>
+            : sessions.map((sets, i) => (
+              <div key={i} style={{ display: "flex", gap: 12, padding: "7px 0", borderTop: i ? `1px solid ${TRAIN.hairline}` : "none", fontSize: 13.5 }}>
+                <span style={{ color: TRAIN.faint, flexShrink: 0 }}>{i === sessions.length - 1 ? "Last" : `${sessions.length - i} ago`}</span>
+                <span style={{ color: TRAIN.ink }}>{sets.filter((s) => s.done || s.load || s.reps || s.duration).map((s) => fmtLoggedSet(s, timed)).join(" · ") || "-"}</span>
+              </div>
+            ))}
+        </div>
+      );
+    }
+    if (panel.kind === "plate") {
+      const meta = exById[entry.exerciseId];
+      const loads = [...new Set([...(meta?.ex?.sets || []).map((s) => s.targetLoad), ...entry.sets.map((s) => s.load)].filter(Boolean))];
+      const lines = loads.map((l) => ({ load: l, line: plateMathLine(l) })).filter((x) => x.line);
+      return (
+        <div style={wrap}>
+          <div style={trainSectionTitle}>Plate math</div>
+          {lines.length === 0
+            ? <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>No barbell load set for this exercise yet.</div>
+            : lines.map(({ load, line }) => (
+              <div key={load} style={{ fontSize: 13.5, padding: "4px 0", color: TRAIN.ink }}><span style={{ fontWeight: 700 }}>{load}kg</span> <span style={{ color: TRAIN.muted }}>· {line}</span></div>
+            ))}
+        </div>
+      );
+    }
+    return null;
+  }
+
+  if (finished) {
+    const summary = sessionSummary(finished);
+    const pbs = detectSessionPBs(finished, logsBefore);
+    const pbNames = new Set(pbs.map((p) => String(p.name).toLowerCase()));
+    const dateLine = finished.date ? new Date(`${finished.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+    const duration = summary && stats.durationSec ? fmtClock(stats.durationSec) : elapsed > 0 ? fmtClock(elapsed) : "";
+    async function shareSummary() {
+      const text = summaryShareText(finished, summary);
+      try {
+        if (navigator.share) { await navigator.share({ title: finished.workoutName || "Workout", text }); return; }
+        await navigator.clipboard.writeText(text);
+        showToast("Summary copied.");
+      } catch { /* user cancelled share */ }
+    }
+    const th = { textAlign: "left", fontSize: 11, letterSpacing: "0.08em", color: TRAIN.faint, fontWeight: 600, padding: "7px 6px 7px 0", borderBottom: `1px solid ${TRAIN.hairline}` };
+    const td = { fontSize: 14, color: TRAIN.ink, padding: "9px 6px 9px 0", borderBottom: `1px solid ${TRAIN.hairline}`, fontVariantNumeric: "tabular-nums" };
+    return (
+      <div style={{ ...trainPage, display: "grid", gap: 18, padding: "20px 18px 24px" }}>
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+            <div style={{ ...trainTitle, fontSize: 28 }}>{finished.workoutName || "Workout done"}</div>
+            <button onClick={shareSummary} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 700, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>Share</button>
+          </div>
+          <div style={{ color: TRAIN.muted, fontSize: 14, marginTop: 5 }}>
+            {[duration, dateLine, finished.feeling ? `felt ${finished.feeling.toLowerCase()}` : null, `Week ${finished.weekNum}`].filter(Boolean).join(" · ")}
+          </div>
+          {pbs.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              {pbs.map((pb) => <div key={pb.name} style={{ fontSize: 14.5, padding: "2px 0", color: TRAIN.ink }}><span style={{ fontWeight: 700 }}>PB</span> {pb.name}: <span style={{ color: TRAIN.muted }}>{pb.detail}</span></div>)}
+            </div>
+          )}
+        </div>
+        <div style={{ ...trainGroup, background: TRAIN.teal, border: `1px solid ${TRAIN.teal}`, borderRadius: 22, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
+          <TrainStat light value={String(summary.totalSets)} label="Total sets" />
+          <TrainStat light value={`${summary.totalVolume.toLocaleString()} kg`} label="Total volume" />
+          <TrainStat light value={String(summary.totalReps)} label="Total reps" />
+        </div>
+        <div>
+          {summary.exercises.map((ex) => (
+            <div key={ex.id} style={{ ...trainGroup, padding: "16px", marginTop: 14 }}>
+              <div style={{ fontWeight: 700, fontSize: 15.5, color: TRAIN.ink }}>
+                {ex.name}{pbNames.has(ex.name.toLowerCase()) && <span style={{ color: TRAIN.muted, fontWeight: 600, fontSize: 12.5, marginLeft: 8 }}>PB</span>}
+              </div>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 6, minWidth: 320 }}>
+                  <thead><tr><th style={th}>SET</th><th style={th}>{ex.timed ? "TIME" : "WEIGHT"}</th><th style={th}>REPS</th><th style={th}>1RM</th><th style={{ ...th, textAlign: "right", paddingRight: 0 }}>VOL</th></tr></thead>
+                  <tbody>
+                    {ex.rows.map((r) => (
+                      <tr key={r.set}>
+                        <td style={{ ...td, color: TRAIN.faint, fontFamily: BRAND.display, fontWeight: 600 }}>{r.set}</td>
+                        <td style={td}>{r.weight}</td>
+                        <td style={td}>{r.reps}{r.rpe ? <span style={{ color: TRAIN.faint, fontSize: 12 }}> · RPE {r.rpe}</span> : null}</td>
+                        <td style={td}>{r.oneRm}</td>
+                        <td style={{ ...td, textAlign: "right", paddingRight: 0 }}>{r.vol}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {ex.subtotal > 0 && <div style={{ textAlign: "right", color: TRAIN.muted, fontSize: 13, paddingTop: 7 }}>{ex.subtotal.toLocaleString()} kg</div>}
+              {ex.comment && <div style={{ fontSize: 13.5, color: TRAIN.ink, marginTop: 6 }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>Comment: </span>{ex.comment}</div>}
+            </div>
+          ))}
+          {summary.exercises.length === 0 && <div style={{ color: TRAIN.muted, fontSize: 14 }}>Nothing logged in this session.</div>}
+        </div>
+        <div>
+          <div style={{ ...trainSectionTitle, marginBottom: 10 }}>How did it feel?</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {["Easy", "Good", "Hard", "Brutal"].map((f) => {
+              const on = finished.feeling === f;
+              return (
+                <button key={f} aria-pressed={on} onClick={() => { const next = { ...finished, feeling: on ? "" : f }; setFinished(next); onUpdate(next); }}
+                  style={{ fontFamily: BRAND.sans, minHeight: 42, padding: "9px 16px", borderRadius: 999, cursor: "pointer", fontSize: 14, fontWeight: 600, background: on ? TRAIN.teal : TRAIN.surface, color: on ? "#FFFFFF" : TRAIN.ink, border: `1px solid ${on ? TRAIN.teal : TRAIN.lineStrong}` }}>{f}</button>
+              );
+            })}
+          </div>
+        </div>
+        {showFinishDetails && (
+          <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, minmax(0, 1fr))", gap: 12 }}>
+              <TrainField label="Session RPE (1-10)" value={finished.sessionRpe} onChange={(v) => { const next = { ...finished, sessionRpe: v }; setFinished(next); onUpdate(next); }} />
+              <TrainField label="Kcals" value={finished.metrics?.kcal || ""} onChange={(v) => { const next = { ...finished, metrics: { ...finished.metrics, kcal: v } }; setFinished(next); onUpdate(next); }} type="number" />
+              <TrainField label="Max HR" value={finished.metrics?.maxHR || ""} onChange={(v) => { const next = { ...finished, metrics: { ...finished.metrics, maxHR: v } }; setFinished(next); onUpdate(next); }} type="number" />
+              <TrainField label="Avg HR" value={finished.metrics?.avgHR || ""} onChange={(v) => { const next = { ...finished, metrics: { ...finished.metrics, avgHR: v } }; setFinished(next); onUpdate(next); }} type="number" />
+            </div>
+            <TrainField label="Notes for your coach" value={finished.notes} onChange={(v) => { const next = { ...finished, notes: v }; setFinished(next); onUpdate(next); }} textarea />
+            {isCoach && updateClient && <UseSessionPrompt client={client} updateClient={updateClient} date={finished.date || isoDate(new Date())} />}
+          </div>
+        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
+          <TrainPrimary onClick={() => onFinish(finished)}>{isCoach ? "Done" : "Save and send to coach"}</TrainPrimary>
+          <button onClick={() => setShowFinishDetails(!showFinishDetails)} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0 }}>{showFinishDetails ? "Hide details" : "Add note"}</button>
+        </div>
+      </div>
+    );
+  }
+
   const swapPanel = !isCoach ? null : (
     <>
-      <button onClick={() => (swappingWorkout ? setSwappingWorkout(false) : openSwapWorkout())} style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, color: BRAND.muted, fontWeight: 500, cursor: "pointer", fontSize: 12, padding: "9px 14px" }}>{swappingWorkout ? "Cancel swap" : "Swap whole workout"}</button>
+      <button onClick={() => (swappingWorkout ? setSwappingWorkout(false) : openSwapWorkout())} style={{ background: TRAIN.surface, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, color: TRAIN.ink, fontWeight: 600, cursor: "pointer", fontSize: 14, padding: "10px 16px", minHeight: 44, justifySelf: "start", fontFamily: BRAND.sans }}>{swappingWorkout ? "Cancel swap" : "⇄ Swap whole workout"}</button>
       {swappingWorkout && (
-        <Card style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
-          <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Build today's session</div>
-          <div style={{ color: BRAND.dim, fontSize: 12 }}>Replaces every exercise in today's log only - "{workout?.name || session.workoutName || "today's plan"}" stays exactly as planned for next time.</div>
-          <Field label="Session name" value={swapName} onChange={setSwapName} />
-          <input placeholder="Search or type an exercise..." value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} style={inputStyle()} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8, borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 14 }}>
+          <div style={{ ...trainTitle, fontSize: 18 }}>Build today's session</div>
+          <div style={{ color: TRAIN.muted, fontSize: 13, lineHeight: 1.5 }}>Replaces every exercise in today's log only - "{workout?.name || session.workoutName || "today's plan"}" stays exactly as planned for next time.</div>
+          <TrainField label="Session name" value={swapName} onChange={setSwapName} />
+          <input placeholder="Search or type an exercise..." value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} />
           {swapQuery && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {exerciseLibrary.filter((n) => n.toLowerCase().includes(swapQuery.toLowerCase())).slice(0, 10).map((n) => (
-                <button key={n} onClick={() => addToSwapQueue(n)} style={{ background: BRAND.panel, color: BRAND.text, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontWeight: 500, cursor: "pointer" }}>{n}</button>
+                <button key={n} onClick={() => addToSwapQueue(n)} style={{ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, padding: "9px 14px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontFamily: BRAND.sans }}>{n}</button>
               ))}
-              <button onClick={() => addToSwapQueue(swapQuery)} style={{ background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "6px 10px", fontWeight: 500, cursor: "pointer" }}>+ Add: {swapQuery.trim()}</button>
+              <button onClick={() => addToSwapQueue(swapQuery)} style={{ background: TRAIN.ink, color: "#FFFFFF", border: `1px solid ${TRAIN.ink}`, borderRadius: 999, padding: "10px 16px", minHeight: 44, fontWeight: 600, cursor: "pointer", fontFamily: BRAND.sans }}>+ Add: {swapQuery.trim()}</button>
             </div>
           )}
           {swapQueue.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {swapQueue.map((n, i) => (
-                <div key={n} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: BRAND.panel, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "8px 10px" }}>
+                <div key={n} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${TRAIN.hairline}`, padding: "8px 0" }}>
                   <span style={{ fontSize: 13 }}>{i + 1}. {n}</span>
-                  <button onClick={() => removeFromSwapQueue(n)} style={{ background: "none", border: "none", color: BRAND.muted, cursor: "pointer", fontSize: 12 }}>Remove</button>
+                  <button onClick={() => removeFromSwapQueue(n)} style={{ background: "none", border: "none", color: TRAIN.muted, cursor: "pointer", fontSize: 13, fontFamily: BRAND.sans }}>Remove</button>
                 </div>
               ))}
             </div>
           )}
           <div style={{ display: "flex", gap: 8 }}>
-            <Button variant="ghost" onClick={() => setSwappingWorkout(false)} style={{ flex: 1 }}>Cancel</Button>
-            <Button onClick={confirmSwapWorkout} disabled={!swapQueue.length} style={{ flex: 1 }}>Start swapped workout</Button>
+            <TrainGhost onClick={() => setSwappingWorkout(false)}>Cancel</TrainGhost>
+            <TrainPrimary onClick={confirmSwapWorkout} disabled={!swapQueue.length}>Start swapped workout</TrainPrimary>
           </div>
-        </Card>
+        </div>
       )}
     </>
   );
-  if (!step) return <Card style={{ padding: 18 }}><div style={{ color: BRAND.muted }}>No exercises in this session.</div>{swapPanel && <div style={{ marginTop: 10 }}>{swapPanel}</div>}<Button onClick={handleExit} style={{ marginTop: 12 }}>Exit</Button></Card>;
-  const restTotal = (rest?.total) || parseSeconds(ex.rest || "") || 120;
-  const ringC = 2 * Math.PI * 26;
-  const restPct = rest && restLeft > 0 ? restLeft / rest.total : 1;
-  const chip = { fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", borderRadius: BRAND.radiusControl, padding: "6px 10px" };
+  if (!total) return <div style={{ ...trainPage, padding: "20px 18px" }}><div style={{ color: TRAIN.muted }}>No exercises in this session.</div>{swapPanel && <div style={{ marginTop: 14 }}>{swapPanel}</div>}<div style={{ marginTop: 14 }}><TrainGhost onClick={handleExit}>Exit</TrainGhost></div></div>;
+
+  // Next set the rest bar counts down to, from the open exercise.
+  const nextSetIdx = openEntry ? openEntry.sets.findIndex((x) => !x.done) : -1;
+  const nextUp = openStep?.type === "superset"
+    ? "superset round"
+    : nextSetIdx >= 0
+      ? `next: set ${nextSetIdx + 1}${openEx.sets?.[nextSetIdx]?.targetLoad ? ` · ${openEx.sets[nextSetIdx].targetLoad}kg` : ""}${openEx.sets?.[nextSetIdx]?.targetReps ? ` x ${openEx.sets[nextSetIdx].targetReps}` : ""}`
+      : "exercise complete";
+  const setsDoneCount = session.entries.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+  const setsTotalCount = session.entries.reduce((n, e) => n + e.sets.length, 0);
+  const sheetEntry = sheetEntryId ? session.entries.find((e) => e.id === sheetEntryId) : null;
+
+  // Roadmap sections: consecutive steps under one block label.
+  const sections = [];
+  steps.forEach((step, i) => {
+    const first = stepEntries(step)[0];
+    const label = first?.blockId ? blockSectionLabel(blockById[first.blockId]) : "Main";
+    const last = sections[sections.length - 1];
+    if (last && last.label === label) last.items.push({ step, i });
+    else sections.push({ label, items: [{ step, i }] });
+  });
+
+  function collapsedLine(step, i, first = false) {
+    const entries = stepEntries(step);
+    const done = stepDone(step);
+    if (step.type === "superset") {
+      const names = entries.map((e) => e.substitutedName || e.name).join(" + ");
+      const rounds = Math.max(...entries.map((e) => e.sets.length));
+      return (
+        <div role="button" tabIndex={0} onClick={() => setOpenIdx(i)} onKeyDown={(e) => { if (e.key === "Enter") setOpenIdx(i); }} aria-label={`Open superset ${names}`} style={{ width: "100%", textAlign: "left", background: "transparent", borderTop: first ? "none" : `1px solid ${TRAIN.hairline}`, padding: "13px 0", display: "flex", alignItems: "center", gap: 12, cursor: "pointer", fontFamily: BRAND.sans, boxSizing: "border-box" }}>
+          <ExerciseThumb thumb={thumbFor(entries[0])} done={done} name={names} onTap={(ev) => { ev.stopPropagation(); setSheetEntryId(entries[0].id); }} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 15.5, fontWeight: 600, color: done ? TRAIN.muted : TRAIN.ink }}>Superset · {names}</span>
+            <span style={{ display: "block", fontSize: 13, color: TRAIN.muted, marginTop: 2 }}>{done ? entries.map((e) => loggedLine(e)).filter(Boolean).join("  ·  ") : `${rounds} rounds · A then B`}</span>
+          </span>
+          {done ? <span style={trainTick(true)}>✓</span> : <span style={{ color: TRAIN.faint, fontSize: 16 }}>›</span>}
+        </div>
+      );
+    }
+    const entry = step.entry;
+    const name = entry.substitutedName || entry.name;
+    const ex = exById[entry.exerciseId]?.ex || {};
+    return (
+      <div role="button" tabIndex={0} onClick={() => setOpenIdx(i)} onKeyDown={(e) => { if (e.key === "Enter") setOpenIdx(i); }} aria-label={`Open ${name}`} style={{ width: "100%", textAlign: "left", background: "transparent", borderTop: first ? "none" : `1px solid ${TRAIN.hairline}`, padding: "13px 0", display: "flex", alignItems: "center", gap: 12, cursor: "pointer", fontFamily: BRAND.sans, boxSizing: "border-box" }}>
+        <ExerciseThumb thumb={thumbFor(entry)} done={done} name={name} onTap={(ev) => { ev.stopPropagation(); setSheetEntryId(entry.id); }} />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 15.5, fontWeight: 600, color: done ? TRAIN.muted : TRAIN.ink }}>{name}</span>
+          <span style={{ display: "block", fontSize: 13, color: TRAIN.muted, marginTop: 2 }}>{done ? loggedLine(entry) : prescriptionLine(ex) || `${entry.sets.length} sets`}</span>
+        </span>
+        {done ? <span style={trainTick(true)}>✓</span> : <span style={{ color: TRAIN.faint, fontSize: 16 }}>›</span>}
+      </div>
+    );
+  }
+
+  function expandedSingle(step, i, first = false) {
+    const entry = step.entry;
+    const meta = exById[entry.exerciseId];
+    const ex = meta?.ex || {};
+    const name = entry.substitutedName || entry.name;
+    const timed = isTimedExercise(name);
+    const lastSets = lastSessionSetsFor(logsBefore, name);
+    const best = bestSetFor(logsBefore, name);
+    const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
+    const thumb = thumbFor(entry);
+    const firstTime = !best && lastSets.length === 0;
+    const subbing = subFor === entry.id;
+    return (
+      <div style={{ borderTop: first ? "none" : `1px solid ${TRAIN.hairline}`, padding: "16px 0 6px", minWidth: 0 }}>
+        {firstTime && thumb && !entry.sets.some((x) => x.done) && (
+          <div style={{ marginBottom: 14 }}>
+            <ExerciseThumb thumb={thumb} done={false} name={name} large onTap={() => setSheetEntryId(entry.id)} />
+            <div style={{ color: TRAIN.faint, fontSize: 12.5, marginTop: 7 }}>First time doing this exercise. Watch the video, then log set 1.</div>
+          </div>
+        )}
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+          {!(firstTime && thumb && !entry.sets.some((x) => x.done)) && <ExerciseThumb thumb={thumb} done={entryDone(entry)} name={name} onTap={() => setSheetEntryId(entry.id)} />}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ ...trainTitle, fontSize: 21 }}>{name}</div>
+            <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 3 }}>{prescriptionLine(ex) || `${entry.sets.length} sets`}{week?.targetRpe ? ` · target RPE ${week.targetRpe}` : ""}</div>
+            {entry.substitutedName && <div style={{ color: TRAIN.muted, fontSize: 13, marginTop: 3 }}>Swapped in for {entry.name}</div>}
+          </div>
+          {renderMenu(entry)}
+        </div>
+        <div style={{ marginTop: 10 }}>
+          <CueList note={ex.note} cues={exMeta?.cues} />
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <SetLogRows side={sideUnit(ex, name)} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={i === open ? displayProg : null}
+            rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone}
+            onHistory={() => openPanel(entry, "history")} />
+        </div>
+        {renderPanel(entry)}
+        {subbing && (
+          <div style={{ marginTop: 12 }}>
+            <SwapExercise entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
     <InjuryBanner client={client} />
-    <div style={{ display: "grid", gap: 14, maxWidth: "100%", overflowX: "clip" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <button onClick={handleExit} style={{ background: "none", border: "none", color: BRAND.gold, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", cursor: "pointer", padding: 0 }}>‹ Exit</button>
-        <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "5px 11px", fontWeight: 500, color: BRAND.gold, fontSize: 13 }}>{editing ? "Editing" : (elapsed > 0 ? fmtClock(elapsed) : "0:00")}</div>
+    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: "14px 18px 24px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minWidth: 0 }}>
+        <button onClick={handleExit} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Exit</button>
+        <div style={{ fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
+        <div style={{ color: TRAIN.muted, fontSize: 13.5, fontWeight: 600, textAlign: "right", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
+      </div>
+      <div style={{ height: 2, background: TRAIN.hairline, overflow: "hidden" }} aria-label={`${setsDoneCount} of ${setsTotalCount} sets done`}>
+        <div style={{ height: "100%", width: `${setsTotalCount ? (setsDoneCount / setsTotalCount) * 100 : 0}%`, background: TRAIN.teal, transition: "width .3s ease" }} />
       </div>
       {swapPanel}
-      {isSuperset ? (
-        <SupersetLogger
-          isCoach={isCoach}
-          group={step.entries}
-          exById={exById}
-          logsBefore={logsBefore}
-          taxonomyMap={taxonomyMap}
-          customExercises={customExercises}
-          rpePickerFor={rpePickerFor}
-          setRpePickerFor={setRpePickerFor}
-          patchSet={patchSet}
-          patchEntry={patchEntry}
-          addSet={addSet}
-          toggleDone={toggleDone}
-          exerciseLibrary={exerciseLibrary}
-          onPlayVideo={(videoId, title) => setPlayingVideo({ videoId, title })}
-          onExit={handleExit}
-        />
-      ) : (
-      <>
-      <div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-          <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Exercise {cur + 1} of {total}</div>
-          <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", textAlign: "right" }}>{session.workoutName || workout?.name}</div>
-        </div>
-        <div style={{ fontSize: 26, fontWeight: 500, textTransform: "uppercase", lineHeight: 1.05, marginTop: 6 }}>{effectiveName}</div>
-        {fmtExerciseSummary(ex) && <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 4 }}>{fmtExerciseSummary(ex)}</div>}
-        {exMeta?.muscleGroup && <div style={{ marginTop: 6 }}><MuscleGroupTag muscleGroup={exMeta.muscleGroup} needsReview={exMeta.needsReview} /></div>}
-        {entry.substitutedName && <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 400, marginTop: 3 }}>Substituted for {entry.name}</div>}
-        {block && block.type !== "straight" && <div style={{ color: BRAND.gold, fontSize: 10, fontWeight: 500, textTransform: "uppercase", marginTop: 4 }}>{entry.tag} · {block.type}</div>}
-      </div>
-      {thumb ? <button onClick={() => setPlayingVideo({ videoId: thumb.videoId, title: effectiveName })} style={{ width: "100%", padding: 0, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, overflow: "hidden", cursor: "pointer", display: "block", position: "relative", background: BRAND.card2 }}>
-        <div style={{ position: "relative", height: 168 }}><img src={thumb.thumb} alt="Exercise" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /><div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><div style={{ width: 56, height: 56, borderRadius: "50%", background: "rgba(0,0,0,.45)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", border: "1.5px solid rgba(255,255,255,.85)", display: "grid", placeItems: "center", color: "#fff", fontSize: 20, paddingLeft: 3 }}>▶</div></div></div>
-        {(ex.tempo || week?.targetRpe || ex.rest) && <div style={{ display: "flex", gap: 8, padding: 12, flexWrap: "wrap" }}>{ex.tempo && <span style={{ ...chip, color: BRAND.btnInk, background: BRAND.gold }}>Tempo {ex.tempo}</span>}{week?.targetRpe && <span style={{ ...chip, color: BRAND.gold, border: `${BRAND.hairline} solid ${BRAND.gold}` }}>Target RPE {week.targetRpe}</span>}{ex.rest && <span style={{ ...chip, color: BRAND.muted, border: `${BRAND.hairline} solid ${BRAND.line}` }}>Rest {ex.rest}</span>}</div>}
-      </button> : (ex.tempo || week?.targetRpe || ex.rest) ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{ex.tempo && <span style={{ ...chip, color: BRAND.btnInk, background: BRAND.gold }}>Tempo {ex.tempo}</span>}{week?.targetRpe && <span style={{ ...chip, color: BRAND.gold, border: `${BRAND.hairline} solid ${BRAND.gold}` }}>Target RPE {week.targetRpe}</span>}{ex.rest && <span style={{ ...chip, color: BRAND.muted, border: `${BRAND.hairline} solid ${BRAND.line}` }}>Rest {ex.rest}</span>}</div> : null}
-      <CueList note={ex.note} cues={exMeta?.cues} />
-      <SetLogRows side={side} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={displayProg} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone} />
-      <SwapExercise entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(subbing ? null : entry.id)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
-      </>
-      )}
-      <Card style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ position: "relative", width: 60, height: 60, flexShrink: 0 }}><svg width="60" height="60" style={{ transform: "rotate(-90deg)" }}><circle cx="30" cy="30" r="26" fill="none" stroke={BRAND.card2} strokeWidth="5" /><circle cx="30" cy="30" r="26" fill="none" stroke={BRAND.gold} strokeWidth="5" strokeLinecap="round" strokeDasharray={ringC} strokeDashoffset={ringC * (1 - restPct)} /></svg><div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 13, fontWeight: 500 }}>{rest && restLeft > 0 ? fmtClock(restLeft) : fmtClock(restTotal)}</div></div>
-        <div style={{ flex: 1 }}><div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Rest timer</div>
-          <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-            <button onClick={() => adjustRest(-30)} style={{ flex: 1, padding: "10px 0", borderRadius: BRAND.radiusControl, cursor: "pointer", color: BRAND.text, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, fontWeight: 500, fontSize: 12 }}>-30s</button>
-            {rest && restLeft > 0
-              ? <button onClick={() => setRest(null)} style={{ flex: 1.5, padding: "10px 0", borderRadius: BRAND.radiusControl, cursor: "pointer", color: BRAND.btnInk, background: BRAND.gold, border: "none", fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em" }}>Skip</button>
-              : <button onClick={() => setRest({ until: Date.now() + restTotal * 1000, total: restTotal })} style={{ flex: 1.5, padding: "10px 0", borderRadius: BRAND.radiusControl, border: "none", background: BRAND.gold, color: BRAND.btnInk, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", cursor: "pointer" }}>Start {fmtClock(restTotal)}</button>}
-            <button onClick={() => adjustRest(30)} style={{ flex: 1, padding: "10px 0", borderRadius: BRAND.radiusControl, cursor: "pointer", color: BRAND.text, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, fontWeight: 500, fontSize: 12 }}>+30s</button>
+      {sections.map((section, si) => (
+        <div key={si} style={{ minWidth: 0 }}>
+          <div style={{ ...trainLabel, marginTop: si ? 22 : 16, marginBottom: 8, paddingLeft: 4, ...(si === sections.length - 1 && si > 0 ? { color: TRAIN.teal } : {}) }}>{section.label}</div>
+          <div style={trainGroup}>
+          {section.items.map(({ step, i }, j) => (
+            <div key={stepEntries(step)[0]?.id || i} style={{ minWidth: 0 }}>
+              {i !== open ? collapsedLine(step, i, j === 0) : step.type === "superset" ? (
+                <div style={{ borderTop: j === 0 ? "none" : `1px solid ${TRAIN.hairline}`, padding: "16px 0 6px", minWidth: 0 }}>
+                  <SupersetLogger
+                    isCoach={isCoach}
+                    group={step.entries}
+                                        exById={exById}
+                    logsBefore={logsBefore}
+                    taxonomyMap={taxonomyMap}
+                    customExercises={customExercises}
+                    rpePickerFor={rpePickerFor}
+                    setRpePickerFor={setRpePickerFor}
+                    patchSet={patchSet}
+                    patchEntry={patchEntry}
+                    addSet={addSet}
+                    toggleDone={toggleDone}
+                    exerciseLibrary={exerciseLibrary}
+                    onPlayVideo={(videoId, title) => setPlayingVideo({ videoId, title })}
+                    onExit={handleExit}
+                    renderMenu={renderMenu}
+                    onHistory={(entry) => openPanel(entry, "history")}
+                    onAllDone={() => advanceFrom(i, session.entries)}
+                  />
+                  {step.entries.map((e) => <div key={e.id}>{renderPanel(e)}</div>)}
+                  {step.entries.filter((e) => subFor === e.id).map((e) => (
+                    <div key={e.id} style={{ marginTop: 12 }}>
+                      <SwapExercise entry={e} library={customExercises} programSubs={exById[e.exerciseId]?.ex?.substitutes} isCoach={isCoach} open onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(e.id, { substitutedName: n }); setSubFor(null); }} />
+                    </div>
+                  ))}
+                </div>
+              ) : expandedSingle(step, i, j === 0)}
+            </div>
+          ))}
           </div>
         </div>
-      </Card>
-      <div style={{ display: "flex", gap: 8 }}>
-        {cur > 0 && <Button variant="dark" onClick={() => { setCurrent(cur - 1); setRest(null); }} style={{ flex: 1 }}>Back</Button>}
-        {cur < total - 1
-          ? <Button onClick={() => { setCurrent(cur + 1); setRest(null); }} style={{ flex: 2 }}>Next exercise ›</Button>
-          : <>
-              <Button variant="dark" onClick={() => setAddingExercise(true)} style={{ flex: 1 }}>+ Add exercise</Button>
-              <Button onClick={editing ? handleExit : finish} style={{ flex: 1 }}>{editing ? "Done editing" : "Finish workout"}</Button>
-            </>}
+      ))}
+      <div style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap", borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 16, marginTop: 14 }}>
+        <TrainPrimary onClick={editing ? handleExit : finish}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
+        <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontWeight: 600, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0 }}>+ Add exercise</button>
+        <span style={{ color: TRAIN.faint, fontSize: 13 }}>{setsDoneCount}/{setsTotalCount} sets</span>
       </div>
-      {cur === total - 1 && addingExercise && (
-        <Card style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Add an exercise</div>
-          <input placeholder="Search exercises..." value={addQuery} onChange={(e) => setAddQuery(e.target.value)} style={inputStyle()} autoFocus />
+      {addingExercise && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
+          <input placeholder="Search exercises..." value={addQuery} onChange={(e) => setAddQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} autoFocus />
           {addQuery && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {exerciseLibrary.filter((n) => n.toLowerCase().includes(addQuery.toLowerCase())).slice(0, 10).map((n) => (
-                <button key={n} onClick={() => addAdHocExercise(n)} style={{ background: BRAND.panel, color: BRAND.text, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontWeight: 500, cursor: "pointer" }}>{n}</button>
+                <button key={n} onClick={() => addAdHocExercise(n)} style={{ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans }}>{n}</button>
               ))}
-              <button onClick={() => addAdHocExercise(addQuery)} style={{ background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "6px 10px", fontWeight: 500, cursor: "pointer" }}>+ Add: {addQuery.trim()}</button>
+              <button onClick={() => addAdHocExercise(addQuery)} style={{ background: TRAIN.ink, color: "#FFFFFF", border: `1px solid ${TRAIN.ink}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans }}>+ Add: {addQuery.trim()}</button>
             </div>
           )}
-          <Button variant="ghost" onClick={() => { setAddingExercise(false); setAddQuery(""); }}>Cancel</Button>
-        </Card>
+        </div>
       )}
-      <div style={{ color: BRAND.dim, fontSize: 9, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", textAlign: "center" }}>{total - cur - 1 > 0 ? `${total - cur - 1} exercise${total - cur - 1 === 1 ? "" : "s"} left` : "Last exercise"}</div>
+      {/* Rest timer pinned to the bottom of the workout (HubFit copy). */}
+      <div style={{ position: "sticky", bottom: "calc(84px + env(safe-area-inset-bottom, 0px))", zIndex: 30, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 18, boxShadow: "0 12px 32px -18px rgba(60,45,30,.35)", padding: "10px 16px 12px", marginTop: 14, minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", color: TRAIN.ink, minWidth: 56 }}>
+            {rest && restLeft > 0 ? fmtClock(restLeft) : fmtClock(restTotal)}
+          </div>
+          <div style={{ flex: 1, minWidth: 0, color: TRAIN.muted, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {rest && restLeft > 0 ? (rest.pausedLeft != null ? "rest paused" : `rest · ${nextUp}`) : `rest · ${nextUp}`}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+            <button aria-label="30 seconds less rest" onClick={() => adjustRest(-30)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, cursor: "pointer", minWidth: 38, minHeight: 44, fontFamily: BRAND.sans }}>−</button>
+            <button aria-label="30 seconds more rest" onClick={() => adjustRest(30)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, cursor: "pointer", minWidth: 38, minHeight: 44, fontFamily: BRAND.sans }}>+</button>
+            <button aria-label={rest && rest.pausedLeft == null && restLeft > 0 ? "Pause rest" : "Start rest"} onClick={toggleRestPause} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 14, fontWeight: 700, cursor: "pointer", minWidth: 38, minHeight: 44, fontFamily: BRAND.sans }}>
+              {rest && rest.pausedLeft == null && restLeft > 0 ? "❚❚" : "▶"}
+            </button>
+            <button aria-label="Close rest timer" onClick={() => setRest(null)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 16, cursor: "pointer", minWidth: 38, minHeight: 44, fontFamily: BRAND.sans }}>✕</button>
+          </div>
+        </div>
+        <div style={{ height: 2, background: TRAIN.hairline, overflow: "hidden", marginTop: 6 }}>
+          <div style={{ height: "100%", width: `${rest && restLeft > 0 ? Math.max(0, Math.min(1, restLeft / rest.total)) * 100 : 100}%`, background: TRAIN.teal, transition: "width .5s linear" }} />
+        </div>
+      </div>
     </div>
+    {sheetEntry && (() => {
+      const name = sheetEntry.substitutedName || sheetEntry.name;
+      const ex = exById[sheetEntry.exerciseId]?.ex || {};
+      const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
+      const thumb = thumbFor(sheetEntry);
+      const best = bestSetFor(logsBefore, name);
+      return createPortal(
+        <div style={{ ...modalBackdrop(), alignItems: "flex-end", padding: 0 }} onClick={() => setSheetEntryId(null)}>
+          <div role="dialog" aria-label={`${name} details`} onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "18px 18px 0 0", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box", fontFamily: BRAND.sans }}>
+            <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 16px" }} />
+            <div style={{ ...trainTitle, fontSize: 21 }}>{name}</div>
+            <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || `${sheetEntry.sets.length} sets`}{best ? ` · best ${fmtLoggedSet(best.set, isTimedExercise(name))}` : ""}</div>
+            {thumb && (
+              <button onClick={() => setPlayingVideo({ videoId: thumb.videoId, title: name })} aria-label={`Watch ${name} video`}
+                style={{ width: "100%", height: 200, padding: 0, border: `1px solid ${TRAIN.hairline}`, borderRadius: 12, overflow: "hidden", cursor: "pointer", position: "relative", background: TRAIN.tile, display: "block", marginTop: 14 }}>
+                <img src={thumb.thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#FFFFFF", fontSize: 24, textShadow: "0 1px 8px rgba(0,0,0,.7)" }}>▶</span>
+              </button>
+            )}
+            <div style={{ marginTop: 14 }}>
+              <CueList note={ex.note} cues={exMeta?.cues} />
+              {!ex.note && !(exMeta?.cues || []).length && <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>No coach notes for this exercise yet.</div>}
+            </div>
+            <div style={{ marginTop: 16 }}>
+              <TrainGhost onClick={() => setSheetEntryId(null)}>Close</TrainGhost>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      );
+    })()}
     {playingVideo && <VideoPlayerModal videoId={playingVideo.videoId} title={playingVideo.title} onClose={() => setPlayingVideo(null)} />}
     </>
   );
 }
 
 
-
 // ---------- Program calendar: shared bits ----------
 export function DayPill({ day, compact = false }) {
-  const base = { fontSize: compact ? 8 : 9, fontWeight: 500, borderRadius: 6, padding: compact ? "3px 2px" : "4px 3px", width: "100%", textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box" };
-  // Rest: same filled tag as a training day, in the carbs blue (Denis, Nov 20).
-  if (day.isRest) return <div style={{ ...base, background: "var(--blue)", color: "#fff" }}>Rest</div>;
-  if (day.state === "completed") return <div style={{ ...base, background: "transparent", color: BRAND.green, border: `1px solid color-mix(in srgb, ${BRAND.green} 40%, transparent)` }}><span style={{ color: BRAND.green }}>✓</span> {day.workout.name}</div>;
-  if (day.state === "missed") return <div style={{ ...base, background: "transparent", color: BRAND.red, border: `1px solid color-mix(in srgb, ${BRAND.red} 40%, transparent)` }}>{day.workout.name}</div>;
-  if (day.state === "in_progress") return <div style={{ ...base, background: "transparent", color: BRAND.gold, border: `${BRAND.hairline} solid ${BRAND.gold}` }}>{day.workout.name}</div>;
-  return <div style={{ ...base, background: BRAND.gold, color: BRAND.btnInk }}>{day.workout.name}</div>;
+  const base = { fontSize: compact ? 8.5 : 9.5, fontWeight: 500, width: "100%", textAlign: "center", lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box" };
+  if (day.isRest) return <div style={{ ...base, color: TRAIN.faint }}>Rest</div>;
+  if (day.state === "completed") return <div style={{ ...base, color: TRAIN.muted }}><span style={{ color: TRAIN.teal, fontWeight: 700 }}>✓</span> {day.workout.name}</div>;
+  if (day.state === "missed") return <div style={{ ...base, color: TRAIN.faint }}>{day.workout.name}</div>;
+  if (day.state === "in_progress" || day.state === "today") return <div style={{ ...base, color: TRAIN.ink, fontWeight: 700 }}>{day.workout.name}</div>;
+  return <div style={{ ...base, color: TRAIN.muted }}>{day.workout.name}</div>;
 }
 export function dayBorder(day) {
-  if (day.state === "today" || day.state === "in_progress") return BRAND.gold;
-  if (day.state === "completed") return `color-mix(in srgb, ${BRAND.green} 33%, transparent)`;
-  if (day.state === "missed") return `color-mix(in srgb, ${BRAND.red} 33%, transparent)`;
-  return BRAND.line;
+  if (day.state === "today" || day.state === "in_progress" || day.state === "completed") return TRAIN.teal;
+  return TRAIN.hairline;
 }
-export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen }) {
+export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, clientMode = false, onStartDay }) {
   const isMobile = useIsMobile(520);
   const week = program.weeks.find((w) => w.weekNum === weekNum) || program.weeks[0];
   // Keeps the selected week chip in view without a manual scroll - a
   // 12-week program's chip row overflows the screen, and whichever week
   // is "current" can land anywhere in it (not necessarily near the start).
   const selectedChipRef = useRef(null);
+  const chipRowRef = useRef(null);
   useEffect(() => {
-    selectedChipRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
+    const row = chipRowRef.current;
+    const chip = selectedChipRef.current;
+    if (row && chip) row.scrollLeft = Math.max(0, chip.offsetLeft - row.clientWidth / 2 + chip.clientWidth / 2);
   }, [weekNum]);
   const weekDaysList = days.filter((d) => d.weekNum === week.weekNum).sort((a, b) => a.dow - b.dow);
   const training = weekDaysList.filter((d) => !d.isRest);
   const done = training.filter((d) => d.state === "completed").length;
   const todayISO = isoDate(new Date());
+  const todayDay = weekDaysList.find((d) => d.dateISO === todayISO) || null;
   const today = weekDaysList.filter((d) => d.dateISO === todayISO);
   // Rest days show in the week strip only, not in Coming up (Denis, Nov 20).
   const upcoming = weekDaysList.filter((d) => d.dateISO > todayISO && !d.isRest);
   const past = weekDaysList.filter((d) => d.dateISO < todayISO && !d.isRest);
+  // Week numbers, from real logged sessions only - nothing invented.
+  const weekVolume = training.filter((d) => d.state === "completed" && d.session).reduce((t, d) => t + sessionStatsV2(d.session).volume, 0);
+  const weekSets = training.filter((d) => d.state === "completed" && d.session).reduce((t, d) => t + sessionStatsV2(d.session).setsDone, 0);
+  const weekTiles = [{ value: `${done}/${training.length}`, label: "Sessions this week" }];
+  if (weekVolume > 0) weekTiles.push({ value: `${weekVolume.toLocaleString()} kg`, label: "Volume lifted", accent: true });
+  if (weekSets > 0) weekTiles.push({ value: String(weekSets), label: "Sets done" });
+  if (weekTiles.length < 3) weekTiles.push({ value: String(training.reduce((t, d) => t + exerciseCountOf(d.workout), 0)), label: "Exercises planned" });
+  if (weekTiles.length < 3) weekTiles.push({ value: String(weekDaysList.filter((d) => d.isRest).length), label: "Rest days" });
+
+  const weekChips = (
+    <div ref={chipRowRef} style={{ display: "flex", gap: 18, overflowX: "auto", WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>
+      {program.weeks.map((w) => {
+        const wd = days.filter((d) => d.weekNum === w.weekNum && !d.isRest);
+        const allDone = wd.length > 0 && wd.every((d) => d.state === "completed");
+        const isSelected = w.weekNum === week.weekNum;
+        return (
+          <div key={w.id} ref={isSelected ? selectedChipRef : null} style={{ flexShrink: 0, scrollSnapAlign: "start" }}>
+            <button onClick={() => setWeekNum(w.weekNum)} style={{ fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 40, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.teal : "transparent"}` }}>Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.teal }}> ✓</span> : ""}</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+  const focusLine = (week.label || week.focus || week.targetRpe) ? (
+    <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>
+      Week {week.weekNum}{week.label ? ` · ${week.label}` : ""}{week.focus ? ` · ${week.focus}` : ""}{week.targetRpe ? ` · Target RPE ${week.targetRpe}` : ""}
+    </div>
+  ) : null;
+
+  if (!clientMode) {
+    // Coach view: same information as before, restyled to match.
+    return (
+      <div style={{ ...trainPage, display: "grid", gap: 16, padding: "18px 18px 24px" }}>
+        {weekChips}
+        {(week.label || week.focus || week.targetRpe) && (
+          <div>
+            <div style={{ ...trainTitle, fontSize: 20 }}>Week {week.weekNum}{week.label ? `: ${week.label}` : ""}</div>
+            {(week.focus || week.targetRpe) && <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{[week.focus, week.targetRpe && `Target RPE ${week.targetRpe}`].filter(Boolean).join(" · ")}</div>}
+          </div>
+        )}
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", color: TRAIN.muted, fontSize: 13.5, fontWeight: 600, marginBottom: 7 }}>
+            <span>This week</span><span>{done} of {training.length} done</span>
+          </div>
+          <div style={{ height: 2, background: TRAIN.hairline, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${training.length ? (done / training.length) * 100 : 0}%`, background: TRAIN.teal }} />
+          </div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: isMobile ? 4 : 6 }}>
+          {weekDaysList.map((d) => (
+            <button key={d.key} onClick={() => onOpen(d)} style={{ background: "transparent", border: "none", borderBottom: `2px solid ${d.state === "today" ? TRAIN.teal : TRAIN.hairline}`, padding: "9px 3px", minHeight: 80, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, cursor: "pointer", minWidth: 0, fontFamily: BRAND.sans }}>
+              <div style={{ color: TRAIN.faint, fontSize: 11, fontWeight: 600 }}>{DOW_LABEL[d.dow - 1]}</div>
+              <div style={{ fontFamily: BRAND.display, fontSize: 16, fontWeight: 700, color: TRAIN.ink }}>{d.date.getDate()}</div>
+              <DayPill day={d} compact />
+            </button>
+          ))}
+        </div>
+        {today.length > 0 && <DaySection title="Today" days={today} onOpen={onOpen} />}
+        {upcoming.length > 0 && <DaySection title="Coming up" days={upcoming} onOpen={onOpen} />}
+        {past.length > 0 && <DaySection title="Earlier this week" days={past} onOpen={onOpen} />}
+      </div>
+    );
+  }
+
+  // Client Train home: today front and centre, the week around it.
+  // Minimal (Denis 2026-12-15): white, black type, hairlines, small grey
+  // labels; bright teal on done ticks, buttons, today's thin underline
+  // and the big today card.
+  const todayBlocks = todayDay && !todayDay.isRest ? (todayDay.workout.blocks || []) : [];
   return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4, WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>
-        {program.weeks.map((w) => {
-          const wd = days.filter((d) => d.weekNum === w.weekNum && !d.isRest);
-          const allDone = wd.length > 0 && wd.every((d) => d.state === "completed");
-          const isSelected = w.weekNum === week.weekNum;
+    <div style={{ display: "grid", gap: 20, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
+      <div style={{ ...trainGroup, display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 2, padding: "6px 8px" }}>
+        {weekDaysList.map((d) => {
+          const isToday = d.dateISO === todayISO;
           return (
-            <div key={w.id} ref={isSelected ? selectedChipRef : null} style={{ flexShrink: 0, scrollSnapAlign: "start" }}>
-              <Button variant={isSelected ? "gold" : "dark"} onClick={() => setWeekNum(w.weekNum)} style={{ fontSize: 13, padding: "8px 14px" }}>W{w.weekNum}{allDone ? " ✓" : ""}</Button>
-            </div>
+            <button key={d.key} onClick={() => onOpen(d)} aria-label={`${d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${d.isRest ? ", rest day" : `, ${d.workout.name}`}${d.state === "completed" ? ", done" : ""}`}
+              style={{ background: "transparent", border: "none", borderBottom: `2px solid ${isToday ? TRAIN.teal : TRAIN.hairline}`, padding: "8px 2px 9px", minHeight: 68, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, cursor: "pointer", minWidth: 0, fontFamily: BRAND.sans }}>
+              <div style={{ color: TRAIN.faint, fontSize: 11, fontWeight: 600 }}>{DOW_LABEL[d.dow - 1]}</div>
+              <div style={{ fontFamily: BRAND.display, fontSize: 17, fontWeight: isToday ? 700 : 500, color: isToday ? TRAIN.ink : TRAIN.muted, fontVariantNumeric: "tabular-nums" }}>{d.date.getDate()}</div>
+              {d.state === "completed"
+                ? <span style={{ ...trainTick(true), width: 20, height: 20, fontSize: 11 }}>✓</span>
+                : d.isRest
+                  ? <div style={{ fontSize: 10.5, fontWeight: 500, color: TRAIN.faint }}>Rest</div>
+                  : <div style={{ width: 5, height: 5, borderRadius: "50%", marginTop: 6, background: d.state === "missed" ? TRAIN.lineStrong : TRAIN.faint }} />}
+            </button>
           );
         })}
       </div>
-      {(week.label || week.focus || week.targetRpe) && (
-        <Card style={{ background: BRAND.card2, padding: 12 }}>
-          <div style={{ color: BRAND.gold, fontWeight: 500 }}>Week {week.weekNum}{week.label ? `: ${week.label}` : ""}</div>
-          {(week.focus || week.targetRpe) && <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 4 }}>{[week.focus, week.targetRpe && `Target RPE ${week.targetRpe}`].filter(Boolean).join(" · ")}</div>}
-        </Card>
+
+      {todayDay && !todayDay.isRest ? (
+        <div style={{ background: TRAIN.teal, borderRadius: 24, padding: "22px 20px", boxSizing: "border-box", minWidth: 0 }}>
+          <div style={{ ...trainLabel, color: "rgba(255,255,255,.78)" }}>
+            {todayDay.state === "completed" ? "Done today" : todayDay.state === "in_progress" ? "Workout in progress" : "Today"} · {todayDay.date.toLocaleDateString("en-GB", { weekday: "long" })}
+          </div>
+          <div style={{ ...trainTitle, fontSize: 30, marginTop: 6, color: "#FFFFFF" }}>{todayDay.workout.name}</div>
+          <div style={{ color: "rgba(255,255,255,.88)", fontSize: 14.5, marginTop: 6 }}>
+            {exerciseCountOf(todayDay.workout)} exercise{exerciseCountOf(todayDay.workout) === 1 ? "" : "s"} · Week {week.weekNum}{week.focus ? ` · ${week.focus}` : ""}
+          </div>
+          {todayDay.workout.note && <div style={{ color: "rgba(255,255,255,.88)", fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>{todayDay.workout.note}</div>}
+          <div style={{ marginTop: 18 }}>
+            {todayDay.state === "completed" ? (
+              <TrainPrimary style={{ background: "#FFFFFF", color: TRAIN.teal, border: "1px solid #FFFFFF" }} onClick={() => onOpen(todayDay)}>See your workout</TrainPrimary>
+            ) : (
+              <TrainPrimary style={{ background: "#FFFFFF", color: TRAIN.teal, border: "1px solid #FFFFFF" }} onClick={() => (onStartDay ? onStartDay(todayDay) : onOpen(todayDay))}>
+                {todayDay.state === "in_progress" ? "Resume workout" : "Start workout"}
+              </TrainPrimary>
+            )}
+          </div>
+        </div>
+      ) : todayDay && todayDay.isRest ? (
+        <div>
+          <div style={trainLabel}>Today · {todayDay.date.toLocaleDateString("en-GB", { weekday: "long" })}</div>
+          <div style={{ ...trainTitle, fontSize: 28, marginTop: 5 }}>Rest day</div>
+          <div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>{todayDay.note || "No session scheduled. Recover well."}</div>
+        </div>
+      ) : (
+        <div>
+          <div style={{ ...trainTitle, fontSize: 24 }}>Week {week.weekNum}{week.label ? ` · ${week.label}` : ""}</div>
+          <div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>
+            {[week.focus, week.targetRpe && `Target RPE ${week.targetRpe}`].filter(Boolean).join(" · ") || "Tap any day above to see its workout."}
+          </div>
+        </div>
       )}
-      <div>
-        <div style={{ display: "flex", justifyContent: "space-between", color: BRAND.dim, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 6 }}>
-          <span>This week</span><span>{done} of {training.length}</span>
+
+      {training.length > 0 && (
+        <div style={{ ...trainGroup, display: "grid", gridTemplateColumns: `repeat(${weekTiles.length}, minmax(0, 1fr))`, gap: 14 }}>
+          {weekTiles.map((t) => <TrainStat key={t.label} value={t.value} label={t.label} />)}
         </div>
-        <div style={{ height: 4, background: BRAND.card2, borderRadius: 3, overflow: "hidden" }}>
-          <div style={{ height: "100%", width: `${training.length ? (done / training.length) * 100 : 0}%`, background: BRAND.gold }} />
+      )}
+
+      {todayBlocks.length > 0 && todayDay.state !== "completed" && (
+        <div>
+          <div style={trainSectionTitle}>Today's exercises</div>
+          {todayBlocks.map((b, bi) => (
+            <div key={b.id || bi}>
+              <div style={{ ...trainLabel, marginTop: 16, marginBottom: 8, paddingLeft: 4 }}>{blockSectionLabel(b)}</div>
+              <div style={trainGroup}>
+              {(b.exercises || []).map((ex, ei) => (
+                <div key={ex.id} style={{ borderTop: ei ? `1px solid ${TRAIN.hairline}` : "none", padding: "12px 0" }}>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                    <span style={{ color: TRAIN.faint, fontFamily: BRAND.display, fontWeight: 600, fontSize: 12.5, flexShrink: 0 }}>{exerciseTag(b, bi, ei)}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3, color: TRAIN.ink }}>{ex.name}</div>
+                      {prescriptionLine(ex) && <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 2 }}>{prescriptionLine(ex)}</div>}
+                    </div>
+                  </div>
+                  {ex.note && <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.5, color: TRAIN.ink }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>Coach: </span>{ex.note}</div>}
+                </div>
+              ))}
+              </div>
+            </div>
+          ))}
         </div>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: isMobile ? 4 : 6 }}>
-        {weekDaysList.map((d) => (
-          <button key={d.key} onClick={() => onOpen(d)} style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${dayBorder(d)}`, borderRadius: BRAND.radiusControl, padding: "8px 3px", minHeight: 88, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, cursor: "pointer", minWidth: 0 }}>
-            <div style={{ color: BRAND.dim, fontSize: 9, fontWeight: 500 }}>{DOW_LETTER[d.dow - 1]}</div>
-            <div style={{ fontSize: 14, fontWeight: 500, color: d.state === "today" ? BRAND.gold : BRAND.text }}>{d.date.getDate()}</div>
-            <DayPill day={d} compact />
-          </button>
-        ))}
-      </div>
-      {today.length > 0 && <DaySection title="Today" days={today} onOpen={onOpen} />}
+      )}
+
+      {focusLine}
       {upcoming.length > 0 && <DaySection title="Coming up" days={upcoming} onOpen={onOpen} />}
-      {past.length > 0 && <DaySection title="Done this week" days={past} onOpen={onOpen} />}
+      {past.length > 0 && <DaySection title="Earlier this week" days={past} onOpen={onOpen} />}
+      <div>
+        <div style={{ ...trainLabel, marginBottom: 8, paddingLeft: 4 }}>Your program</div>
+        <div style={{ ...trainGroup, padding: "2px 16px" }}>{weekChips}</div>
+      </div>
     </div>
   );
 }
 export function DaySection({ title, days, onOpen }) {
   return (
-    <div>
-      <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>{title}</div>
-      {days.map((d) => {
-        const stats = d.session?.status === "completed" ? sessionStatsV2(d.session) : null;
-        return (
-          <button key={d.key} onClick={() => onOpen(d)} style={{ width: "100%", textAlign: "left", background: d.isRest ? "transparent" : BRAND.card, border: `${BRAND.hairline} ${d.isRest ? "dashed" : "solid"} ${dayBorder(d)}`, borderRadius: BRAND.radiusCard, padding: 13, marginBottom: 8, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
-            <div style={{ width: 38, textAlign: "center", flexShrink: 0 }}>
-              <div style={{ color: BRAND.dim, fontSize: 9, fontWeight: 500 }}>{DOW_LABEL[d.dow - 1].toUpperCase()}</div>
-              <div style={{ fontSize: 16, fontWeight: 500, color: d.state === "today" ? BRAND.gold : BRAND.text }}>{d.date.getDate()}</div>
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 500, fontSize: 15, color: d.isRest ? BRAND.muted : BRAND.text }}>{d.isRest ? "Rest day" : d.workout.name}</div>
-              <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 2 }}>
-                {d.isRest
-                  ? (d.note || "Recovery")
-                  : d.state === "completed"
-                    ? `Completed · ${stats.setsDone} sets · ${stats.volume.toLocaleString()}kg`
-                    : `${exerciseCountOf(d.workout)} exercises`}
+    <div style={{ minWidth: 0 }}>
+      <div style={{ ...trainLabel, marginBottom: 8, paddingLeft: 4 }}>{title}</div>
+      <div style={trainGroup}>
+        {days.map((d, di) => {
+          const stats = d.session?.status === "completed" ? sessionStatsV2(d.session) : null;
+          return (
+            <button key={d.key} onClick={() => onOpen(d)} style={{ width: "100%", textAlign: "left", background: "transparent", border: "none", borderTop: di ? `1px solid ${TRAIN.hairline}` : "none", padding: "13px 0", display: "flex", alignItems: "center", gap: 14, boxSizing: "border-box", cursor: "pointer", fontFamily: BRAND.sans }}>
+              <div style={{ width: 40, flexShrink: 0 }}>
+                <div style={{ color: TRAIN.faint, fontSize: 11.5, fontWeight: 600 }}>{DOW_LABEL[d.dow - 1]}</div>
+                <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, color: TRAIN.ink, fontVariantNumeric: "tabular-nums" }}>{d.date.getDate()}</div>
               </div>
-            </div>
-            {d.state === "today" && <span style={{ background: BRAND.gold, color: BRAND.btnInk, fontSize: 10, fontWeight: 500, borderRadius: 999, padding: "4px 10px" }}>Start</span>}
-            {d.state === "in_progress" && <span style={{ border: `${BRAND.hairline} solid ${BRAND.gold}`, color: BRAND.gold, fontSize: 10, fontWeight: 500, borderRadius: 999, padding: "4px 10px" }}>Resume</span>}
-            {d.state === "completed" && <span style={{ color: BRAND.green, fontSize: 16, fontWeight: 500 }}>✓</span>}
-            {d.state === "missed" && <span style={{ border: `1px solid ${BRAND.red}`, color: BRAND.red, fontSize: 10, fontWeight: 500, borderRadius: 999, padding: "4px 10px" }}>MISSED</span>}
-          </button>
-        );
-      })}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: 16, color: d.isRest ? TRAIN.muted : TRAIN.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.isRest ? "Rest day" : d.workout.name}</div>
+                <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 2 }}>
+                  {d.isRest
+                    ? (d.note || "Recovery")
+                    : d.state === "completed"
+                      ? `Completed · ${stats.setsDone} sets · ${stats.volume.toLocaleString()} kg`
+                      : `${exerciseCountOf(d.workout)} exercises`}
+                </div>
+              </div>
+              {d.state === "today" && <span style={{ color: TRAIN.ink, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>Start ›</span>}
+              {d.state === "in_progress" && <span style={{ color: TRAIN.ink, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>Resume ›</span>}
+              {d.state === "completed" && <span style={trainTick(true)}>✓</span>}
+              {d.state === "missed" && <span style={{ color: TRAIN.faint, fontSize: 13, fontWeight: 500, flexShrink: 0 }}>Missed</span>}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
-export function ProgramMonthView({ days, cursor, setCursor, currentWeek, onOpen }) {
+export function ProgramMonthView({ days, cursor, setCursor, onOpen }) {
   const byDate = new Map(days.map((d) => [d.dateISO, d]));
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7;
@@ -1014,32 +1497,31 @@ export function ProgramMonthView({ days, cursor, setCursor, currentWeek, onOpen 
   }
   const shift = (n) => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + n, 1));
   return (
-    <div style={{ display: "grid", gap: 12 }}>
+    <div style={{ ...trainPage, display: "grid", gap: 12, padding: "18px 18px 24px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <Button variant="dark" onClick={() => shift(-1)} style={{ padding: "8px 14px" }}>‹</Button>
-        <div style={{ fontWeight: 500, fontSize: 16 }}>{cursor.toLocaleString("en-GB", { month: "long", year: "numeric" })}</div>
-        <Button variant="dark" onClick={() => shift(1)} style={{ padding: "8px 14px" }}>›</Button>
+        <button onClick={() => shift(-1)} aria-label="Previous month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", fontFamily: BRAND.sans }}>‹</button>
+        <div style={{ ...trainTitle, fontSize: 19 }}>{cursor.toLocaleString("en-GB", { month: "long", year: "numeric" })}</div>
+        <button onClick={() => shift(1)} aria-label="Next month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", fontFamily: BRAND.sans }}>›</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 4 }}>
-        {DOW_LETTER.map((l, i) => <div key={i} style={{ textAlign: "center", color: BRAND.dim, fontSize: 9, fontWeight: 500, paddingBottom: 4 }}>{l}</div>)}
+        {DOW_LETTER.map((l, i) => <div key={i} style={{ textAlign: "center", color: TRAIN.faint, fontSize: 10, fontWeight: 600, paddingBottom: 4 }}>{l}</div>)}
         {cells.map(({ date, inMonth, day }, i) => (
           <button key={i} disabled={!day} onClick={() => day && onOpen(day)} style={{
             aspectRatio: "1 / 1.2", minWidth: 0, boxSizing: "border-box",
-            background: day && !day.isRest ? BRAND.card : "transparent",
-            border: `${BRAND.hairline} ${day?.isRest ? "dashed" : "solid"} ${day ? dayBorder(day) : BRAND.line}`,
-            borderRadius: BRAND.radiusControl, padding: 4, display: "flex", flexDirection: "column", justifyContent: "space-between",
-            opacity: inMonth ? 1 : 0.28, cursor: day ? "pointer" : "default",
-            boxShadow: day && day.weekNum === currentWeek ? `inset 0 0 0 1px ${BRAND.card2}` : "none",
+            background: TRAIN.surface,
+            border: "none", borderBottom: `2px solid ${day?.state === "today" ? TRAIN.teal : TRAIN.hairline}`,
+            padding: 4, display: "flex", flexDirection: "column", justifyContent: "space-between",
+            opacity: inMonth ? 1 : 0.3, cursor: day ? "pointer" : "default",
+            fontFamily: BRAND.sans,
           }}>
-            <div style={{ fontSize: 10, fontWeight: 500, color: day?.state === "today" ? BRAND.gold : BRAND.muted, textAlign: "left" }}>{date.getDate()}</div>
+            <div style={{ fontSize: 11, fontWeight: day?.state === "today" ? 700 : 500, color: day?.state === "today" ? TRAIN.ink : TRAIN.muted, textAlign: "left", fontVariantNumeric: "tabular-nums" }}>{date.getDate()}</div>
             {day && <DayPill day={day} compact />}
           </button>
         ))}
       </div>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", color: BRAND.dim, fontSize: 10, fontWeight: 400 }}>
-        <span><span style={{ color: BRAND.green }}>✓</span> Completed</span>
-        <span style={{ color: BRAND.gold }}>■ Scheduled</span>
-        <span>▢ Rest</span>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", color: TRAIN.muted, fontSize: 12.5, fontWeight: 500 }}>
+        <span><span style={{ color: TRAIN.teal, fontWeight: 700 }}>✓</span> Completed</span>
+        <span>Scheduled days show the workout name</span>
       </div>
     </div>
   );
@@ -1056,28 +1538,29 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
   const pbs = detectSessionPBs(session, logsBefore);
   const pbNames = new Set(pbs.map((p) => String(p.name).toLowerCase()));
   return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <Button variant="ghost" onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px" }}>‹ Back</Button>
-      <Card>
-        <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 18, padding: "18px 18px 24px" }}>
+      <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
+      <div>
+        <div style={trainLabel}>
           {day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · Week {day.weekNum}
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 4 }}>
-          <div style={{ fontSize: 24, fontWeight: 500 }}>{day.workout.name}</div>
-          {onEdit && <Button variant="dark" onClick={() => onEdit(session)}>Edit logs</Button>}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 5 }}>
+          <div style={{ ...trainTitle, fontSize: 27 }}>{day.workout.name}</div>
+          {onEdit && <TrainGhost onClick={() => onEdit(session)} style={{ minHeight: 42, padding: "9px 15px", fontSize: 14 }}>Edit logs</TrainGhost>}
         </div>
-        <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 3 }}>
+        <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>
           Completed{stats.durationSec > 0 ? ` · ${fmtClock(stats.durationSec)}` : ""}{session.sessionRpe ? ` · Session RPE ${session.sessionRpe}` : ""}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 14 }}>
-          <Mini label="Volume" value={`${stats.volume.toLocaleString()} kg`} />
-          <Mini label="Sets" value={`${stats.setsDone} / ${stats.setsTotal}`} />
-          <Mini label="PBs" value={String(pbs.length)} />
+        <div style={{ ...trainGroup, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, marginTop: 16 }}>
+          <TrainStat label="Volume" value={`${stats.volume.toLocaleString()} kg`} />
+          <TrainStat label="Sets" value={`${stats.setsDone} / ${stats.setsTotal}`} />
+          <TrainStat label="PBs" value={String(pbs.length)} />
         </div>
-      </Card>
+      </div>
       <div>
-        <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>What was done</div>
-        {(session.entries || []).map((e) => {
+        <div style={{ ...trainLabel, marginBottom: 8, paddingLeft: 4 }}>What was done</div>
+        <div style={trainGroup}>
+        {(session.entries || []).map((e, ei) => {
           const name = e.substitutedName || e.name;
           const timed = isTimedExercise(name);
           const prescribed = findPrescribedExercise(day.workout, e);
@@ -1087,54 +1570,49 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
           const short = prescribed && loggedSets.length > 0 && loggedSets.length < (prescribed.sets?.length || 0);
           if (!loggedSets.length) return null;
           return (
-            <Card key={e.id} style={{ padding: 13, marginBottom: 8 }}>
+            <div key={e.id} style={{ borderTop: ei ? `1px solid ${TRAIN.hairline}` : "none", padding: "12px 0" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <div style={{ fontWeight: 500, fontSize: 15 }}>{e.tag ? <span style={{ color: BRAND.gold, marginRight: 6 }}>{e.tag}</span> : null}{name}</div>
+                <div style={{ fontWeight: 600, fontSize: 15, color: TRAIN.ink }}>{e.tag ? <span style={{ color: TRAIN.faint, marginRight: 8 }}>{e.tag}</span> : null}{name}</div>
                 <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  {isPb && <span style={{ background: BRAND.green, color: BRAND.btnInk, fontSize: 9, fontWeight: 500, borderRadius: 999, padding: "3px 8px" }}>PB</span>}
-                  {short && <span style={{ color: BRAND.yellow, fontSize: 10, fontWeight: 500 }}>{loggedSets.length} of {prescribed.sets.length} sets</span>}
+                  {isPb && <span style={{ color: TRAIN.ink, fontSize: 12.5, fontWeight: 700 }}>PB</span>}
+                  {short && <span style={{ color: TRAIN.muted, fontSize: 12.5, fontWeight: 500 }}>{loggedSets.length} of {prescribed.sets.length} sets</span>}
                 </div>
               </div>
-              {prescribed && <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 400, marginTop: 4 }}>Prescribed {fmtExerciseSummary(prescribed)}</div>}
+              {prescribed && <div style={{ color: TRAIN.muted, fontSize: 13, marginTop: 3 }}>Prescribed {fmtExerciseSummary(prescribed)}</div>}
               <div style={{ marginTop: 8 }}>
                 {loggedSets.map((s, i) => {
                   const prev = loggedSets[i - 1];
                   const up = !timed && prev && (parseFloat(s.load) || 0) > (parseFloat(prev.load) || 0) ? (parseFloat(s.load) || 0) - (parseFloat(prev.load) || 0) : 0;
                   const target = prescribed?.sets?.[i];
                   return (
-                    <div key={i} style={{ display: "grid", gridTemplateColumns: "20px 1fr auto", alignItems: "center", gap: 8, padding: "6px 0", borderTop: i === 0 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, fontSize: 13 }}>
-                      <span style={{ color: BRAND.dim, fontSize: 10, fontWeight: 500 }}>{i + 1}</span>
+                    <div key={i} style={{ display: "grid", gridTemplateColumns: "20px 1fr auto", alignItems: "center", gap: 8, padding: "6px 0", borderTop: i === 0 ? "none" : `1px solid ${TRAIN.hairline}`, fontSize: 14, color: TRAIN.ink }}>
+                      <span style={{ color: TRAIN.faint, fontSize: 12, fontWeight: 500 }}>{i + 1}</span>
                       <span style={{ fontWeight: 500 }}>
                         {fmtLoggedSet(s, timed, side)}
-                        {up > 0 && <span style={{ color: BRAND.green, fontSize: 11, marginLeft: 6 }}>↑ +{up}</span>}
-                        {target && <span style={{ color: BRAND.dim, fontWeight: 400, fontSize: 11, marginLeft: 8 }}>target {fmtSetTarget(target, prescribed)}</span>}
+                        {up > 0 && <span style={{ color: TRAIN.muted, fontSize: 12, marginLeft: 6 }}>↑ +{up}</span>}
+                        {target && <span style={{ color: TRAIN.faint, fontWeight: 400, fontSize: 12.5, marginLeft: 8 }}>target {fmtSetTarget(target, prescribed)}</span>}
                       </span>
-                      <span style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500 }}>{s.rpe ? `RPE ${s.rpe}` : ""}</span>
+                      <span style={{ color: TRAIN.muted, fontSize: 12.5, fontWeight: 500 }}>{s.rpe ? `RPE ${s.rpe}` : ""}</span>
                     </div>
                   );
                 })}
               </div>
-            </Card>
+            </div>
           );
         })}
+        </div>
       </div>
       {session.notes && (
-        <Card style={{ borderLeft: `3px solid ${BRAND.gold}` }}>
-          <div style={{ color: BRAND.gold, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 6 }}>{client.name}</div>
-          <div style={{ color: BRAND.muted, fontSize: 13, lineHeight: 1.5 }}>{session.notes}</div>
-        </Card>
+        <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TRAIN.ink }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>{client.name}: </span>{session.notes}</div>
       )}
       {!isCoach && session.coachNote && (
-        <Card style={{ borderLeft: `3px solid ${BRAND.blue}` }}>
-          <div style={{ color: BRAND.blue, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 6 }}>Coach</div>
-          <div style={{ color: BRAND.muted, fontSize: 13, lineHeight: 1.5 }}>{session.coachNote}</div>
-        </Card>
+        <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TRAIN.ink }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>Coach: </span>{session.coachNote}</div>
       )}
       {isCoach && (
-        <Card>
-          <Field label="Coach note on this session" value={note} onChange={(v) => { setNote(v); setSaved(false); }} textarea />
-          <Button onClick={() => { onSaveCoachNote(session, note); setSaved(true); }} style={{ marginTop: 10, width: "100%" }}>{saved ? "Saved" : "Save note"}</Button>
-        </Card>
+        <div style={{ display: "grid", gap: 12, justifyItems: "start" }}>
+          <div style={{ width: "100%" }}><TrainField label="Coach note on this session" value={note} onChange={(v) => { setNote(v); setSaved(false); }} textarea /></div>
+          <TrainPrimary onClick={() => { onSaveCoachNote(session, note); setSaved(true); }}>{saved ? "Saved" : "Save note"}</TrainPrimary>
+        </div>
       )}
     </div>
   );
@@ -1143,49 +1621,58 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
 export function DayDetail({ day, onBack, onStart, canStart }) {
   const taxonomyMap = useExerciseTaxonomyMap();
   const isFuture = day.dateISO > isoDate(new Date());
+  const dateLine = `${day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${day.isRest ? "" : ` · Week ${day.weekNum}`}`;
   if (day.isRest) {
     return (
-      <div style={{ display: "grid", gap: 14 }}>
-        <Button variant="ghost" onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px" }}>‹ Back</Button>
-        <Card>
-          <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>
-            {day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-          </div>
-          <div style={{ fontSize: 24, fontWeight: 500, marginTop: 4 }}>Rest day</div>
-          <div style={{ color: BRAND.muted, fontSize: 14, marginTop: 10, lineHeight: 1.5 }}>{day.note || "No session scheduled. Recover well."}</div>
-        </Card>
+      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "18px 18px 24px" }}>
+        <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
+        <div>
+          <div style={trainLabel}>{dateLine}</div>
+          <div style={{ ...trainTitle, fontSize: 28, marginTop: 5 }}>Rest day</div>
+          <div style={{ color: TRAIN.muted, fontSize: 15, marginTop: 8, lineHeight: 1.55 }}>{day.note || "No session scheduled. Recover well."}</div>
+        </div>
       </div>
     );
   }
   return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <Button variant="ghost" onClick={onBack} style={{ justifySelf: "start", padding: "8px 14px" }}>‹ Back</Button>
-      <Card>
-        <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>
-          {day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · Week {day.weekNum}
-        </div>
-        <div style={{ fontSize: 24, fontWeight: 500, marginTop: 4 }}>{day.workout.name}</div>
-        <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 3 }}>{exerciseCountOf(day.workout)} exercises</div>
-        {day.workout.note && <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 8 }}>{day.workout.note}</div>}
-      </Card>
-      <Card>
-        {(day.workout.blocks || []).map((b, bi) => (b.exercises || []).map((ex, ei) => {
-          const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap });
-          return (
-          <div key={ex.id} style={{ display: "flex", gap: 10, alignItems: "baseline", padding: "8px 0", borderTop: bi === 0 && ei === 0 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
-            <span style={{ color: BRAND.gold, fontWeight: 500, minWidth: 26, fontSize: 12 }}>{exerciseTag(b, bi, ei)}</span>
-            <span style={{ fontWeight: 500, flex: 1 }}>{ex.name}</span>
-            {exMeta?.muscleGroup && <MuscleGroupTag muscleGroup={exMeta.muscleGroup} />}
-            <span style={{ color: BRAND.muted, fontSize: 12 }}>{fmtExerciseSummary(ex)}</span>
+    <div style={{ ...trainPage, display: "grid", gap: 18, padding: "18px 18px 24px" }}>
+      <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
+      <div>
+        <div style={trainLabel}>{dateLine}</div>
+        <div style={{ ...trainTitle, fontSize: 30, marginTop: 5 }}>{day.workout.name}</div>
+        <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 5 }}>{exerciseCountOf(day.workout)} exercise{exerciseCountOf(day.workout) === 1 ? "" : "s"}</div>
+        {day.workout.note && <div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 8 }}>{day.workout.note}</div>}
+      </div>
+      <div>
+        {(day.workout.blocks || []).map((b, bi) => (
+          <div key={b.id || bi}>
+            <div style={{ ...trainLabel, marginTop: bi ? 18 : 0, marginBottom: 8, paddingLeft: 4 }}>{blockSectionLabel(b)}</div>
+            <div style={trainGroup}>
+            {(b.exercises || []).map((ex, ei) => {
+              const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap });
+              return (
+                <div key={ex.id} style={{ borderTop: ei ? `1px solid ${TRAIN.hairline}` : "none", padding: "12px 0" }}>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                    <span style={{ color: TRAIN.faint, fontFamily: BRAND.display, fontWeight: 600, fontSize: 12.5, flexShrink: 0 }}>{exerciseTag(b, bi, ei)}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3, color: TRAIN.ink }}>{ex.name}</div>
+                      {prescriptionLine(ex) && <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 2 }}>{prescriptionLine(ex)}</div>}
+                    </div>
+                    {exMeta?.muscleGroup && <MuscleGroupTag muscleGroup={exMeta.muscleGroup} />}
+                  </div>
+                  {ex.note && <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.5, color: TRAIN.ink }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>Coach: </span>{ex.note}</div>}
+                </div>
+              );
+            })}
+            </div>
           </div>
-          );
-        }))}
-        {exerciseCountOf(day.workout) === 0 && <div style={{ color: BRAND.muted }}>Empty workout.</div>}
-      </Card>
+        ))}
+        {exerciseCountOf(day.workout) === 0 && <div style={{ color: TRAIN.muted, borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 12 }}>Empty workout.</div>}
+      </div>
       {canStart
-        ? <Button onClick={() => onStart(day)} style={{ width: "100%" }}>{day.state === "in_progress" ? "Continue session" : "Start session"}</Button>
+        ? <div><TrainPrimary onClick={() => onStart(day)}>{day.state === "in_progress" ? "Resume workout" : "Start workout"}</TrainPrimary></div>
         : isFuture
-          ? <Card style={{ background: BRAND.card2, textAlign: "center" }}><div style={{ color: BRAND.dim, fontSize: 13 }}>Opens {day.date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} — this week comes first.</div></Card>
+          ? <div style={{ color: TRAIN.muted, fontSize: 14 }}>Opens {day.date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} — this week comes first.</div>
           : null}
     </div>
   );
@@ -1252,13 +1739,33 @@ export function ProgramTab({ client, updateClient, isCoach }) {
   }
   const openDay = openKey ? days.find((d) => d.key === openKey) : null;
   const todayISO = isoDate(new Date());
+  const modeToggle = program && !openDay ? (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+      <div style={{ color: isCoach ? BRAND.muted : TRAIN.muted, fontSize: 13.5, fontWeight: 600 }}>
+        Week {weekNum} of {program.weeks.length}
+      </div>
+      <div style={{ display: "flex", gap: 16 }}>
+        {[["week", "Week"], ["month", "Month"]].map(([m, label]) => (
+          <button key={m} onClick={() => setMode(m)} style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: mode === m ? 700 : 500, padding: "7px 1px", minHeight: 38, border: "none", borderBottom: `2px solid ${mode === m ? TRAIN.teal : "transparent"}`, cursor: "pointer", background: "transparent", color: mode === m ? (isCoach ? BRAND.text : TRAIN.ink) : (isCoach ? BRAND.muted : TRAIN.muted) }}>{label}</button>
+        ))}
+      </div>
+    </div>
+  ) : null;
   return (
-    <div style={{ display: "grid", gap: isMobile ? 10 : 14 }}>
-      <Card style={{ padding: isMobile ? 12 : 16 }}>
+    <div style={!isCoach && !openDay ? { ...trainPage, display: "grid", gap: 18, padding: "20px 18px 24px" } : { display: "grid", gap: isMobile ? 14 : 16 }}>
+      {!isCoach && program && !openDay ? (
+        <div>
+          <div style={{ ...trainTitle, fontSize: 30 }}>Train</div>
+          <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 4 }}>{program.name || `${client.name}'s Program`}{program.goal ? ` · ${program.goal}` : ""}</div>
+        </div>
+      ) : !isCoach && !program ? (
+        <div style={{ ...trainTitle, fontSize: 30 }}>Train</div>
+      ) : (
+      <Card style={{ padding: isMobile ? 12 : 16, borderRadius: 20 }}>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto", gap: 10, alignItems: "center" }}>
           <div>
-            <div style={{ fontSize: 22, fontWeight: 500 }}>{program ? `${client.name}'s Program` : "No program yet"}</div>
-            {program && <div style={{ color: BRAND.muted, fontSize: 13 }}>{program.goal} · {program.weeks?.length || 0} weeks{program.startDate ? ` · starts ${program.startDate}` : ""}</div>}
+            <div style={{ ...trainTitle, fontSize: 22 }}>{program ? `${client.name}'s Program` : "No program yet"}</div>
+            {program && <div style={{ color: BRAND.muted, fontSize: 13.5, marginTop: 3 }}>{program.goal} · {program.weeks?.length || 0} weeks{program.startDate ? ` · starts ${program.startDate}` : ""}</div>}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {program && isCoach && <Button variant="dark" disabled={pdfBusy} onClick={async () => { setPdfBusy(true); const { blob, filename } = await downloadProgramPDF2(client, program); await sharePdfBlob(blob, filename, `${client.name}'s Program`); setPdfBusy(false); }}>{pdfBusy ? "..." : "Share"}</Button>}
@@ -1267,7 +1774,8 @@ export function ProgramTab({ client, updateClient, isCoach }) {
           </div>
         </div>
       </Card>
-      {!program && <Card><div style={{ color: BRAND.muted }}>{isCoach ? "No program assigned. Click Build Program to design one." : "Your coach hasn't assigned a program yet."}</div></Card>}
+      )}
+      {!program && <div style={{ borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 16 }}><div style={{ ...trainTitle, fontSize: 20 }}>{isCoach ? "No program assigned" : "No program yet"}</div><div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>{isCoach ? "Click Build Program to design one." : "Your coach hasn't assigned a program yet. It will appear here as soon as they do."}</div></div>}
       {program && openDay && (
         openDay.state === "completed"
           ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => setOpenKey(null)} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
@@ -1275,18 +1783,11 @@ export function ProgramTab({ client, updateClient, isCoach }) {
       )}
       {program && !openDay && (
         <>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-            <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>
-              Week {weekNum} of {program.weeks.length}
-            </div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <Button variant={mode === "week" ? "gold" : "dark"} onClick={() => setMode("week")} style={{ fontSize: 12, padding: "7px 14px" }}>Week</Button>
-              <Button variant={mode === "month" ? "gold" : "dark"} onClick={() => setMode("month")} style={{ fontSize: 12, padding: "7px 14px" }}>Month</Button>
-            </div>
-          </div>
+          {isCoach && modeToggle}
           {mode === "week"
-            ? <ProgramWeekView program={program} days={days} weekNum={weekNum} setWeekNum={setWeekNum} onOpen={(d) => setOpenKey(d.key)} />
+            ? <ProgramWeekView program={program} days={days} weekNum={weekNum} setWeekNum={setWeekNum} onOpen={(d) => setOpenKey(d.key)} clientMode={!isCoach} onStartDay={startOrContinue} />
             : <ProgramMonthView days={days} cursor={monthCursor} setCursor={setMonthCursor} currentWeek={currentProgramWeek(program)} onOpen={(d) => setOpenKey(d.key)} />}
+          {!isCoach && modeToggle}
         </>
       )}
       {assistant && <CoachAssistantModal client={client} program={program} onClose={() => setAssistant(false)} onApply={(p) => { setAiDraft(p); setAssistant(false); setBuilder(true); }} onApplyNew={applyAiDraft} />}

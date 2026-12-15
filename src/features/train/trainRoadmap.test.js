@@ -1,0 +1,67 @@
+import { describe, it, expect } from "vitest";
+import { prescriptionLine, blockSectionLabel, firstOpenStep, loggedLine, plateMath, trackingFieldsFor, sessionSummary } from "./trainRoadmap.js";
+import { groupSessionSteps, blockTitle } from "../../lib/trainingLogs.js";
+
+describe("train roadmap helpers", () => {
+  it("prescription line reads as one job", () => {
+    const ex = { name: "Bench Press", loadType: "kg", rest: "90s", sets: [
+      { targetReps: "12", targetLoad: "60" }, { targetReps: "10", targetLoad: "60" }, { targetReps: "12", targetLoad: "60" },
+    ] };
+    expect(prescriptionLine(ex)).toBe("3 sets · 60kg · 12, 10, 12 reps · rest 90s");
+    const ramp = { name: "Bench Press", loadType: "kg", sets: [
+      { targetReps: "8", targetLoad: "60" }, { targetReps: "6", targetLoad: "75" }, { targetReps: "6", targetLoad: "82.5" },
+    ] };
+    expect(prescriptionLine(ramp)).toContain("60kg, 75kg, 82.5kg");
+    expect(prescriptionLine({ sets: [] })).toBe("");
+  });
+  it("block labels prefer coach names, derive otherwise", () => {
+    expect(blockSectionLabel({ name: "Warm-up", type: "straight" })).toBe("Warm-up");
+    expect(blockSectionLabel({ name: "Finisher", type: "circuit", rounds: 2 })).toBe("Finisher");
+    expect(blockSectionLabel({ type: "straight" })).toBe("Main");
+    expect(blockSectionLabel({ type: "superset" })).toBe("Superset");
+    expect(blockSectionLabel({ type: "circuit", rounds: 3 })).toBe("Circuit x3");
+    expect(blockTitle({ name: "Core", type: "circuit", rounds: 2 }, 2)).toBe("Core");
+  });
+  it("roadmap opens at first unfinished step", () => {
+    const done = { type: "single", entry: { sets: [{ done: true }] } };
+    const open = { type: "single", entry: { sets: [{ done: false }] } };
+    expect(firstOpenStep([done, open, done])).toBe(1);
+    expect(firstOpenStep([done, done])).toBe(1);
+    expect(loggedLine({ name: "Bench Press", sets: [{ load: "60", reps: "8", done: true }, { load: "75", reps: "6", done: true }, { load: "", reps: "", done: false }] })).toBe("60 x 8 · 75 x 6");
+  });
+  it("plate math per side on a 20kg bar", () => {
+    expect(plateMath(82.5)).toEqual([25, 5, 1.25]);
+    expect(plateMath(60)).toEqual([20]);
+    expect(plateMath(20)).toBeNull();
+    expect(plateMath(61)).toBeNull();
+  });
+  it("tracking fields default and cap at four", () => {
+    expect(trackingFieldsFor({ name: "Bench Press" })).toEqual(["weight", "reps", "rpe"]);
+    expect(trackingFieldsFor({ name: "Plank" })).toEqual(["weight", "time", "rpe"]);
+    expect(trackingFieldsFor({ name: "Row", trackingFields: ["distance", "time", "calories", "rpe", "reps", "bogus"] })).toEqual(["distance", "time", "calories", "rpe"]);
+  });
+  it("session-only superset pairing groups consecutive entries", () => {
+    const session = { entries: [
+      { id: "1", blockId: "b1", supersetGroupId: "g1", sets: [] },
+      { id: "2", blockId: "b2", supersetGroupId: "g1", sets: [] },
+      { id: "3", blockId: "b3", sets: [] },
+    ] };
+    const steps = groupSessionSteps(session, { blocks: [] });
+    expect(steps.map((s) => s.type)).toEqual(["superset", "single"]);
+  });
+  it("finish summary totals and tables", () => {
+    const session = { entries: [
+      { id: "1", name: "Bench Press", sets: [
+        { load: "65", reps: "12", done: true }, { load: "65", reps: "10", done: true }, { load: "", reps: "", done: false },
+      ] },
+      { id: "2", name: "Plank", sets: [{ duration: "45s", done: true }] },
+    ] };
+    const sum = sessionSummary(session);
+    expect(sum.totalSets).toBe(3);
+    expect(sum.totalVolume).toBe(65 * 12 + 65 * 10);
+    expect(sum.totalReps).toBe(22);
+    expect(sum.exercises[0].rows[0]).toMatchObject({ weight: "65 kg", reps: "12", vol: 780 });
+    expect(sum.exercises[0].rows[0].oneRm).toBe("-"); // >10 reps, Epley capped
+    expect(sum.exercises[1].rows[0].weight).toBe("45s");
+  });
+});
