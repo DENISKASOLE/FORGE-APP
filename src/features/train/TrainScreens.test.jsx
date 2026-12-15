@@ -3,7 +3,7 @@
 // week, logger and finish summary must all render from real program data.
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
-import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail, TrainHeroCard } from "./TrainScreens.jsx";
+import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail, TrainDayRow, ExercisePreviewSheet } from "./TrainScreens.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays, programTiming, programNameForClient } from "../../lib/programModel.js";
@@ -45,54 +45,68 @@ function sampleProgram({ name = "Strength Block", startOffsetDays = 0 } = {}) {
   return normalizeProgramDays(p);
 }
 
+
+function manualDay({ offset, name, state, exercises = 6, session = null, weekNum = 1 }) {
+  const date = addDays(new Date(), offset);
+  const wo = newWorkout(name);
+  const b = newBlock("straight");
+  b.exercises = Array.from({ length: exercises }, (_, i) => newExercise(`Exercise ${i + 1}`));
+  wo.blocks = [b];
+  return {
+    key: `${name}-${offset}`, weekNum, dow: ((date.getDay() + 6) % 7) + 1,
+    date, dateISO: isoDate(date), isRest: false, workout: wo, state, session,
+  };
+}
+function doneSession(doneCount, total) {
+  return { status: "in_progress", entries: Array.from({ length: total }, (_, i) => ({ name: `Exercise ${i + 1}`, sets: [{ done: i < doneCount }] })) };
+}
+
 describe("train redesign smoke", () => {
-  it("renders client Train home with the session name as the start link", () => {
+  it("renders client Train home as grouped day rows, no hero or exercise breakdown", () => {
     const program = sampleProgram();
-    const days = buildProgramDays(program, emptyTrainingLogs());
-    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
-    expect(html).toContain("Upper Body Strength");
-    expect(html).toContain("6 exercises");
-    expect(html).toContain("Week 1 of 4");
-    expect(html).toContain('aria-label="Start Upper Body Strength workout"');
-    // Denis 2026-12-15: no Start button, no stats card, no hero chips/note.
+    const days = [
+      manualDay({ offset: -8, name: "PUSH STRENGTH", state: "in_progress", exercises: 9, session: doneSession(3, 9) }),
+      manualDay({ offset: -7, name: "FUNCTIONAL", state: "missed", exercises: 8 }),
+      manualDay({ offset: -6, name: "PULL STRENGTH", state: "completed", exercises: 7, session: { status: "completed", entries: [] } }),
+      manualDay({ offset: 0, name: "FUNCTIONAL", state: "today", exercises: 8 }),
+      manualDay({ offset: 1, name: "PULL STRENGTH", state: "scheduled", exercises: 7 }),
+      manualDay({ offset: 3, name: "LOWER STRENGTH", state: "scheduled", exercises: 6 }),
+    ];
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode />);
+    // Section order: Today, Coming up, Resume, Missed, Done.
+    const order = ["Today", "Coming up", "Resume", "Missed", "Done"].map((t) => html.indexOf(`>${t}<`));
+    expect(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1]))).toBe(true);
+    expect(html).toContain('data-status="next"');
+    expect(html).toContain("NEXT ›");
+    expect(html).toContain("8 exercises");
+    expect(html).toContain('data-status="soon"');
+    expect(html).toContain('data-status="resume"');
+    expect(html).toContain("3 of 9 exercises done");
+    expect(html).toContain('data-status="missed"');
+    expect(html).toContain("background:var(--red-bg)");
+    expect(html).toContain('data-status="done"');
+    expect(html).toContain("✓ Done");
+    // Denis: no week text on the today row, no hero, no exercises here.
+    expect(html).not.toContain("Week 17 of 21");
+    expect(html).not.toContain("of 4");
     expect(html).not.toContain("Start workout");
+    expect(html).not.toContain("Today&#x27;s exercises");
+    expect(html).not.toContain("Barbell Bench Press");
     expect(html).not.toContain("Sessions this week");
-    expect(html).not.toContain("Exercises planned");
-    expect(html).not.toContain("Rest days");
-    expect(html).not.toContain("Warm up with band pull-aparts.");
-    expect(html).toContain("Today&#x27;s exercises");
     expect(html).toContain("Your program");
-    expect(html).toContain("Next");
-    expect(html).toContain("Barbell Bench Press");
-    expect(html).toContain("border-radius:26px");
   });
-  it("hero card is one tappable button with no thumbnail; tapping calls the start handler", () => {
-    let taps = 0;
-    const el = TrainHeroCard({
-      title: "FUNCTIONAL", pillLabel: "Next", exerciseCount: 8, weekNum: 17, totalWeeks: 21,
-      onTap: () => { taps += 1; }, ariaLabel: "Start FUNCTIONAL workout",
-    });
+  it("day row is one tappable button; tapping opens the day", () => {
+    const day = manualDay({ offset: 0, name: "FUNCTIONAL", state: "today", exercises: 8 });
+    let opened = null;
+    const el = TrainDayRow({ day, status: "next", today: true, onTap: (d) => { opened = d; } });
     expect(el.type).toBe("button");
-    expect(el.props["aria-label"]).toBe("Start FUNCTIONAL workout");
-    // No image / visual anywhere in the hero tree.
-    const types = [];
-    const walk = (node) => {
-      if (!node || typeof node !== "object") return;
-      if (Array.isArray(node)) { node.forEach(walk); return; }
-      if (node.type) types.push(node.type);
-      walk(node.props?.children);
-    };
-    walk(el);
-    expect(types).not.toContain("img");
     const html = renderToString(el);
     expect(html).toContain("FUNCTIONAL");
     expect(html).toContain("8 exercises");
-    expect(html).toContain("Week 17 of 21");
-    expect(html).toContain("›");
+    expect(html).not.toContain("Week");
     expect(html).not.toContain("<img");
-    expect(html).not.toContain("Start workout");
     el.props.onClick();
-    expect(taps).toBe(1);
+    expect(opened).toBe(day);
   });
   it("renders an ended program as a catch-up final week, not a dead week", () => {
     const program = sampleProgram({ name: "UDIT's Program", startOffsetDays: -35 });
@@ -101,34 +115,31 @@ describe("train redesign smoke", () => {
     finalWorkout.blocks = program.weeks[0].workouts[0].blocks;
     program.weeks[3].workouts = [finalWorkout];
     const days = buildProgramDays(program, emptyTrainingLogs());
-    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={4} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={4} setWeekNum={() => {}} onOpen={() => {}} clientMode />);
     expect(programTiming(program).phase).toBe("ended");
     expect(html).toContain("Program complete");
-    // Hero is the unfinished session's name, tappable to catch up.
+    // Final-week unfinished day is a Missed catch-up row, no hero.
     expect(html).toContain("Push Strength");
-    expect(html).toContain('aria-label="Catch up Push Strength workout"');
+    expect(html).toContain('data-status="missed"');
+    expect(html).toContain(">Missed<");
     expect(html).not.toContain("Finish your final week");
     expect(html).not.toContain("Catch up final workout");
     expect(html).not.toContain("Sessions in final week");
-    expect(html).not.toContain("Exercises planned");
-    expect(html).not.toContain("Rest days");
-    expect(html).toContain("Final week");
-    expect(html).toContain("Catch up");
-    expect(html).toContain("Final week exercises");
+    expect(html).not.toContain("Final week exercises");
     expect(html).not.toContain("Earlier this week");
   });
   it("renders an upcoming program with a preview card", () => {
     const program = sampleProgram({ startOffsetDays: 7 });
     const days = buildProgramDays(program, emptyTrainingLogs());
-    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode />);
     expect(programTiming(program).phase).toBe("upcoming");
     expect(html).toContain("Upper Body Strength");
-    expect(html).toContain('aria-label="Preview Upper Body Strength workout"');
+    expect(html).toContain("Coming up");
+    expect(html).toContain('data-status="soon"');
     expect(html).toContain("Starts");
     expect(html).not.toContain("Preview first workout");
     expect(html).not.toContain("Sessions in week 1");
-    expect(html).not.toContain("Exercises planned");
-    expect(html).not.toContain("Rest days");
+    expect(html).not.toContain("Start workout");
   });
   it("rewrites another client's possessive program name but keeps custom names", () => {
     expect(programNameForClient("UDIT's Program", "DENIS")).toBe("DENIS's Program");
@@ -214,12 +225,53 @@ describe("train redesign smoke", () => {
     const noVideo = renderToString(<ExerciseVisual name="Plank" size={80} />);
     expect(noVideo).not.toContain("yt-play-badge");
   });
-  it("renders day detail", () => {
+  it("renders workout preview with small rows, no play badge, start button", () => {
     const program = sampleProgram();
     const days = buildProgramDays(program, emptyTrainingLogs());
     const today = days.find((d) => !d.isRest && d.weekNum === 1);
+    today.workout.blocks[1].exercises[0].videoUrl = "https://www.youtube.com/watch?v=abc123";
     const html = renderToString(<DayDetail day={today} onBack={() => {}} onStart={() => {}} canStart />);
+    expect(html).toContain("Upper Body Strength");
+    expect(html).toContain("6 exercises");
+    expect(html).not.toContain("Week 1 of 4");
+    expect(html).toContain("Warm-up");
+    expect(html).toContain("Superset");
+    expect(html).toContain("A · 3 sets");
+    expect(html).toContain('aria-label="Barbell Bench Press details"');
+    expect(html).toContain("width:44px;height:44px");
+    // Small preview rows carry no play badge, even with a video.
+    expect(html).not.toContain("yt-play-badge");
     expect(html).toContain("Start workout");
+  });
+  it("future preview shows Coming up instead of an enabled start", () => {
+    const day = manualDay({ offset: 3, name: "LOWER STRENGTH", state: "scheduled", exercises: 2 });
+    const html = renderToString(<DayDetail day={day} onBack={() => {}} onStart={() => {}} canStart={false} />);
+    expect(html).toContain("Coming up");
+    expect(html).toContain("disabled");
+    expect(html).not.toContain("Start workout");
+  });
+  it("exercise sheet shows big video, chips, notes and best", () => {
+    const ex = newExercise("Dumbbell Bench Press");
+    ex.note = "Press through the palms.";
+    ex.sets = [
+      { ...ex.sets[0], targetLoad: "50", targetReps: "12" },
+      { ...ex.sets[0], targetLoad: "50", targetReps: "10" },
+      { ...ex.sets[0], targetLoad: "50", targetReps: "15" },
+    ];
+    const thumb = { videoId: "abc", thumb: "https://img.youtube.com/vi/abc/mqdefault.jpg", thumbs: ["https://img.youtube.com/vi/abc/mqdefault.jpg"] };
+    const html = renderToString(<ExercisePreviewSheet inline ex={ex} thumb={thumb} meta={{ cues: ["Ribs down.", "Control the way down."] }} best={{ set: { load: "52", reps: "8", done: true }, date: "2026-12-01" }} onClose={() => {}} />);
+    expect(html).toContain("Dumbbell Bench Press");
+    expect(html).toContain('data-testid="yt-play-badge"');
+    expect(html).toContain("background:#FF0000");
+    expect(html).toContain("3 sets");
+    expect(html).toContain("50kg");
+    expect(html).not.toContain("50kg kg");
+    expect(html).toContain("12, 10, 15 reps");
+    expect(html).toContain("Notes");
     expect(html).toContain("Coach:");
+    expect(html).toContain("Press through the palms.");
+    expect(html).toContain("Ribs down.");
+    expect(html).toContain("Best");
+    expect(html).toContain("52kg x 8 reps");
   });
 });
