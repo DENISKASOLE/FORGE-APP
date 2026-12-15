@@ -1,15 +1,15 @@
 import { BRAND } from "../../theme/tokens.js";
+import { TRAIN } from "./trainTheme.js";
 
-// Small neutral pill for a muscle-group/movement-pattern tag, matching the
-// existing Tempo/RPE/Rest chip style used in WorkoutSession (TrainScreens.jsx)
-// rather than introducing a new visual language.
-const chipStyle = { fontFamily: BRAND.sans, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.1em", borderRadius: BRAND.radiusControl, padding: "4px 8px", whiteSpace: "nowrap" };
+// Muscle-group / movement-pattern as plain small grey text (Denis,
+// 2026-12-15: no pills, no colour on Train).
+const tagStyle = { fontFamily: BRAND.sans, fontSize: 12.5, fontWeight: 500, color: TRAIN.muted, whiteSpace: "nowrap", display: "inline-block" };
 
 export function MuscleGroupTag({ muscleGroup, needsReview = false, style }) {
   if (!muscleGroup) return null;
   return (
-    <span style={{ ...chipStyle, color: BRAND.muted, border: `${BRAND.hairline} solid ${BRAND.line}`, ...style }}>
-      {muscleGroup}{needsReview ? " · Review" : ""}
+    <span style={{ ...tagStyle, ...style }}>
+      {muscleGroup}{needsReview ? " \u00b7 Review" : ""}
     </span>
   );
 }
@@ -17,7 +17,7 @@ export function MuscleGroupTag({ muscleGroup, needsReview = false, style }) {
 export function MovementPatternTag({ movementPattern, style }) {
   if (!movementPattern) return null;
   return (
-    <span style={{ ...chipStyle, color: BRAND.gold, border: `${BRAND.hairline} solid ${BRAND.gold}`, ...style }}>
+    <span style={{ ...tagStyle, ...style }}>
       {movementPattern}
     </span>
   );

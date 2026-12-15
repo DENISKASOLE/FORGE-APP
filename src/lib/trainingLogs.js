@@ -30,6 +30,8 @@ export function fmtExerciseSummary(ex = {}) {
   return parts.join(" · ");
 }
 export function blockTitle(block, index) {
+  const named = String(block?.name || "").trim();
+  if (named) return named;
   const letter = String.fromCharCode(65 + index);
   if (block.type === "superset") return `${letter} · Superset`;
   if (block.type === "circuit") return `${letter} · Circuit x${block.rounds || 3}`;
@@ -88,9 +90,17 @@ export function groupSessionSteps(session, workout) {
   while (i < entries.length) {
     const entry = entries[i];
     const block = blockById[entry.blockId];
-    if (block?.type === "superset") {
+    // Session-only pairing (client tapped "Add superset" in the logger):
+    // consecutive entries sharing a supersetGroupId group like a block
+    // superset. The program itself is never touched.
+    if (entry.supersetGroupId) {
       const group = [];
-      while (i < entries.length && entries[i].blockId === entry.blockId) { group.push(entries[i]); i += 1; }
+      while (i < entries.length && entries[i].supersetGroupId === entry.supersetGroupId) { group.push(entries[i]); i += 1; }
+      if (group.length >= 2) { steps.push({ type: "superset", blockId: entry.blockId, entries: group }); continue; }
+      group.forEach((e) => steps.push({ type: "single", entry: e }));
+    } else if (block?.type === "superset") {
+      const group = [];
+      while (i < entries.length && entries[i].blockId === entry.blockId && !entries[i].supersetGroupId) { group.push(entries[i]); i += 1; }
       if (group.length >= 2) { steps.push({ type: "superset", blockId: entry.blockId, entries: group }); continue; }
       group.forEach((e) => steps.push({ type: "single", entry: e }));
     } else {

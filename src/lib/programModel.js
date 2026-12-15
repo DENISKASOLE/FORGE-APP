@@ -6,7 +6,7 @@ export function newSet() { return { id: uid(), targetReps: "", targetLoad: "", t
 export function newExercise(name = "") {
   return { id: uid(), name, loadType: "kg", tempo: "", rest: "", note: "", videoUrl: "", sets: [newSet(), newSet(), newSet()] };
 }
-export function newBlock(type = "straight") { return { id: uid(), type, rounds: type === "circuit" ? 3 : 1, exercises: [] }; }
+export function newBlock(type = "straight") { return { id: uid(), type, name: "", rounds: type === "circuit" ? 3 : 1, exercises: [] }; }
 export function newWorkout(name = "Workout") { return { id: uid(), name, note: "", blocks: [], dayOfWeek: null }; }
 export function newProgWeek(n = 1) { return { id: uid(), weekNum: n, label: "", focus: "", targetRpe: "", workouts: [], restDays: {} }; }
 export function newProgram(name = "New Program", goal = "General Fitness", weeksCount = 4) {
@@ -160,6 +160,7 @@ export function hydrateAIProgram(raw) {
       blocks: (wo?.blocks || []).map((b) => ({
         id: uid(),
         type: BLOCK_TYPES.includes(b?.type) ? b.type : "straight",
+        name: typeof b?.name === "string" ? b.name.slice(0, 40) : "",
         rounds: Number(b?.rounds) || (b?.type === "circuit" ? 3 : 1),
         exercises: (b?.exercises || []).map((ex) => ({
           id: uid(),

@@ -1,17 +1,22 @@
-import { BRAND } from "../../theme/tokens.js";
+import { TRAIN } from "./trainTheme.js";
 
-// Coach note + the exercise's coaching cues, shown while logging (coach and client).
+// Coach note + the exercise's coaching cues, shown while logging.
+// Denis (2026-12-15): plain text only - "Coach: ..." as a line of text,
+// no note card, no coloured edge.
 export function CueList({ note, cues = [] }) {
   const list = (cues || []).filter(Boolean);
   if (!note && !list.length) return null;
   return (
-    <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: 12, display: "grid", gap: 8 }}>
-      {note && <div style={{ fontSize: 13 }}><span style={{ color: BRAND.gold, fontWeight: 500 }}>Coach: </span>{note}</div>}
-      {list.length > 0 && (
-        <div>
-          <div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 6 }}>Cues</div>
-          <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>{list.map((c, i) => <li key={i} style={{ fontSize: 13, lineHeight: 1.4 }}>{c}</li>)}</ol>
+    <div style={{ display: "grid", gap: 6 }}>
+      {note && (
+        <div style={{ fontSize: 14.5, lineHeight: 1.5, color: TRAIN.ink }}>
+          <span style={{ color: TRAIN.muted, fontWeight: 600 }}>Coach: </span>{note}
         </div>
+      )}
+      {list.length > 0 && (
+        <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 3 }}>
+          {list.map((c, i) => <li key={i} style={{ fontSize: 13.5, lineHeight: 1.45, color: TRAIN.muted }}>{c}</li>)}
+        </ol>
       )}
     </div>
   );

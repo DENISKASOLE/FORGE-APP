@@ -1,0 +1,105 @@
+// Smoke renders for the Train redesign (Dec 2026, minimal white/black
+// direction approved 2026-12-15): client home, coach
+// week, logger and finish summary must all render from real program data.
+import { describe, it, expect } from "vitest";
+import { renderToString } from "react-dom/server";
+import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail } from "./TrainScreens.jsx";
+import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays } from "../../lib/programModel.js";
+import { startSession, emptyTrainingLogs } from "../../lib/trainingLogs.js";
+import { isoDate, startOfWeek } from "../../lib/dateUtils.js";
+
+function sampleProgram() {
+  const p = newProgram("Strength Block", "Build muscle", 4);
+  p.startDate = isoDate(startOfWeek(new Date()));
+  const todayDow = ((new Date().getDay() + 6) % 7) + 1;
+  const wo = newWorkout("Upper Body Strength");
+  wo.dayOfWeek = todayDow;
+  wo.note = "Warm up with band pull-aparts.";
+  const b = newBlock("straight");
+  const ex = newExercise("Barbell Bench Press");
+  ex.rest = "90s"; ex.tempo = "3010"; ex.note = "Pause on the chest.";
+  ex.sets = ex.sets.map((s) => ({ ...s, targetReps: "8", targetLoad: "60", targetRpe: "8" }));
+  const ex2 = newExercise("Chest-Supported Row");
+  ex2.sets = ex2.sets.map((s) => ({ ...s, targetReps: "10", targetLoad: "40" }));
+  b.exercises = [ex, ex2];
+  const warm = newBlock("straight"); warm.name = "Warm-up";
+  const bike = newExercise("Bike"); bike.sets = [{ ...bike.sets[0], targetReps: "3 min" }];
+  warm.exercises = [bike];
+  const sup = newBlock("superset");
+  const curl = newExercise("Incline Bicep Curl");
+  curl.sets = curl.sets.map((x) => ({ ...x, targetReps: "12", targetLoad: "14" }));
+  const press = newExercise("Incline Dumbbell Press");
+  press.sets = press.sets.map((x) => ({ ...x, targetReps: "12", targetLoad: "30" }));
+  sup.exercises = [press, curl];
+  const fin = newBlock("circuit"); fin.name = "Finisher"; fin.rounds = 2;
+  const plank = newExercise("Plank"); plank.sets = plank.sets.map((x) => ({ ...x, targetReps: "45s" }));
+  fin.exercises = [plank];
+  wo.blocks = [warm, b, sup, fin];
+  const wo2 = newWorkout("Legs");
+  wo2.dayOfWeek = todayDow === 7 ? 1 : todayDow + 1;
+  wo2.blocks = [b];
+  p.weeks[0].workouts = [wo, wo2];
+  p.weeks[0].focus = "Build"; p.weeks[0].targetRpe = "8";
+  return normalizeProgramDays(p);
+}
+
+describe("train redesign smoke", () => {
+  it("renders client Train home with today hero", () => {
+    const program = sampleProgram();
+    const days = buildProgramDays(program, emptyTrainingLogs());
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode onStartDay={() => {}} />);
+    expect(html).toContain("Upper Body Strength");
+    expect(html).toContain("Start workout");
+    expect(html).toContain("Today&#x27;s exercises");
+    expect(html).toContain("Sessions this week");
+    expect(html).toContain("Your program");
+  });
+  it("renders coach week view", () => {
+    const program = sampleProgram();
+    const days = buildProgramDays(program, emptyTrainingLogs());
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} />);
+    expect(html).toContain("This week");
+  });
+  it("renders ProgramTab client + coach", () => {
+    const program = sampleProgram();
+    const client = { id: "c1", name: "DENIS", goal: "Build muscle", program, trainingLogs: emptyTrainingLogs(), trainer_id: null };
+    expect(renderToString(<ProgramTab client={client} updateClient={() => {}} isCoach={false} />)).toContain("Train");
+    expect(renderToString(<ProgramTab client={client} updateClient={() => {}} isCoach />)).toContain("Edit Program");
+  });
+  it("renders logger and finish summary", () => {
+    const program = sampleProgram();
+    const week = program.weeks[0];
+    const workout = week.workouts[0];
+    const session = startSession(program, week, workout);
+    session.entries[0].sets[0] = { ...session.entries[0].sets[0], duration: "3 min", done: true };
+    session.entries[1].sets[0] = { ...session.entries[1].sets[0], load: "60", reps: "8", rpe: "8", done: true };
+    const client = { id: "c1", name: "DENIS", trainer_id: null };
+    const html = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
+    expect(html).toContain("Barbell Bench Press");
+    expect(html).toContain("Warm-up");
+    expect(html).toContain("Main");
+    expect(html).toContain("Incline Dumbbell Press + Incline Bicep Curl");
+    expect(html).toContain("Finisher");
+    expect(html).toContain("3 sets · 60kg · 8, 8, 8 reps");
+    expect(html).toContain("next: set 2");
+    expect(html).toContain("Coach:");
+    expect(html).toContain("+ Add set");
+    expect(html).toContain("History");
+    const done = { ...session, status: "completed", completedAt: new Date(Date.now() + 3600e3).toISOString(), startedAt: new Date().toISOString() };
+    const fin = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={done} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
+    expect(fin).toContain("Total sets");
+    expect(fin).toContain("Total volume");
+    expect(fin).toContain("Total reps");
+    expect(fin).toContain("How did it feel?");
+    expect(fin).toContain("Save and send to coach");
+    expect(fin).toContain("Share");
+  });
+  it("renders day detail", () => {
+    const program = sampleProgram();
+    const days = buildProgramDays(program, emptyTrainingLogs());
+    const today = days.find((d) => !d.isRest && d.weekNum === 1);
+    const html = renderToString(<DayDetail day={today} onBack={() => {}} onStart={() => {}} canStart />);
+    expect(html).toContain("Start workout");
+    expect(html).toContain("Coach:");
+  });
+});
