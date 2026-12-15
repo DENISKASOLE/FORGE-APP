@@ -28,7 +28,7 @@ export function ExerciseDetailModal({ name, videoUrl, meta, onClose }) {
           <button onClick={() => setPlayingVideo(true)} style={{ width: "100%", padding: 0, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, overflow: "hidden", cursor: "pointer", display: "block", position: "relative", background: BRAND.card2, marginBottom: 12 }}>
             <div style={{ position: "relative", height: 160 }}>
               <img src={thumb.thumb} alt="Exercise" referrerPolicy="no-referrer" onError={(e) => { const fb = thumb.thumbs?.[1]; if (fb && e.currentTarget.src !== fb) e.currentTarget.src = fb; }} style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.6 }} />
-              <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><PlayBadge width={56} /></div>
+              <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><PlayBadge width={36} /></div>
             </div>
           </button>
         )}

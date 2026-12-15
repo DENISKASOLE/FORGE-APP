@@ -27,12 +27,15 @@ const SCENE_BG = {
 
 // YouTube-style play badge (Denis 2026-12-15): red rounded rectangle,
 // wider than tall, white play triangle centred - instantly reads as
-// "tap to watch the video" on every exercise thumbnail.
-export function PlayBadge({ width = 26, style }) {
-  const height = Math.round(width * 0.7);
+// "tap to watch the video" on every exercise thumbnail. Kept very
+// small (Denis: "It's big make it very small") so the thumbnail stays
+// the star and the badge is just a discreet cue.
+export function PlayBadge({ width = 16, style }) {
+  const height = Math.max(9, Math.round(width * 0.7));
+  const triangle = Math.max(6, Math.round(height * 0.75));
   return (
-    <span data-testid="yt-play-badge" aria-hidden="true" style={{ width, height, borderRadius: Math.max(4, Math.round(height * 0.28)), background: "#FF0000", boxShadow: "0 2px 8px rgba(0,0,0,.35)", display: "grid", placeItems: "center", flexShrink: 0, ...style }}>
-      <svg viewBox="0 0 24 24" width={Math.round(height * 0.72)} height={Math.round(height * 0.72)} aria-hidden="true" style={{ display: "block", marginLeft: Math.max(1, Math.round(width * 0.04)) }}>
+    <span data-testid="yt-play-badge" aria-hidden="true" style={{ width, height, borderRadius: Math.max(3, Math.round(height * 0.28)), background: "#FF0000", boxShadow: "0 1px 4px rgba(0,0,0,.28)", display: "grid", placeItems: "center", flexShrink: 0, ...style }}>
+      <svg viewBox="0 0 24 24" width={triangle} height={triangle} aria-hidden="true" style={{ display: "block", marginLeft: Math.max(1, Math.round(width * 0.04)) }}>
         <path d="M8 5v14l11-7z" fill="#FFFFFF" />
       </svg>
     </span>
@@ -257,7 +260,7 @@ export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = nu
           ? <img src={src} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed({ key: srcKey, idx: idx + 1 })} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", transform: cropBars ? "scale(1.34)" : undefined }} />
           : <ExerciseArtwork name={name} muscleGroup={muscleGroup} />}
         {showPhoto && (
-          <PlayBadge width={large ? 34 : fill ? 30 : (width || size) >= 100 ? 30 : (width || size) >= 72 ? 26 : (width || size) >= 48 ? 22 : 19} style={{ position: "absolute", right: 7, bottom: 7 }} />
+          <PlayBadge width={large ? 22 : fill ? 19 : (width || size) >= 88 ? 19 : (width || size) >= 72 ? 16 : (width || size) >= 48 ? 14 : 12} style={{ position: "absolute", right: large || fill ? 7 : 5, bottom: large || fill ? 7 : 5 }} />
         )}
       </span>
       {done && (
