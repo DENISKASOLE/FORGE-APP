@@ -1,6 +1,83 @@
+// Exercise video thumbnails (Denis, 2026-12-15: "I want it to load the
+// video thumbnails"). One resolver for every Train card so a video
+// attached anywhere - on the program exercise, in the coach's custom
+// library, or in exercise meta - shows its real YouTube thumbnail.
+// Thumbnails are served by YouTube's CDN: zero Supabase storage/egress.
+
+// Every YouTube URL form a coach might paste: watch, youtu.be, shorts,
+// embed, live, music, mobile, with or without protocol / extra params.
+export function youtubeVideoId(url = "") {
+  const raw = String(url || "").trim();
+  if (!raw) return null;
+  const m = raw.match(
+    /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/i,
+  );
+  return m ? m[1] : null;
+}
+
 export function getVideoThumb(url = "") {
-  if (!url) return null;
-  const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{6,})/);
-  if (yt) return { thumb: `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg`, watchUrl: `https://www.youtube.com/watch?v=${yt[1]}`, videoId: yt[1] };
+  const videoId = youtubeVideoId(url);
+  if (!videoId) return null;
+  // hqdefault (480x360) is sharp for a 96px card on retina and still
+  // light; mqdefault (320x180) is the fallback if hq fails to load.
+  const thumbs = [
+    `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+    `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`,
+  ];
+  return { thumb: thumbs[0], thumbs, watchUrl: `https://www.youtube.com/watch?v=${videoId}`, videoId };
+}
+
+// Name matching that forgives how a coach typed it: case, spacing,
+// punctuation, accents, "&" vs "and", and simple plurals
+// ("Cable Lateral Raises" == "cable lateral raise").
+export function normalizeExerciseName(name = "") {
+  return String(name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => {
+      if (w.length > 4 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
+      if (w.length > 4 && /(sses|ches|shes|xes|zes)$/.test(w)) return w.slice(0, -2);
+      if (w.length > 3 && w.endsWith("s") && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
+      return w;
+    })
+    .join(" ");
+}
+
+export function findLibraryExercise(name, library = []) {
+  const key = normalizeExerciseName(name);
+  if (!key) return null;
+  return (library || []).find((it) => it && normalizeExerciseName(it.name) === key) || null;
+}
+
+export function libraryVideoFor(name, library = []) {
+  const item = findLibraryExercise(name, library);
+  return item?.videoUrl && youtubeVideoId(item.videoUrl) ? item.videoUrl : "";
+}
+
+// The single thumbnail resolver. Priority:
+//  1. the substituted exercise's library video (what the client is
+//     actually doing today beats the original prescription's video)
+//  2. videoUrl on the program exercise itself
+//  3. custom library video matched by normalized exercise name
+//  4. exercise meta videoUrl
+// Returns a getVideoThumb result or null (illustration shows).
+export function resolveExerciseThumb({ exercise = null, name = "", substitutedName = "", library = [], meta = null } = {}) {
+  const effectiveName = substitutedName || name || exercise?.name || "";
+  const candidates = [
+    substitutedName ? libraryVideoFor(substitutedName, library) : "",
+    exercise?.videoUrl || "",
+    libraryVideoFor(effectiveName, library),
+    meta?.videoUrl || "",
+  ];
+  for (const url of candidates) {
+    const thumb = getVideoThumb(url);
+    if (thumb) return thumb;
+  }
   return null;
 }

@@ -23,7 +23,9 @@ import { isoDate, startOfWeek, addDays } from "../../lib/dateUtils.js";
 import { upsertSection, upsertTrainerData, loadTrainerTemplates } from "../../lib/clientData.js";
 import { buildPdfDoc, downloadBlob, sharePdfBlob, safeFilename } from "../../lib/pdf.js";
 import { updateClientRow, readJson, writeJson } from "../../lib/cache.js";
-import { getVideoThumb } from "../../lib/exerciseVideos.js";
+import { getVideoThumb, resolveExerciseThumb } from "../../lib/exerciseVideos.js";
+import { loadCustomExerciseLibrary, setCachedCustomExerciseLibrary } from "../../lib/customExerciseLibrary.js";
+import { useCustomExerciseLibrary } from "./useCustomExerciseLibrary.js";
 import { GOAL_OPTIONS } from "../../lib/constants.js";
 import {
   fmtLoad, fmtSetTarget, fmtExerciseSummary, blockTitle, exerciseTag, parseSeconds, fmtClock,
@@ -44,38 +46,15 @@ import { MuscleGroupTag, MovementPatternTag } from "./ExerciseTag.jsx";
 import { ExerciseDetailModal } from "./ExerciseDetailModal.jsx";
 import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
 import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
-import { TRAIN, trainPage, trainGroup, trainTitle, trainSectionTitle, trainLabel, trainTick } from "./trainTheme.js";
+import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, trainLabel } from "./trainTheme.js";
+import { ExerciseVisual } from "./ExerciseVisual.jsx";
+import { ExerciseCardHeader, ChipRow, LoggedLayers, NextPill, StateMark } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
 import { prescriptionLine, blockSectionLabel, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText } from "./trainRoadmap.js";
 
-// Coach's own exercises. Last copy kept on the device so the library and
-// workout swaps still work offline.
-async function loadExerciseLibraryData(trainerId) {
-  if (!trainerId) return [];
-  const key = `forge_custom_exercises_${trainerId}`;
-  try {
-    const { data, error } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "custom_exercise_library").maybeSingle();
-    if (error) throw error;
-    const items = Array.isArray(data?.data?.items) ? data.data.items : [];
-    if (!data) {
-      // No library row on the server (it was wiped by mistake on Nov 26
-      // 2026): never overwrite the device copy with nothing. If this is the
-      // coach's own device, put the device copy back on the server.
-      const local = readJson(key, []) || [];
-      if (local.length) {
-        const { data: auth } = await supabase.auth.getUser();
-        if (auth?.user?.id === trainerId) {
-          await supabase.from("trainer_data").upsert({ trainer_id: trainerId, section: "custom_exercise_library", data: { items: local } }, { onConflict: "trainer_id,section" });
-        }
-        return local;
-      }
-    }
-    writeJson(key, items);
-    return items;
-  } catch {
-    return readJson(key, []) || [];
-  }
-}
+// Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
+// so every Train surface resolves library video thumbnails from one fetch.
+const loadExerciseLibraryData = loadCustomExerciseLibrary;
 
 export async function downloadProgramPDF2(client, program) {
   if (!program) return;
@@ -114,6 +93,7 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
 
   async function persist(next) {
     setItems(next);
+    setCachedCustomExerciseLibrary(trainerId, next);
     await upsertTrainerData(trainerId, "custom_exercise_library", { items: next });
   }
   async function saveItem(form) {
@@ -257,6 +237,7 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
 
   async function persist(next) {
     setItems(next);
+    setCachedCustomExerciseLibrary(trainerId, next);
     await upsertTrainerData(trainerId, "custom_exercise_library", { items: next });
   }
   async function saveItem(form) {
@@ -598,31 +579,17 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
 }
 
 // ---------- Client: Live Workout Session ----------
-// Small exercise thumbnail with a teal tick badge when done. Tap opens
-// the detail sheet. No video: a quiet placeholder, never a broken image.
-function ExerciseThumb({ thumb, done, name, onTap, large = false }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const w = large ? "100%" : 52;
-  const h = large ? 170 : 44;
-  return (
-    <button onClick={onTap} aria-label={`${name} details and video`} style={{ width: w, height: h, padding: 0, border: `1px solid ${TRAIN.hairline}`, borderRadius: 10, overflow: "visible", cursor: "pointer", position: "relative", background: TRAIN.tile, flexShrink: 0, display: "block" }}>
-      <span style={{ position: "absolute", inset: 0, borderRadius: 10, overflow: "hidden", display: "block" }}>
-        {thumb && !imgFailed
-          ? <img src={thumb.thumb} alt="" loading="lazy" onError={() => setImgFailed(true)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-          : <span style={{ display: "grid", placeItems: "center", height: "100%", color: TRAIN.teal, fontSize: large ? 22 : 13 }}>▶</span>}
-        {thumb && !imgFailed && <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#FFFFFF", fontSize: large ? 22 : 12, textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>▶</span>}
-      </span>
-      {done && <span aria-label="Done" style={{ position: "absolute", top: -6, right: -6, width: 18, height: 18, borderRadius: "50%", background: TRAIN.teal, border: `1.5px solid ${TRAIN.surface}`, color: "#FFFFFF", fontSize: 10, fontWeight: 800, display: "grid", placeItems: "center", lineHeight: 1 }}>✓</span>}
-    </button>
-  );
+// Card image at Fuel plate size: real video thumbnail when the exercise
+// has one, category artwork otherwise. Never a beige play placeholder.
+function ExerciseThumb({ thumb, done, name, muscleGroup, onTap, large = false, size = 92 }) {
+  return <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={size} radius={16} done={done} large={large} onTap={onTap} priority={large} />;
 }
 
 export function WorkoutSession({ client, program, week, workout, session, logsBefore, onUpdate, onFinish, onExit, editing = false, isCoach = false, updateClient }) {
   const isMobile = useIsMobile(520);
   const taxonomyMap = useExerciseTaxonomyMap();
   const trainerId = client?.trainer_id;
-  const [customExercises, setCustomExercises] = useState([]);
-  useEffect(() => { if (trainerId) loadExerciseLibraryData(trainerId).then(setCustomExercises); }, [trainerId]);
+  const customExercises = useCustomExerciseLibrary(trainerId);
   const exerciseLibrary = useMemo(() => customExercises.map((it) => it.name).filter(Boolean).sort((a, b) => a.localeCompare(b)), [customExercises]);
   const [subFor, setSubFor] = useState(null);
   const [addingExercise, setAddingExercise] = useState(false);
@@ -786,8 +753,13 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
 
   function thumbFor(entry) {
     const name = entry.substitutedName || entry.name;
-    const libVideo = customExercises.find((it) => it.name === name && it.videoUrl)?.videoUrl;
-    return getVideoThumb(libVideo || exById[entry.exerciseId]?.ex?.videoUrl);
+    return resolveExerciseThumb({
+      exercise: exById[entry.exerciseId]?.ex,
+      name: entry.name,
+      substitutedName: entry.substitutedName,
+      library: customExercises,
+      meta: getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises }),
+    });
   }
   function openPanel(entry, kind) { setMenuFor(null); setPanel(panel?.entryId === entry.id && panel.kind === kind ? null : { entryId: entry.id, kind }); }
 
@@ -843,7 +815,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                 if (next.length) patchEntry(entry.id, { trackingFields: next });
               }} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", background: "transparent", border: "none", borderTop: `1px solid ${TRAIN.hairline}`, padding: "12px 2px", fontSize: 14.5, color: TRAIN.ink, cursor: "pointer", fontFamily: BRAND.sans, minHeight: 44 }}>
                 <span>{f.label}</span>
-                {on && <span style={{ color: TRAIN.teal, fontWeight: 800 }}>✓</span>}
+                {on && <span style={{ color: TRAIN.deep, fontWeight: 800 }}>✓</span>}
               </button>
             );
           })}
@@ -902,31 +874,45 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const th = { textAlign: "left", fontSize: 11, letterSpacing: "0.08em", color: TRAIN.faint, fontWeight: 600, padding: "7px 6px 7px 0", borderBottom: `1px solid ${TRAIN.hairline}` };
     const td = { fontSize: 14, color: TRAIN.ink, padding: "9px 6px 9px 0", borderBottom: `1px solid ${TRAIN.hairline}`, fontVariantNumeric: "tabular-nums" };
     return (
-      <div style={{ ...trainPage, display: "grid", gap: 18, padding: "20px 18px 24px" }}>
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-            <div style={{ ...trainTitle, fontSize: 28 }}>{finished.workoutName || "Workout done"}</div>
-            <button onClick={shareSummary} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 700, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>Share</button>
-          </div>
-          <div style={{ color: TRAIN.muted, fontSize: 14, marginTop: 5 }}>
-            {[duration, dateLine, finished.feeling ? `felt ${finished.feeling.toLowerCase()}` : null, `Week ${finished.weekNum}`].filter(Boolean).join(" · ")}
+      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "20px 18px 24px" }}>
+        <div style={{ ...trainCard, padding: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ ...trainTitle, fontSize: 26 }}>{finished.workoutName || "Workout done"}</span>
+                <NextPill label="Done" />
+              </div>
+              <div style={{ color: TRAIN.muted, fontSize: 14, marginTop: 6 }}>
+                {[duration, dateLine, finished.feeling ? `felt ${finished.feeling.toLowerCase()}` : null, `Week ${finished.weekNum}`].filter(Boolean).join(" · ")}
+              </div>
+            </div>
+            <button onClick={shareSummary} style={{ ...trainChip, minHeight: 38, padding: "8px 14px", fontSize: 13, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, flexShrink: 0 }}>Share</button>
           </div>
           {pbs.length > 0 && (
-            <div style={{ marginTop: 12 }}>
-              {pbs.map((pb) => <div key={pb.name} style={{ fontSize: 14.5, padding: "2px 0", color: TRAIN.ink }}><span style={{ fontWeight: 700 }}>PB</span> {pb.name}: <span style={{ color: TRAIN.muted }}>{pb.detail}</span></div>)}
-            </div>
+            <ChipRow chips={pbs.map((pb) => `PB · ${pb.name}: ${pb.detail}`)} style={{ marginTop: 12 }} />
           )}
-        </div>
-        <div style={{ ...trainGroup, background: TRAIN.teal, border: `1px solid ${TRAIN.teal}`, borderRadius: 22, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
-          <TrainStat light value={String(summary.totalSets)} label="Total sets" />
-          <TrainStat light value={`${summary.totalVolume.toLocaleString()} kg`} label="Total volume" />
-          <TrainStat light value={String(summary.totalReps)} label="Total reps" />
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, borderTop: `1px solid ${TRAIN.hairline}`, marginTop: 14 }}>
+            <TrainStat tone="sets" value={String(summary.totalSets)} label="Total sets" />
+            <TrainStat tone="volume" value={`${summary.totalVolume.toLocaleString()} kg`} label="Total volume" />
+            <TrainStat tone="reps" value={String(summary.totalReps)} label="Total reps" />
+          </div>
         </div>
         <div>
           {summary.exercises.map((ex) => (
-            <div key={ex.id} style={{ ...trainGroup, padding: "16px", marginTop: 14 }}>
-              <div style={{ fontWeight: 700, fontSize: 15.5, color: TRAIN.ink }}>
-                {ex.name}{pbNames.has(ex.name.toLowerCase()) && <span style={{ color: TRAIN.muted, fontWeight: 600, fontSize: 12.5, marginLeft: 8 }}>PB</span>}
+            <div key={ex.id} style={{ ...trainCard, padding: 16, marginTop: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <ExerciseVisual name={ex.name} thumb={resolveExerciseThumb({ exercise: exById[finished.entries?.find((e) => e.id === ex.id)?.exerciseId]?.ex, name: ex.name, library: customExercises })} size={58} radius={14} done />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontWeight: 650, fontSize: 16.5, color: TRAIN.ink }}>{ex.name}</span>
+                    {pbNames.has(ex.name.toLowerCase()) && <NextPill label="PB" />}
+                  </div>
+                  <div style={{ color: TRAIN.muted, fontSize: 13, marginTop: 3 }}>
+                    <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{ex.rows.length} set{ex.rows.length === 1 ? "" : "s"}</span>
+                    {ex.subtotal > 0 && <> · <span style={{ color: TRAIN.green, fontWeight: 650 }}>{ex.subtotal.toLocaleString()} kg</span> volume</>}
+                  </div>
+                </div>
+                <StateMark state="done" />
               </div>
               <div style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 6, minWidth: 320 }}>
@@ -957,7 +943,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
               const on = finished.feeling === f;
               return (
                 <button key={f} aria-pressed={on} onClick={() => { const next = { ...finished, feeling: on ? "" : f }; setFinished(next); onUpdate(next); }}
-                  style={{ fontFamily: BRAND.sans, minHeight: 42, padding: "9px 16px", borderRadius: 999, cursor: "pointer", fontSize: 14, fontWeight: 600, background: on ? TRAIN.teal : TRAIN.surface, color: on ? "#FFFFFF" : TRAIN.ink, border: `1px solid ${on ? TRAIN.teal : TRAIN.lineStrong}` }}>{f}</button>
+                  style={{ fontFamily: BRAND.sans, minHeight: 42, padding: "9px 16px", borderRadius: 999, cursor: "pointer", fontSize: 14, fontWeight: 600, background: on ? TRAIN.deep : TRAIN.chip, color: on ? TRAIN.deepInk : TRAIN.ink, border: `1px solid ${on ? TRAIN.deep : TRAIN.hairline}` }}>{f}</button>
               );
             })}
           </div>
@@ -1024,7 +1010,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const nextUp = openStep?.type === "superset"
     ? "superset round"
     : nextSetIdx >= 0
-      ? `next: set ${nextSetIdx + 1}${openEx.sets?.[nextSetIdx]?.targetLoad ? ` · ${openEx.sets[nextSetIdx].targetLoad}kg` : ""}${openEx.sets?.[nextSetIdx]?.targetReps ? ` x ${openEx.sets[nextSetIdx].targetReps}` : ""}`
+      ? `next: set ${nextSetIdx + 1}${openEx.sets?.[nextSetIdx]?.targetLoad ? ` · ${openEx.sets[nextSetIdx].targetLoad}kg` : ""}${openEx.sets?.[nextSetIdx]?.targetReps ? `×${openEx.sets[nextSetIdx].targetReps}` : ""}`
       : "exercise complete";
   const setsDoneCount = session.entries.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
   const setsTotalCount = session.entries.reduce((n, e) => n + e.sets.length, 0);
@@ -1040,39 +1026,60 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     else sections.push({ label, items: [{ step, i }] });
   });
 
-  function collapsedLine(step, i, first = false) {
+  function collapsedLine(step, i) {
     const entries = stepEntries(step);
     const done = stepDone(step);
+    const isNext = i === firstOpenStep(steps);
     if (step.type === "superset") {
       const names = entries.map((e) => e.substitutedName || e.name).join(" + ");
       const rounds = Math.max(...entries.map((e) => e.sets.length));
       return (
-        <div role="button" tabIndex={0} onClick={() => setOpenIdx(i)} onKeyDown={(e) => { if (e.key === "Enter") setOpenIdx(i); }} aria-label={`Open superset ${names}`} style={{ width: "100%", textAlign: "left", background: "transparent", borderTop: first ? "none" : `1px solid ${TRAIN.hairline}`, padding: "13px 0", display: "flex", alignItems: "center", gap: 12, cursor: "pointer", fontFamily: BRAND.sans, boxSizing: "border-box" }}>
-          <ExerciseThumb thumb={thumbFor(entries[0])} done={done} name={names} onTap={(ev) => { ev.stopPropagation(); setSheetEntryId(entries[0].id); }} />
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 15.5, fontWeight: 600, color: done ? TRAIN.muted : TRAIN.ink }}>Superset · {names}</span>
-            <span style={{ display: "block", fontSize: 13, color: TRAIN.muted, marginTop: 2 }}>{done ? entries.map((e) => loggedLine(e)).filter(Boolean).join("  ·  ") : `${rounds} rounds · A then B`}</span>
-          </span>
-          {done ? <span style={trainTick(true)}>✓</span> : <span style={{ color: TRAIN.faint, fontSize: 16 }}>›</span>}
+        <div role="button" tabIndex={0} onClick={() => setOpenIdx(i)} onKeyDown={(e) => { if (e.key === "Enter") setOpenIdx(i); }} aria-label={`Open superset ${names}`}
+          style={{ ...trainCard, cursor: "pointer", fontFamily: BRAND.sans }}>
+          <ExerciseCardHeader
+            name={names}
+            ex={exById[entries[0].exerciseId]?.ex || {}}
+            thumb={thumbFor(entries[0])}
+            state={done ? "done" : isNext ? null : "upcoming"}
+            next={isNext && !done}
+            chips={[`Superset · ${rounds} rounds`, "A then B"]}
+            metaFallback={`${rounds} rounds`}
+            dimTitle={done}
+            onVisualTap={(ev) => { ev.stopPropagation(); setSheetEntryId(entries[0].id); }}
+          />
+          {done && (
+            <LoggedLayers rows={entries.map((e) => ({ label: e.substitutedName || e.name, value: loggedLine(e) })).filter((r) => r.value)} />
+          )}
         </div>
       );
     }
     const entry = step.entry;
     const name = entry.substitutedName || entry.name;
     const ex = exById[entry.exerciseId]?.ex || {};
+    const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
     return (
-      <div role="button" tabIndex={0} onClick={() => setOpenIdx(i)} onKeyDown={(e) => { if (e.key === "Enter") setOpenIdx(i); }} aria-label={`Open ${name}`} style={{ width: "100%", textAlign: "left", background: "transparent", borderTop: first ? "none" : `1px solid ${TRAIN.hairline}`, padding: "13px 0", display: "flex", alignItems: "center", gap: 12, cursor: "pointer", fontFamily: BRAND.sans, boxSizing: "border-box" }}>
-        <ExerciseThumb thumb={thumbFor(entry)} done={done} name={name} onTap={(ev) => { ev.stopPropagation(); setSheetEntryId(entry.id); }} />
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: 15.5, fontWeight: 600, color: done ? TRAIN.muted : TRAIN.ink }}>{name}</span>
-          <span style={{ display: "block", fontSize: 13, color: TRAIN.muted, marginTop: 2 }}>{done ? loggedLine(entry) : prescriptionLine(ex) || `${entry.sets.length} sets`}</span>
-        </span>
-        {done ? <span style={trainTick(true)}>✓</span> : <span style={{ color: TRAIN.faint, fontSize: 16 }}>›</span>}
+      <div role="button" tabIndex={0} onClick={() => setOpenIdx(i)} onKeyDown={(e) => { if (e.key === "Enter") setOpenIdx(i); }} aria-label={`Open ${name}`}
+        style={{ ...trainCard, cursor: "pointer", fontFamily: BRAND.sans }}>
+        <ExerciseCardHeader
+          name={name}
+          ex={ex}
+          muscleGroup={exMeta?.muscleGroup}
+          thumb={thumbFor(entry)}
+          state={done ? "done" : isNext ? null : "upcoming"}
+          next={isNext && !done}
+          chips={[entry.tag || null, exMeta?.muscleGroup, ex.tempo ? `Tempo ${ex.tempo}` : null]}
+          metaFallback={`${entry.sets.length} sets`}
+          dimTitle={done}
+          onVisualTap={(ev) => { ev.stopPropagation(); setSheetEntryId(entry.id); }}
+        />
+        {done && loggedLine(entry) && (
+          <LoggedLayers rows={[{ label: "Logged", value: loggedLine(entry) }]} />
+        )}
       </div>
     );
   }
 
-  function expandedSingle(step, i, first = false) {
+  function expandedSingle(step, i) {
     const entry = step.entry;
     const meta = exById[entry.exerciseId];
     const ex = meta?.ex || {};
@@ -1084,27 +1091,39 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const thumb = thumbFor(entry);
     const firstTime = !best && lastSets.length === 0;
     const subbing = subFor === entry.id;
+    const done = entryDone(entry);
     return (
-      <div style={{ borderTop: first ? "none" : `1px solid ${TRAIN.hairline}`, padding: "16px 0 6px", minWidth: 0 }}>
+      <div style={{ ...trainCard, padding: 16, minWidth: 0, borderColor: done ? TRAIN.hairline : "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
         {firstTime && thumb && !entry.sets.some((x) => x.done) && (
           <div style={{ marginBottom: 14 }}>
             <ExerciseThumb thumb={thumb} done={false} name={name} large onTap={() => setSheetEntryId(entry.id)} />
-            <div style={{ color: TRAIN.faint, fontSize: 12.5, marginTop: 7 }}>First time doing this exercise. Watch the video, then log set 1.</div>
+            <div style={{ color: TRAIN.muted, fontSize: 13, marginTop: 8 }}>First time doing this exercise. Watch the video, then log set 1.</div>
           </div>
         )}
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-          {!(firstTime && thumb && !entry.sets.some((x) => x.done)) && <ExerciseThumb thumb={thumb} done={entryDone(entry)} name={name} onTap={() => setSheetEntryId(entry.id)} />}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...trainTitle, fontSize: 21 }}>{name}</div>
-            <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 3 }}>{prescriptionLine(ex) || `${entry.sets.length} sets`}{week?.targetRpe ? ` · target RPE ${week.targetRpe}` : ""}</div>
-            {entry.substitutedName && <div style={{ color: TRAIN.muted, fontSize: 13, marginTop: 3 }}>Swapped in for {entry.name}</div>}
-          </div>
-          {renderMenu(entry)}
-        </div>
-        <div style={{ marginTop: 10 }}>
+        <ExerciseCardHeader
+          name={name}
+          ex={ex}
+          muscleGroup={exMeta?.muscleGroup}
+          thumb={thumb}
+          state={done ? "done" : null}
+          next={!done}
+          titleSize={18}
+          visualSize={84}
+          chips={[
+            entry.tag || null,
+            exMeta?.muscleGroup,
+            ex.tempo ? `Tempo ${ex.tempo}` : null,
+            week?.targetRpe ? `Target RPE ${week.targetRpe}` : null,
+            entry.substitutedName ? `Swapped for ${entry.name}` : null,
+          ]}
+          metaFallback={`${entry.sets.length} sets`}
+          onVisualTap={() => setSheetEntryId(entry.id)}
+          right={renderMenu(entry)}
+        />
+        <div style={{ marginTop: 12 }}>
           <CueList note={ex.note} cues={exMeta?.cues} />
         </div>
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: 14 }}>
           <SetLogRows side={sideUnit(ex, name)} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={i === open ? displayProg : null}
             rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone}
             onHistory={() => openPanel(entry, "history")} />
@@ -1122,24 +1141,24 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   return (
     <>
     <InjuryBanner client={client} />
-    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: "14px 18px 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: "14px 16px 24px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minWidth: 0 }}>
         <button onClick={handleExit} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Exit</button>
         <div style={{ fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
         <div style={{ color: TRAIN.muted, fontSize: 13.5, fontWeight: 600, textAlign: "right", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
       </div>
-      <div style={{ height: 2, background: TRAIN.hairline, overflow: "hidden" }} aria-label={`${setsDoneCount} of ${setsTotalCount} sets done`}>
-        <div style={{ height: "100%", width: `${setsTotalCount ? (setsDoneCount / setsTotalCount) * 100 : 0}%`, background: TRAIN.teal, transition: "width .3s ease" }} />
+      <div style={{ height: 4, borderRadius: 99, background: TRAIN.hairline, overflow: "hidden" }} aria-label={`${setsDoneCount} of ${setsTotalCount} sets done`}>
+        <div style={{ height: "100%", borderRadius: 99, width: `${setsTotalCount ? (setsDoneCount / setsTotalCount) * 100 : 0}%`, background: TRAIN.teal, transition: "width .3s ease" }} />
       </div>
       {swapPanel}
       {sections.map((section, si) => (
         <div key={si} style={{ minWidth: 0 }}>
-          <div style={{ ...trainLabel, marginTop: si ? 22 : 16, marginBottom: 8, paddingLeft: 4, ...(si === sections.length - 1 && si > 0 ? { color: TRAIN.teal } : {}) }}>{section.label}</div>
-          <div style={trainGroup}>
-          {section.items.map(({ step, i }, j) => (
+          <div style={{ ...trainLabel, marginTop: si ? 24 : 18, marginBottom: 10, paddingLeft: 4 }}>{section.label}</div>
+          <div style={{ display: "grid", gap: 12 }}>
+          {section.items.map(({ step, i }) => (
             <div key={stepEntries(step)[0]?.id || i} style={{ minWidth: 0 }}>
-              {i !== open ? collapsedLine(step, i, j === 0) : step.type === "superset" ? (
-                <div style={{ borderTop: j === 0 ? "none" : `1px solid ${TRAIN.hairline}`, padding: "16px 0 6px", minWidth: 0 }}>
+              {i !== open ? collapsedLine(step, i) : step.type === "superset" ? (
+                <div style={{ ...trainCard, padding: 16, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
                   <SupersetLogger
                     isCoach={isCoach}
                     group={step.entries}
@@ -1167,7 +1186,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                     </div>
                   ))}
                 </div>
-              ) : expandedSingle(step, i, j === 0)}
+              ) : expandedSingle(step, i)}
             </div>
           ))}
           </div>
@@ -1192,25 +1211,25 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         </div>
       )}
       {/* Rest timer pinned to the bottom of the workout (HubFit copy). */}
-      <div style={{ position: "sticky", bottom: "calc(84px + env(safe-area-inset-bottom, 0px))", zIndex: 30, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 18, boxShadow: "0 12px 32px -18px rgba(60,45,30,.35)", padding: "10px 16px 12px", marginTop: 14, minWidth: 0 }}>
+      <div style={{ position: "sticky", bottom: "calc(84px + env(safe-area-inset-bottom, 0px))", zIndex: 30, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 24, boxShadow: TRAIN.shadow, padding: "12px 16px 14px", marginTop: 14, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", color: TRAIN.ink, minWidth: 56 }}>
+          <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", color: TRAIN.ink, minWidth: 50 }}>
             {rest && restLeft > 0 ? fmtClock(restLeft) : fmtClock(restTotal)}
           </div>
-          <div style={{ flex: 1, minWidth: 0, color: TRAIN.muted, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {rest && restLeft > 0 ? (rest.pausedLeft != null ? "rest paused" : `rest · ${nextUp}`) : `rest · ${nextUp}`}
+          <div style={{ flex: 1, minWidth: 0, color: TRAIN.muted, fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {rest && restLeft > 0 && rest.pausedLeft != null ? "rest paused" : nextUp}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
-            <button aria-label="30 seconds less rest" onClick={() => adjustRest(-30)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, cursor: "pointer", minWidth: 38, minHeight: 44, fontFamily: BRAND.sans }}>−</button>
-            <button aria-label="30 seconds more rest" onClick={() => adjustRest(30)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, cursor: "pointer", minWidth: 38, minHeight: 44, fontFamily: BRAND.sans }}>+</button>
-            <button aria-label={rest && rest.pausedLeft == null && restLeft > 0 ? "Pause rest" : "Start rest"} onClick={toggleRestPause} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 14, fontWeight: 700, cursor: "pointer", minWidth: 38, minHeight: 44, fontFamily: BRAND.sans }}>
+            <button aria-label="30 seconds less rest" onClick={() => adjustRest(-30)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, cursor: "pointer", minWidth: 33, minHeight: 44, fontFamily: BRAND.sans }}>−</button>
+            <button aria-label="30 seconds more rest" onClick={() => adjustRest(30)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, cursor: "pointer", minWidth: 33, minHeight: 44, fontFamily: BRAND.sans }}>+</button>
+            <button aria-label={rest && rest.pausedLeft == null && restLeft > 0 ? "Pause rest" : "Start rest"} onClick={toggleRestPause} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 14, fontWeight: 700, cursor: "pointer", minWidth: 33, minHeight: 44, fontFamily: BRAND.sans }}>
               {rest && rest.pausedLeft == null && restLeft > 0 ? "❚❚" : "▶"}
             </button>
-            <button aria-label="Close rest timer" onClick={() => setRest(null)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 16, cursor: "pointer", minWidth: 38, minHeight: 44, fontFamily: BRAND.sans }}>✕</button>
+            <button aria-label="Close rest timer" onClick={() => setRest(null)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 16, cursor: "pointer", minWidth: 33, minHeight: 44, fontFamily: BRAND.sans }}>✕</button>
           </div>
         </div>
-        <div style={{ height: 2, background: TRAIN.hairline, overflow: "hidden", marginTop: 6 }}>
-          <div style={{ height: "100%", width: `${rest && restLeft > 0 ? Math.max(0, Math.min(1, restLeft / rest.total)) * 100 : 100}%`, background: TRAIN.teal, transition: "width .5s linear" }} />
+        <div style={{ height: 4, borderRadius: 99, background: TRAIN.hairline, overflow: "hidden", marginTop: 8 }}>
+          <div style={{ height: "100%", borderRadius: 99, width: `${rest && restLeft > 0 ? Math.max(0, Math.min(1, restLeft / rest.total)) * 100 : 100}%`, background: TRAIN.deep, transition: "width .5s linear" }} />
         </div>
       </div>
     </div>
@@ -1223,19 +1242,19 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       return createPortal(
         <div style={{ ...modalBackdrop(), alignItems: "flex-end", padding: 0 }} onClick={() => setSheetEntryId(null)}>
           <div role="dialog" aria-label={`${name} details`} onClick={(e) => e.stopPropagation()}
-            style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "18px 18px 0 0", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box", fontFamily: BRAND.sans }}>
+            style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "26px 26px 0 0", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box", fontFamily: BRAND.sans }}>
             <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 16px" }} />
             <div style={{ ...trainTitle, fontSize: 21 }}>{name}</div>
             <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || `${sheetEntry.sets.length} sets`}{best ? ` · best ${fmtLoggedSet(best.set, isTimedExercise(name))}` : ""}</div>
             {thumb && (
               <button onClick={() => setPlayingVideo({ videoId: thumb.videoId, title: name })} aria-label={`Watch ${name} video`}
                 style={{ width: "100%", height: 200, padding: 0, border: `1px solid ${TRAIN.hairline}`, borderRadius: 12, overflow: "hidden", cursor: "pointer", position: "relative", background: TRAIN.tile, display: "block", marginTop: 14 }}>
-                <img src={thumb.thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                <img src={thumb.thumb} alt="" referrerPolicy="no-referrer" onError={(e) => { const fb = thumb.thumbs?.[1]; if (fb && e.currentTarget.src !== fb) e.currentTarget.src = fb; }} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                 <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#FFFFFF", fontSize: 24, textShadow: "0 1px 8px rgba(0,0,0,.7)" }}>▶</span>
               </button>
             )}
             <div style={{ marginTop: 14 }}>
-              <CueList note={ex.note} cues={exMeta?.cues} />
+              <CueList note={ex.note} cues={exMeta?.cues} expanded />
               {!ex.note && !(exMeta?.cues || []).length && <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>No coach notes for this exercise yet.</div>}
             </div>
             <div style={{ marginTop: 16 }}>
@@ -1256,16 +1275,17 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
 export function DayPill({ day, compact = false }) {
   const base = { fontSize: compact ? 8.5 : 9.5, fontWeight: 500, width: "100%", textAlign: "center", lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box" };
   if (day.isRest) return <div style={{ ...base, color: TRAIN.faint }}>Rest</div>;
-  if (day.state === "completed") return <div style={{ ...base, color: TRAIN.muted }}><span style={{ color: TRAIN.teal, fontWeight: 700 }}>✓</span> {day.workout.name}</div>;
+  if (day.state === "completed") return <div style={{ ...base, color: TRAIN.muted }}><span style={{ color: TRAIN.deep, fontWeight: 700 }}>✓</span> {day.workout.name}</div>;
   if (day.state === "missed") return <div style={{ ...base, color: TRAIN.faint }}>{day.workout.name}</div>;
   if (day.state === "in_progress" || day.state === "today") return <div style={{ ...base, color: TRAIN.ink, fontWeight: 700 }}>{day.workout.name}</div>;
   return <div style={{ ...base, color: TRAIN.muted }}>{day.workout.name}</div>;
 }
 export function dayBorder(day) {
-  if (day.state === "today" || day.state === "in_progress" || day.state === "completed") return TRAIN.teal;
+  if (day.state === "today" || day.state === "in_progress" || day.state === "completed") return TRAIN.deep;
   return TRAIN.hairline;
 }
-export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, clientMode = false, onStartDay }) {
+export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, clientMode = false, onStartDay, trainerId = null }) {
+  const customExercises = useCustomExerciseLibrary(trainerId);
   const isMobile = useIsMobile(520);
   const week = program.weeks.find((w) => w.weekNum === weekNum) || program.weeks[0];
   // Keeps the selected week chip in view without a manual scroll - a
@@ -1313,7 +1333,7 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
         const isSelected = w.weekNum === week.weekNum;
         return (
           <div key={w.id} ref={isSelected ? selectedChipRef : null} style={{ flexShrink: 0, scrollSnapAlign: "start" }}>
-            <button onClick={() => setWeekNum(w.weekNum)} style={{ fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 40, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.teal : "transparent"}` }}>Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.teal }}> ✓</span> : ""}</button>
+            <button onClick={() => setWeekNum(w.weekNum)} style={{ fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 40, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.deep : "transparent"}` }}>Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.deep }}> ✓</span> : ""}</button>
           </div>
         );
       })}
@@ -1346,110 +1366,125 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: isMobile ? 4 : 6 }}>
           {weekDaysList.map((d) => (
-            <button key={d.key} onClick={() => onOpen(d)} style={{ background: "transparent", border: "none", borderBottom: `2px solid ${d.state === "today" ? TRAIN.teal : TRAIN.hairline}`, padding: "9px 3px", minHeight: 80, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, cursor: "pointer", minWidth: 0, fontFamily: BRAND.sans }}>
+            <button key={d.key} onClick={() => onOpen(d)} style={{ background: "transparent", border: "none", borderBottom: `2px solid ${d.state === "today" ? TRAIN.deep : TRAIN.hairline}`, padding: "9px 3px", minHeight: 80, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, cursor: "pointer", minWidth: 0, fontFamily: BRAND.sans }}>
               <div style={{ color: TRAIN.faint, fontSize: 11, fontWeight: 600 }}>{DOW_LABEL[d.dow - 1]}</div>
               <div style={{ fontFamily: BRAND.display, fontSize: 16, fontWeight: 700, color: TRAIN.ink }}>{d.date.getDate()}</div>
               <DayPill day={d} compact />
             </button>
           ))}
         </div>
-        {today.length > 0 && <DaySection title="Today" days={today} onOpen={onOpen} />}
-        {upcoming.length > 0 && <DaySection title="Coming up" days={upcoming} onOpen={onOpen} />}
-        {past.length > 0 && <DaySection title="Earlier this week" days={past} onOpen={onOpen} />}
+        {today.length > 0 && <DaySection title="Today" days={today} onOpen={onOpen} customExercises={customExercises} />}
+        {upcoming.length > 0 && <DaySection title="Coming up" days={upcoming} onOpen={onOpen} customExercises={customExercises} />}
+        {past.length > 0 && <DaySection title="Earlier this week" days={past} onOpen={onOpen} customExercises={customExercises} />}
       </div>
     );
   }
 
-  // Client Train home: today front and centre, the week around it.
-  // Minimal (Denis 2026-12-15): white, black type, hairlines, small grey
-  // labels; bright teal on done ticks, buttons, today's thin underline
-  // and the big today card.
-  const todayBlocks = todayDay && !todayDay.isRest ? (todayDay.workout.blocks || []) : [];
+  // Client Train home at Fuel quality: week strip card, today's workout
+  // as a white meal-style card (not a teal slab), stats card, then each
+  // exercise its own card with image, coloured metrics, chips and a
+  // clear NEXT / done / upcoming state.
+  const featuredDay = programEnded ? catchUpDay : programUpcoming ? firstWorkoutDay : todayDay && !todayDay.isRest ? todayDay : null;
+  const featuredBlocks = featuredDay ? (featuredDay.workout.blocks || []) : [];
+  const featuredDoneNames = new Set(
+    (featuredDay?.session?.entries || [])
+      .filter((e) => e.sets?.length && e.sets.every((x) => x.done))
+      .map((e) => (e.substitutedName || e.name || "").toLowerCase()),
+  );
+  let exerciseCursor = 0;
+  const heroLabel = programEnded
+    ? `Program complete · Week ${week.weekNum} of ${program.weeks.length}`
+    : programUpcoming
+      ? `Starts ${timing.startDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}`
+      : featuredDay?.state === "completed"
+        ? "Done today"
+        : featuredDay?.state === "in_progress"
+          ? "Workout in progress"
+          : featuredDay
+            ? `Today · ${featuredDay.date.toLocaleDateString("en-GB", { weekday: "long" })}`
+            : null;
+  const heroTitle = programEnded
+    ? (catchUpDay && catchUpDay.state !== "completed" ? "Finish your final week" : "Block complete")
+    : featuredDay?.workout?.name;
+  const heroNote = programEnded
+    ? (catchUpDay && catchUpDay.state !== "completed"
+      ? `${catchUpDay.workout.name} is still open from ${catchUpDay.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. You can catch it up here.`
+      : `Your final week ended ${timing.endDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. Your coach will set your next block.`)
+    : programUpcoming
+      ? "Preview it now, then start when the week opens."
+      : featuredDay?.workout?.note;
+  const heroMainBlock = featuredBlocks.find((b) => /main/i.test(b.name || "")) || featuredBlocks[1] || featuredBlocks[0];
+  const heroFirstExercise = (heroMainBlock?.exercises || [])[0] || featuredBlocks.flatMap((b) => b.exercises || [])[0];
   return (
-    <div style={{ display: "grid", gap: 20, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
-      <div style={{ ...trainGroup, display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 2, padding: "6px 8px" }}>
+    <div style={{ display: "grid", gap: 14, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
+      <div style={{ ...trainCard, display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 2, padding: "8px 8px 6px" }}>
         {weekDaysList.map((d) => {
           const isToday = d.dateISO === todayISO;
           return (
             <button key={d.key} onClick={() => onOpen(d)} aria-label={`${d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${d.isRest ? ", rest day" : `, ${d.workout.name}`}${d.state === "completed" ? ", done" : ""}`}
-              style={{ background: "transparent", border: "none", borderBottom: `2px solid ${isToday ? TRAIN.teal : TRAIN.hairline}`, padding: "8px 2px 9px", minHeight: 68, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, cursor: "pointer", minWidth: 0, fontFamily: BRAND.sans }}>
-              <div style={{ color: TRAIN.faint, fontSize: 11, fontWeight: 600 }}>{DOW_LABEL[d.dow - 1]}</div>
+              style={{ background: isToday ? "color-mix(in srgb, var(--accent) 8%, transparent)" : "transparent", border: "none", borderRadius: 16, borderBottom: `2px solid ${isToday ? TRAIN.deep : "transparent"}`, padding: "8px 2px 9px", minHeight: 70, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, cursor: "pointer", minWidth: 0, fontFamily: BRAND.sans }}>
+              <div style={{ color: isToday ? TRAIN.deep : TRAIN.faint, fontSize: 11, fontWeight: 700 }}>{DOW_LABEL[d.dow - 1]}</div>
               <div style={{ fontFamily: BRAND.display, fontSize: 17, fontWeight: isToday ? 700 : 500, color: isToday ? TRAIN.ink : TRAIN.muted, fontVariantNumeric: "tabular-nums" }}>{d.date.getDate()}</div>
               {d.state === "completed"
-                ? <span style={{ ...trainTick(true), width: 20, height: 20, fontSize: 11 }}>✓</span>
+                ? <span style={{ color: TRAIN.deep, fontSize: 15, fontWeight: 800, lineHeight: 1.2 }}>✓</span>
                 : d.isRest
                   ? <div style={{ fontSize: 10.5, fontWeight: 500, color: TRAIN.faint }}>Rest</div>
-                  : <div style={{ width: 5, height: 5, borderRadius: "50%", marginTop: 6, background: d.state === "missed" ? TRAIN.lineStrong : TRAIN.faint }} />}
+                  : <div style={{ width: 6, height: 6, borderRadius: "50%", marginTop: 5, background: d.state === "missed" ? TRAIN.lineStrong : TRAIN.deep }} />}
             </button>
           );
         })}
       </div>
 
-      {programEnded ? (
-        <div style={{ background: TRAIN.teal, borderRadius: 24, padding: "22px 20px", boxSizing: "border-box", minWidth: 0 }}>
-          <div style={{ ...trainLabel, color: "rgba(255,255,255,.78)" }}>
-            Program complete · Week {week.weekNum} of {program.weeks.length}
+      {featuredDay ? (
+        <div style={{ ...trainCard, padding: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
+            <ExerciseVisual name={heroFirstExercise?.name || featuredDay.workout.name} thumb={resolveExerciseThumb({ exercise: heroFirstExercise, library: customExercises })} size={104} radius={18} done={featuredDay.state === "completed"} priority />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ ...trainTitle, fontSize: 23 }}>{heroTitle}</span>
+                {featuredDay.state === "completed" ? <NextPill label="Done" /> : <NextPill label={programEnded ? "Catch up" : programUpcoming ? "Up next" : "Next"} />}
+              </div>
+              <div style={{ fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: 500, color: TRAIN.muted, marginTop: 5, lineHeight: 1.5 }}>
+                <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{exerciseCountOf(featuredDay.workout)} exercises</span>
+                {" · "}Week {week.weekNum} of {program.weeks.length}
+                {week.focus ? <> · <span style={{ color: TRAIN.blue, fontWeight: 600 }}>{week.focus}</span></> : null}
+              </div>
+              <ChipRow chips={[heroLabel, week.targetRpe ? `Target RPE ${week.targetRpe}` : null]} />
+            </div>
           </div>
-          <div style={{ ...trainTitle, fontSize: 30, marginTop: 6, color: "#FFFFFF" }}>
-            {catchUpDay && catchUpDay.state !== "completed" ? "Finish your final week" : "Block complete"}
-          </div>
-          <div style={{ color: "rgba(255,255,255,.88)", fontSize: 14.5, lineHeight: 1.55, marginTop: 6 }}>
-            {catchUpDay && catchUpDay.state !== "completed"
-              ? `${catchUpDay.workout.name} is still open from ${catchUpDay.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. You can catch it up here.`
-              : `Your final week ended ${timing.endDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. Your coach will set your next block.`}
-          </div>
-          {catchUpDay && (
-            <div style={{ marginTop: 18 }}>
-              <TrainPrimary style={{ background: "#FFFFFF", color: TRAIN.teal, border: "1px solid #FFFFFF" }} onClick={() => (catchUpDay.state === "completed" ? onOpen(catchUpDay) : (onStartDay ? onStartDay(catchUpDay) : onOpen(catchUpDay)))}>
+          {heroNote && <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55, marginTop: 12 }}>{heroNote}</div>}
+          <div style={{ marginTop: 14 }}>
+            {programEnded && catchUpDay ? (
+              <TrainPrimary onClick={() => (catchUpDay.state === "completed" ? onOpen(catchUpDay) : (onStartDay ? onStartDay(catchUpDay) : onOpen(catchUpDay)))}>
                 {catchUpDay.state === "completed" ? "Review final workout" : catchUpDay.state === "in_progress" ? "Resume final workout" : "Catch up final workout"}
               </TrainPrimary>
-            </div>
-          )}
-        </div>
-      ) : programUpcoming ? (
-        <div style={{ background: TRAIN.teal, borderRadius: 24, padding: "22px 20px", boxSizing: "border-box", minWidth: 0 }}>
-          <div style={{ ...trainLabel, color: "rgba(255,255,255,.78)" }}>
-            Starts {timing.startDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-          </div>
-          <div style={{ ...trainTitle, fontSize: 30, marginTop: 6, color: "#FFFFFF" }}>{firstWorkoutDay ? firstWorkoutDay.workout.name : "Your next block"}</div>
-          <div style={{ color: "rgba(255,255,255,.88)", fontSize: 14.5, lineHeight: 1.55, marginTop: 6 }}>
-            Week 1 of {program.weeks.length}{firstWorkoutDay ? ` · ${exerciseCountOf(firstWorkoutDay.workout)} exercises` : ""}. Preview it now, then start when the week opens.
-          </div>
-          {firstWorkoutDay && (
-            <div style={{ marginTop: 18 }}>
-              <TrainPrimary style={{ background: "#FFFFFF", color: TRAIN.teal, border: "1px solid #FFFFFF" }} onClick={() => onOpen(firstWorkoutDay)}>Preview first workout</TrainPrimary>
-            </div>
-          )}
-        </div>
-      ) : todayDay && !todayDay.isRest ? (
-        <div style={{ background: TRAIN.teal, borderRadius: 24, padding: "22px 20px", boxSizing: "border-box", minWidth: 0 }}>
-          <div style={{ ...trainLabel, color: "rgba(255,255,255,.78)" }}>
-            {todayDay.state === "completed" ? "Done today" : todayDay.state === "in_progress" ? "Workout in progress" : "Today"} · {todayDay.date.toLocaleDateString("en-GB", { weekday: "long" })}
-          </div>
-          <div style={{ ...trainTitle, fontSize: 30, marginTop: 6, color: "#FFFFFF" }}>{todayDay.workout.name}</div>
-          <div style={{ color: "rgba(255,255,255,.88)", fontSize: 14.5, marginTop: 6 }}>
-            {exerciseCountOf(todayDay.workout)} exercise{exerciseCountOf(todayDay.workout) === 1 ? "" : "s"} · Week {week.weekNum}{week.focus ? ` · ${week.focus}` : ""}
-          </div>
-          {todayDay.workout.note && <div style={{ color: "rgba(255,255,255,.88)", fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>{todayDay.workout.note}</div>}
-          <div style={{ marginTop: 18 }}>
-            {todayDay.state === "completed" ? (
-              <TrainPrimary style={{ background: "#FFFFFF", color: TRAIN.teal, border: "1px solid #FFFFFF" }} onClick={() => onOpen(todayDay)}>See your workout</TrainPrimary>
+            ) : programUpcoming && firstWorkoutDay ? (
+              <TrainPrimary onClick={() => onOpen(firstWorkoutDay)}>Preview first workout</TrainPrimary>
+            ) : featuredDay.state === "completed" ? (
+              <TrainPrimary onClick={() => onOpen(featuredDay)}>See your workout</TrainPrimary>
             ) : (
-              <TrainPrimary style={{ background: "#FFFFFF", color: TRAIN.teal, border: "1px solid #FFFFFF" }} onClick={() => (onStartDay ? onStartDay(todayDay) : onOpen(todayDay))}>
-                {todayDay.state === "in_progress" ? "Resume workout" : "Start workout"}
+              <TrainPrimary onClick={() => (onStartDay ? onStartDay(featuredDay) : onOpen(featuredDay))}>
+                {featuredDay.state === "in_progress" ? "Resume workout" : "Start workout"}
               </TrainPrimary>
             )}
           </div>
         </div>
       ) : todayDay && todayDay.isRest ? (
-        <div>
-          <div style={trainLabel}>Today · {todayDay.date.toLocaleDateString("en-GB", { weekday: "long" })}</div>
-          <div style={{ ...trainTitle, fontSize: 28, marginTop: 5 }}>Rest day</div>
-          <div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>{todayDay.note || "No session scheduled. Recover well."}</div>
+        <div style={{ ...trainCard, padding: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <ExerciseVisual name="Stretch mobility" size={84} radius={16} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ ...trainTitle, fontSize: 23 }}>Rest day</span>
+                <NextPill label="Recover" />
+              </div>
+              <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55, marginTop: 5 }}>{todayDay.note || "No session scheduled. Recover well."}</div>
+            </div>
+          </div>
         </div>
       ) : (
-        <div>
-          <div style={{ ...trainTitle, fontSize: 24 }}>Week {week.weekNum}{week.label ? ` · ${week.label}` : ""}</div>
+        <div style={{ ...trainCard, padding: 18 }}>
+          <div style={{ ...trainTitle, fontSize: 23 }}>Week {week.weekNum}{week.label ? ` · ${week.label}` : ""}</div>
           <div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>
             {[week.focus, week.targetRpe && `Target RPE ${week.targetRpe}`].filter(Boolean).join(" · ") || "Tap any day above to see its workout."}
           </div>
@@ -1457,30 +1492,36 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
       )}
 
       {training.length > 0 && (
-        <div style={{ ...trainGroup, display: "grid", gridTemplateColumns: `repeat(${weekTiles.length}, minmax(0, 1fr))`, gap: 14 }}>
-          {weekTiles.map((t) => <TrainStat key={t.label} value={t.value} label={t.label} />)}
+        <div style={{ ...trainCard, display: "grid", gridTemplateColumns: `repeat(${weekTiles.length}, minmax(0, 1fr))`, gap: 14, padding: "2px 18px" }}>
+          {weekTiles.map((t, i) => <TrainStat key={t.label} value={t.value} label={t.label} tone={["sets", "volume", "reps"][i]} />)}
         </div>
       )}
 
-      {todayBlocks.length > 0 && todayDay.state !== "completed" && (
+      {featuredBlocks.length > 0 && featuredDay.state !== "completed" && (
         <div>
-          <div style={trainSectionTitle}>Today's exercises</div>
-          {todayBlocks.map((b, bi) => (
+          <div style={{ ...trainSectionTitle, fontSize: 16, marginLeft: 4 }}>{programEnded ? "Final week exercises" : programUpcoming ? "First workout" : "Today's exercises"}</div>
+          {featuredBlocks.map((b, bi) => (
             <div key={b.id || bi}>
-              <div style={{ ...trainLabel, marginTop: 16, marginBottom: 8, paddingLeft: 4 }}>{blockSectionLabel(b)}</div>
-              <div style={trainGroup}>
-              {(b.exercises || []).map((ex, ei) => (
-                <div key={ex.id} style={{ borderTop: ei ? `1px solid ${TRAIN.hairline}` : "none", padding: "12px 0" }}>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-                    <span style={{ color: TRAIN.faint, fontFamily: BRAND.display, fontWeight: 600, fontSize: 12.5, flexShrink: 0 }}>{exerciseTag(b, bi, ei)}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3, color: TRAIN.ink }}>{ex.name}</div>
-                      {prescriptionLine(ex) && <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 2 }}>{prescriptionLine(ex)}</div>}
+              <div style={{ ...trainLabel, marginTop: 16, marginBottom: 10, paddingLeft: 4 }}>{blockSectionLabel(b)}</div>
+              <div style={{ display: "grid", gap: 12 }}>
+                {(b.exercises || []).map((ex, ei) => {
+                  const idx = exerciseCursor++;
+                  const isDone = featuredDoneNames.has(String(ex.name).toLowerCase());
+                  const isNext = !isDone && idx === featuredBlocks.flatMap((x) => x.exercises || []).findIndex((x) => !featuredDoneNames.has(String(x.name).toLowerCase()));
+                  return (
+                    <div key={ex.id} style={trainCard}>
+                      <ExerciseCardHeader
+                        name={ex.name}
+                        ex={ex}
+                        thumb={resolveExerciseThumb({ exercise: ex, library: customExercises })}
+                        state={isDone ? "done" : isNext ? null : "upcoming"}
+                        next={isNext}
+                        chips={[exerciseTag(b, bi, ei), ex.tempo ? `Tempo ${ex.tempo}` : null, ex.note ? `Coach: ${ex.note}` : null]}
+                        dimTitle={isDone}
+                      />
                     </div>
-                  </div>
-                  {ex.note && <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.5, color: TRAIN.ink }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>Coach: </span>{ex.note}</div>}
-                </div>
-              ))}
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -1488,44 +1529,47 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
       )}
 
       {focusLine}
-      {upcoming.length > 0 && <DaySection title={programUpcoming ? "Week 1" : "Coming up"} days={upcoming} onOpen={onOpen} />}
-      {past.length > 0 && <DaySection title={programEnded ? "Final week" : "Earlier this week"} days={past} onOpen={onOpen} catchUp={programEnded} />}
+      {upcoming.length > 0 && <DaySection title={programUpcoming ? "Week 1" : "Coming up"} days={upcoming} onOpen={onOpen} customExercises={customExercises} />}
+      {past.length > 0 && <DaySection title={programEnded ? "Final week" : "Earlier this week"} days={past} onOpen={onOpen} catchUp={programEnded} customExercises={customExercises} />}
       <div>
-        <div style={{ ...trainLabel, marginBottom: 8, paddingLeft: 4 }}>Your program</div>
-        <div style={{ ...trainGroup, padding: "2px 16px" }}>{weekChips}</div>
+        <div style={{ ...trainLabel, marginBottom: 10, paddingLeft: 4 }}>Your program</div>
+        <div style={{ ...trainCard, padding: "4px 16px" }}>{weekChips}</div>
       </div>
     </div>
   );
 }
-export function DaySection({ title, days, onOpen, catchUp = false }) {
+export function DaySection({ title, days, onOpen, catchUp = false, customExercises = [] }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ ...trainLabel, marginBottom: 8, paddingLeft: 4 }}>{title}</div>
-      <div style={trainGroup}>
-        {days.map((d, di) => {
+      <div style={{ ...trainLabel, marginBottom: 10, paddingLeft: 4 }}>{title}</div>
+      <div style={{ display: "grid", gap: 12 }}>
+        {days.map((d) => {
           const stats = d.session?.status === "completed" ? sessionStatsV2(d.session) : null;
+          const firstExercise = d.isRest ? null : (d.workout.blocks || []).flatMap((b) => b.exercises || [])[0];
+          const state = d.state === "completed" ? "done" : d.state === "today" || d.state === "in_progress" ? null : "upcoming";
           return (
-            <button key={d.key} onClick={() => onOpen(d)} style={{ width: "100%", textAlign: "left", background: "transparent", border: "none", borderTop: di ? `1px solid ${TRAIN.hairline}` : "none", padding: "13px 0", display: "flex", alignItems: "center", gap: 14, boxSizing: "border-box", cursor: "pointer", fontFamily: BRAND.sans }}>
-              <div style={{ width: 40, flexShrink: 0 }}>
-                <div style={{ color: TRAIN.faint, fontSize: 11.5, fontWeight: 600 }}>{DOW_LABEL[d.dow - 1]}</div>
-                <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, color: TRAIN.ink, fontVariantNumeric: "tabular-nums" }}>{d.date.getDate()}</div>
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 16, color: d.isRest ? TRAIN.muted : TRAIN.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.isRest ? "Rest day" : d.workout.name}</div>
-                <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 2 }}>
-                  {d.isRest
-                    ? (d.note || "Recovery")
-                    : d.state === "completed"
-                      ? `Completed · ${stats.setsDone} sets · ${stats.volume.toLocaleString()} kg`
-                      : `${exerciseCountOf(d.workout)} exercises`}
+            <button key={d.key} onClick={() => onOpen(d)} style={{ ...trainCard, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0 }}>
+                {d.isRest
+                  ? <ExerciseVisual name="Stretch mobility" size={72} radius={15} />
+                  : <ExerciseVisual name={firstExercise?.name || d.workout.name} thumb={resolveExerciseThumb({ exercise: firstExercise, library: customExercises })} size={72} radius={15} done={d.state === "completed"} />}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontWeight: 650, fontSize: 16.5, color: d.isRest ? TRAIN.muted : TRAIN.ink }}>{d.isRest ? "Rest day" : d.workout.name}</span>
+                    {(d.state === "today" || d.state === "in_progress") && <NextPill label={d.state === "in_progress" ? "Resume" : "Next"} />}
+                    {catchUp && d.state === "missed" && <NextPill label="Catch up" />}
+                  </div>
+                  <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4, lineHeight: 1.45 }}>
+                    {d.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+                    {d.isRest
+                      ? ` · ${d.note || "Recovery"}`
+                      : d.state === "completed"
+                        ? <> · <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{stats.setsDone} sets</span> · <span style={{ color: TRAIN.green, fontWeight: 650 }}>{stats.volume.toLocaleString()} kg</span></>
+                        : <> · <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{exerciseCountOf(d.workout)} exercises</span>{d.state === "missed" && !catchUp ? " · Missed" : ""}</>}
+                  </div>
                 </div>
+                <StateMark state={state} />
               </div>
-              {d.state === "today" && <span style={{ color: TRAIN.ink, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>Start ›</span>}
-              {d.state === "in_progress" && <span style={{ color: TRAIN.ink, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>Resume ›</span>}
-              {d.state === "completed" && <span style={trainTick(true)}>✓</span>}
-              {d.state === "missed" && (catchUp
-                ? <span style={{ color: TRAIN.teal, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>Catch up ›</span>
-                : <span style={{ color: TRAIN.faint, fontSize: 13, fontWeight: 500, flexShrink: 0 }}>Missed</span>)}
             </button>
           );
         })}
@@ -1557,7 +1601,7 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen }) {
           <button key={i} disabled={!day} onClick={() => day && onOpen(day)} style={{
             aspectRatio: "1 / 1.2", minWidth: 0, boxSizing: "border-box",
             background: TRAIN.surface,
-            border: "none", borderBottom: `2px solid ${day?.state === "today" ? TRAIN.teal : TRAIN.hairline}`,
+            border: "none", border: `1px solid ${day?.state === "today" ? TRAIN.deep : TRAIN.hairline}`, borderRadius: 16, boxShadow: TRAIN.shadowSoft,
             padding: 4, display: "flex", flexDirection: "column", justifyContent: "space-between",
             opacity: inMonth ? 1 : 0.3, cursor: day ? "pointer" : "default",
             fontFamily: BRAND.sans,
@@ -1568,7 +1612,7 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen }) {
         ))}
       </div>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", color: TRAIN.muted, fontSize: 12.5, fontWeight: 500 }}>
-        <span><span style={{ color: TRAIN.teal, fontWeight: 700 }}>✓</span> Completed</span>
+        <span><span style={{ color: TRAIN.deep, fontWeight: 700 }}>✓</span> Completed</span>
         <span>Scheduled days show the workout name</span>
       </div>
     </div>
@@ -1578,6 +1622,7 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen }) {
 // A record of what was actually done, not a place to log. Prescribed sits next
 // to actual, because the gap between them is the coaching.
 export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNote, isCoach }) {
+  const customExercises = useCustomExerciseLibrary(client?.trainer_id);
   const session = day.session;
   const [note, setNote] = useState(session?.coachNote || "");
   const [saved, setSaved] = useState(false);
@@ -1599,16 +1644,16 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
         <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>
           Completed{stats.durationSec > 0 ? ` · ${fmtClock(stats.durationSec)}` : ""}{session.sessionRpe ? ` · Session RPE ${session.sessionRpe}` : ""}
         </div>
-        <div style={{ ...trainGroup, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, marginTop: 16 }}>
-          <TrainStat label="Volume" value={`${stats.volume.toLocaleString()} kg`} />
-          <TrainStat label="Sets" value={`${stats.setsDone} / ${stats.setsTotal}`} />
-          <TrainStat label="PBs" value={String(pbs.length)} />
+        <div style={{ ...trainCard, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, marginTop: 16, padding: "2px 18px" }}>
+          <TrainStat tone="volume" label="Volume" value={`${stats.volume.toLocaleString()} kg`} />
+          <TrainStat tone="sets" label="Sets" value={`${stats.setsDone} / ${stats.setsTotal}`} />
+          <TrainStat tone="rest" label="PBs" value={String(pbs.length)} />
         </div>
       </div>
       <div>
-        <div style={{ ...trainLabel, marginBottom: 8, paddingLeft: 4 }}>What was done</div>
-        <div style={trainGroup}>
-        {(session.entries || []).map((e, ei) => {
+        <div style={{ ...trainLabel, marginBottom: 10, paddingLeft: 4 }}>What was done</div>
+        <div style={{ display: "grid", gap: 12 }}>
+        {(session.entries || []).map((e) => {
           const name = e.substitutedName || e.name;
           const timed = isTimedExercise(name);
           const prescribed = findPrescribedExercise(day.workout, e);
@@ -1618,13 +1663,17 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
           const short = prescribed && loggedSets.length > 0 && loggedSets.length < (prescribed.sets?.length || 0);
           if (!loggedSets.length) return null;
           return (
-            <div key={e.id} style={{ borderTop: ei ? `1px solid ${TRAIN.hairline}` : "none", padding: "12px 0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <div style={{ fontWeight: 600, fontSize: 15, color: TRAIN.ink }}>{e.tag ? <span style={{ color: TRAIN.faint, marginRight: 8 }}>{e.tag}</span> : null}{name}</div>
-                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  {isPb && <span style={{ color: TRAIN.ink, fontSize: 12.5, fontWeight: 700 }}>PB</span>}
-                  {short && <span style={{ color: TRAIN.muted, fontSize: 12.5, fontWeight: 500 }}>{loggedSets.length} of {prescribed.sets.length} sets</span>}
+            <div key={e.id} style={{ ...trainCard, padding: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <ExerciseVisual name={name} thumb={resolveExerciseThumb({ exercise: prescribed, name: e.name, substitutedName: e.substitutedName, library: customExercises })} size={62} radius={14} done />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontWeight: 650, fontSize: 16, color: TRAIN.ink }}>{name}</span>
+                    {isPb && <NextPill label="PB" />}
+                  </div>
+                  <ChipRow chips={[e.tag || null, short ? `${loggedSets.length} of ${prescribed.sets.length} sets` : null]} style={{ marginTop: 6 }} />
                 </div>
+                <StateMark state="done" />
               </div>
               {prescribed && <div style={{ color: TRAIN.muted, fontSize: 13, marginTop: 3 }}>Prescribed {fmtExerciseSummary(prescribed)}</div>}
               <div style={{ marginTop: 8 }}>
@@ -1666,8 +1715,9 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
   );
 }
 // ---------- Upcoming / rest day detail ----------
-export function DayDetail({ day, onBack, onStart, canStart }) {
+export function DayDetail({ day, onBack, onStart, canStart, trainerId = null }) {
   const taxonomyMap = useExerciseTaxonomyMap();
+  const customExercises = useCustomExerciseLibrary(trainerId);
   const isFuture = day.dateISO > isoDate(new Date());
   const dateLine = `${day.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${day.isRest ? "" : ` · Week ${day.weekNum}`}`;
   if (day.isRest) {
@@ -1694,28 +1744,29 @@ export function DayDetail({ day, onBack, onStart, canStart }) {
       <div>
         {(day.workout.blocks || []).map((b, bi) => (
           <div key={b.id || bi}>
-            <div style={{ ...trainLabel, marginTop: bi ? 18 : 0, marginBottom: 8, paddingLeft: 4 }}>{blockSectionLabel(b)}</div>
-            <div style={trainGroup}>
+            <div style={{ ...trainLabel, marginTop: bi ? 20 : 0, marginBottom: 10, paddingLeft: 4 }}>{blockSectionLabel(b)}</div>
+            <div style={{ display: "grid", gap: 12 }}>
             {(b.exercises || []).map((ex, ei) => {
-              const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap });
+              const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap, customItems: customExercises });
+              const isNext = bi === 0 && ei === 0 && day.state !== "completed";
               return (
-                <div key={ex.id} style={{ borderTop: ei ? `1px solid ${TRAIN.hairline}` : "none", padding: "12px 0" }}>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-                    <span style={{ color: TRAIN.faint, fontFamily: BRAND.display, fontWeight: 600, fontSize: 12.5, flexShrink: 0 }}>{exerciseTag(b, bi, ei)}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3, color: TRAIN.ink }}>{ex.name}</div>
-                      {prescriptionLine(ex) && <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 2 }}>{prescriptionLine(ex)}</div>}
-                    </div>
-                    {exMeta?.muscleGroup && <MuscleGroupTag muscleGroup={exMeta.muscleGroup} />}
-                  </div>
-                  {ex.note && <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.5, color: TRAIN.ink }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>Coach: </span>{ex.note}</div>}
+                <div key={ex.id} style={trainCard}>
+                  <ExerciseCardHeader
+                    name={ex.name}
+                    ex={ex}
+                    thumb={resolveExerciseThumb({ exercise: ex, library: customExercises, meta: exMeta })}
+                    muscleGroup={exMeta?.muscleGroup}
+                    state={day.state === "completed" ? "done" : isNext ? null : "upcoming"}
+                    next={isNext}
+                    chips={[exerciseTag(b, bi, ei), exMeta?.muscleGroup, ex.tempo ? `Tempo ${ex.tempo}` : null, ex.note ? `Coach: ${ex.note}` : null]}
+                  />
                 </div>
               );
             })}
             </div>
           </div>
         ))}
-        {exerciseCountOf(day.workout) === 0 && <div style={{ color: TRAIN.muted, borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 12 }}>Empty workout.</div>}
+        {exerciseCountOf(day.workout) === 0 && <div style={{ ...trainCard, color: TRAIN.muted }}>Empty workout.</div>}
       </div>
       {canStart
         ? <div><TrainPrimary onClick={() => onStart(day)}>{day.state === "in_progress" ? "Resume workout" : "Start workout"}</TrainPrimary></div>
@@ -1802,7 +1853,7 @@ export function ProgramTab({ client, updateClient, isCoach }) {
       </div>
       <div style={{ display: "flex", gap: 16 }}>
         {[["week", "Week"], ["month", "Month"]].map(([m, label]) => (
-          <button key={m} onClick={() => setMode(m)} style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: mode === m ? 700 : 500, padding: "7px 1px", minHeight: 38, border: "none", borderBottom: `2px solid ${mode === m ? TRAIN.teal : "transparent"}`, cursor: "pointer", background: "transparent", color: mode === m ? (isCoach ? BRAND.text : TRAIN.ink) : (isCoach ? BRAND.muted : TRAIN.muted) }}>{label}</button>
+          <button key={m} onClick={() => setMode(m)} style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: mode === m ? 700 : 500, padding: "7px 1px", minHeight: 38, border: "none", borderBottom: `2px solid ${mode === m ? TRAIN.deep : "transparent"}`, cursor: "pointer", background: "transparent", color: mode === m ? (isCoach ? BRAND.text : TRAIN.ink) : (isCoach ? BRAND.muted : TRAIN.muted) }}>{label}</button>
         ))}
       </div>
     </div>
@@ -1811,7 +1862,7 @@ export function ProgramTab({ client, updateClient, isCoach }) {
     <div style={!isCoach && !openDay ? { ...trainPage, display: "grid", gap: 18, padding: "20px 18px 24px" } : { display: "grid", gap: isMobile ? 14 : 16 }}>
       {!isCoach && program && !openDay ? (
         <div>
-          <div style={{ ...trainTitle, fontSize: 30 }}>Train</div>
+          <div style={{ ...trainTitle, fontSize: 32 }}>Train</div>
           <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 4 }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>
         </div>
       ) : !isCoach && !program ? (
@@ -1835,13 +1886,13 @@ export function ProgramTab({ client, updateClient, isCoach }) {
       {program && openDay && (
         openDay.state === "completed"
           ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => setOpenKey(null)} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
-          : <DayDetail day={openDay} onBack={() => setOpenKey(null)} onStart={startOrContinue} canStart={canStartOpenDay} />
+          : <DayDetail day={openDay} onBack={() => setOpenKey(null)} onStart={startOrContinue} canStart={canStartOpenDay} trainerId={client?.trainer_id} />
       )}
       {program && !openDay && (
         <>
           {isCoach && modeToggle}
           {mode === "week"
-            ? <ProgramWeekView program={program} days={days} weekNum={weekNum} setWeekNum={setWeekNum} onOpen={(d) => setOpenKey(d.key)} clientMode={!isCoach} onStartDay={startOrContinue} />
+            ? <ProgramWeekView program={program} days={days} weekNum={weekNum} setWeekNum={setWeekNum} onOpen={(d) => setOpenKey(d.key)} clientMode={!isCoach} onStartDay={startOrContinue} trainerId={client?.trainer_id} />
             : <ProgramMonthView days={days} cursor={monthCursor} setCursor={setMonthCursor} currentWeek={currentProgramWeek(program)} onOpen={(d) => setOpenKey(d.key)} />}
           {!isCoach && modeToggle}
         </>

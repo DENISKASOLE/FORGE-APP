@@ -2,11 +2,12 @@ import { useState } from "react";
 import { SwapExercise } from "./SwapExercise.jsx";
 import { BRAND } from "../../theme/tokens.js";
 import { isTimedExercise } from "../../lib/browser.js";
-import { getVideoThumb } from "../../lib/exerciseVideos.js";
+import { resolveExerciseThumb } from "../../lib/exerciseVideos.js";
 import { lastSessionSetsFor, bestSetFor, suggestProgression, suggestPlateauBump } from "../../lib/trainingLogs.js";
-import { prescriptionLine, entryDone } from "./trainRoadmap.js";
+import { entryDone } from "./trainRoadmap.js";
+import { ExerciseCardHeader, NextPill } from "./trainCards.jsx";
+import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { getExerciseMeta } from "../../lib/exerciseMeta.js";
-import { MuscleGroupTag } from "./ExerciseTag.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { CueList } from "./CueList.jsx";
 import { sideUnit } from "../../lib/unilateral.js";
@@ -37,8 +38,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
   const exMeta = getExerciseMeta(effectiveName, { dbMetaByName: taxonomyMap, customItems: customExercises });
   const aiProg = useProgressionSuggestion(effectiveName, prog, exMeta, lastSets, timed);
   const displayProg = aiProg ? { ...prog, ai: aiProg } : prog;
-  const libVideo = (customExercises || []).find((it) => it.name === effectiveName && it.videoUrl)?.videoUrl;
-  const thumb = getVideoThumb(libVideo || ex.videoUrl);
+  const thumb = resolveExerciseThumb({ exercise: ex, name: entry.name, substitutedName: entry.substitutedName, library: customExercises, meta: exMeta });
   const letters = group.map((_, i) => GROUP_LETTERS[i] || String(i + 1));
   const subbing = subFor === entry.id;
 
@@ -62,41 +62,59 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
-
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-            <div style={{ flex: 1, minWidth: 0, fontFamily: BRAND.display, fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.12, color: TRAIN.ink }}>{effectiveName}</div>
-            {renderMenu && renderMenu(entry)}
-          </div>
-          <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || "—"}</div>
-          {exMeta?.muscleGroup && <div style={{ marginTop: 4 }}><MuscleGroupTag muscleGroup={exMeta.muscleGroup} needsReview={exMeta.needsReview} /></div>}
-        </div>
-        {thumb && (
-          <button onClick={() => onPlayVideo(thumb.videoId, effectiveName)} aria-label={`Watch ${effectiveName} video`} style={{ width: 56, height: 44, padding: 0, border: `1px solid ${TRAIN.hairline}`, borderRadius: 10, overflow: "hidden", cursor: "pointer", position: "relative", background: TRAIN.surface, flexShrink: 0 }}>
-            <img src={thumb.thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-            <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#FFFFFF", fontSize: 13, textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>▶</span>
-          </button>
-        )}
-      </div>
-
-      <div style={{ display: "flex", gap: 18, borderBottom: `1px solid ${TRAIN.hairline}` }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${group.length}, minmax(0, 1fr))`, gap: 10 }}>
         {group.map((en, i) => {
           const enActive = i === active;
-          const done = en.sets.filter((s) => s.done).length;
+          const enName = en.substitutedName || en.name;
+          const enEx = exById[en.exerciseId]?.ex || {};
+          const enThumb = resolveExerciseThumb({ exercise: enEx, name: en.name, substitutedName: en.substitutedName, library: customExercises });
+          const doneCount = en.sets.filter((x) => x.done).length;
+          const allDone = entryDone(en);
           return (
-            <button key={en.id} onClick={() => selectTab(i)} style={{ flex: 1, minWidth: 0, display: "grid", gap: 5, justifyItems: "start", padding: "2px 0 9px", cursor: "pointer", background: "transparent", border: "none", borderBottom: `2px solid ${enActive ? TRAIN.teal : "transparent"}`, marginBottom: -1, textAlign: "left" }}>
-              <div style={{ fontFamily: BRAND.sans, color: enActive ? TRAIN.ink : TRAIN.muted, fontWeight: enActive ? 700 : 500, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{letters[i]} · {en.substitutedName || en.name}</div>
-              <div style={{ display: "flex", gap: 4 }}>
-                {en.sets.map((s, si) => (
-                  <div key={si} style={{ width: 6, height: 6, borderRadius: "50%", background: s.done ? TRAIN.teal : TRAIN.lineStrong }} />
-                ))}
-              </div>
-              <div style={{ fontFamily: BRAND.sans, color: TRAIN.faint, fontSize: 11, fontWeight: 500 }}>{done}/{en.sets.length}</div>
+            <button key={en.id} onClick={() => selectTab(i)} aria-pressed={enActive} aria-label={`${letters[i]} ${enName}, ${doneCount} of ${en.sets.length} sets done`}
+              style={{
+                display: "flex", alignItems: "center", gap: 10, minWidth: 0, textAlign: "left", cursor: "pointer",
+                background: enActive ? "color-mix(in srgb, var(--accent) 8%, var(--card))" : TRAIN.chip,
+                border: `1.5px solid ${enActive ? TRAIN.deep : TRAIN.hairline}`,
+                borderRadius: 20, padding: 10, fontFamily: BRAND.sans, boxSizing: "border-box",
+              }}>
+              <ExerciseVisual name={enName} thumb={enThumb} size={46} radius={12} done={allDone} priority={enActive} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  <span style={{ color: enActive ? TRAIN.deep : TRAIN.faint, fontWeight: 800, fontSize: 12 }}>{letters[i]}</span>
+                  {enActive && !allDone && <NextPill />}
+                  {allDone && <span style={{ color: TRAIN.deep, fontWeight: 800, fontSize: 14 }}>✓</span>}
+                </span>
+                <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", color: TRAIN.ink, fontWeight: 650, fontSize: 13, lineHeight: 1.25, marginTop: 3, overflow: "hidden" }}>{enName}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 6 }}>
+                  {en.sets.map((x, si) => (
+                    <span key={si} style={{ width: 7, height: 7, borderRadius: "50%", background: x.done ? TRAIN.deep : TRAIN.lineStrong }} />
+                  ))}
+                  <span style={{ color: TRAIN.faint, fontSize: 11, fontWeight: 600, marginLeft: 3 }}>{doneCount}/{en.sets.length}</span>
+                </span>
+              </span>
             </button>
           );
         })}
       </div>
+
+      <ExerciseCardHeader
+        name={effectiveName}
+        ex={ex}
+        muscleGroup={exMeta?.muscleGroup}
+        thumb={thumb}
+        next={!entryDone(entry)}
+        chips={[
+          exMeta?.muscleGroup,
+          ex.tempo ? `Tempo ${ex.tempo}` : null,
+          entry.substitutedName ? `Swapped for ${entry.name}` : null,
+        ]}
+        metaFallback={`${entry.sets.length} sets`}
+        visualSize={84}
+        titleSize={18}
+        onVisualTap={() => thumb && onPlayVideo(thumb.videoId, effectiveName)}
+        right={renderMenu ? renderMenu(entry) : null}
+      />
 
       <CueList note={ex.note} cues={exMeta?.cues} />
 

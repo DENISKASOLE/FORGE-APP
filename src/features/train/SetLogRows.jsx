@@ -1,14 +1,15 @@
 import { BRAND } from "../../theme/tokens.js";
 import { fmtLoggedSet } from "../../lib/trainingLogs.js";
-import { TRAIN, trainTick } from "./trainTheme.js";
+import { TRAIN, trainChip } from "./trainTheme.js";
 import { TRACKING_FIELDS, trackingFieldsFor } from "./trainRoadmap.js";
 
 // Shared set-logging rows: set #, tracking-field columns, tick. Used by
 // the single-exercise roadmap view and SupersetLogger so both stay on
-// the exact same fields/behavior. Denis (2026-12-15): minimal hairline
-// rows on white, black type, tick = small outline circle that fills
-// full-strength teal with a white tick when done. Columns follow the client's tracking
-// fields (weight/reps/time/distance/RPE/calories, up to 4).
+// the exact same fields/behavior. Fuel quality: each set is a hairline
+// layer row like Fuel's logged ingredients, inputs sit in soft sand
+// fields with large tabular numbers, and the tick is a generous
+// 38px circle that fills deep teal when done. Columns follow the
+// client's tracking fields (weight/reps/time/distance/RPE/calories).
 const FIELD_META = {
   weight: { label: (side) => (side ? `Kg/${side}` : "Kg"), inputMode: "decimal", placeholder: (prev) => prev.load || "kg" },
   reps: { label: (side) => (side ? `Reps/${side}` : "Reps"), inputMode: "numeric", placeholder: (prev) => prev.reps || "reps" },
@@ -26,20 +27,23 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
   const displaySets = entry.sets.length >= 3 ? entry.sets : [...entry.sets, ...Array.from({ length: 3 - entry.sets.length }, () => ({ reps: "", load: "", duration: "", rpe: "", done: false }))];
   const currentIdx = displaySets.findIndex((s) => !s.done);
   const fields = trackingFieldsFor(entry);
-  const columns = `30px ${fields.map((f) => (f === "rpe" ? "0.7fr" : "1fr")).join(" ")} 44px`;
+  const columns = `26px ${fields.map((f) => (f === "rpe" ? "0.72fr" : "1fr")).join(" ")} 46px`;
   const numInput = {
-    fontFamily: BRAND.display, width: "100%", minWidth: 0, minHeight: 44,
-    background: "transparent", border: "none", color: TRAIN.ink,
-    fontWeight: 700, fontSize: 20, letterSpacing: "-0.01em", textAlign: "center",
-    outline: "none", fontVariantNumeric: "tabular-nums", padding: 0,
+    fontFamily: BRAND.display, width: "100%", minWidth: 0, minHeight: 48,
+    background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14,
+    color: TRAIN.ink, fontWeight: 700, fontSize: 19, letterSpacing: "-0.01em",
+    textAlign: "center", outline: "none", fontVariantNumeric: "tabular-nums",
+    padding: "0 4px", boxSizing: "border-box",
   };
   return (
     <div>
       {side && <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13, fontWeight: 500, paddingBottom: 8 }}>Single-side: log load and reps per {side}</div>}
       {best && (
-        <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13, fontWeight: 500, paddingBottom: 8 }}>
-          Your best: <span style={{ color: TRAIN.ink, fontWeight: 700 }}>{fmtLoggedSet(best.set, timed, side)}</span>{best.date ? ` · ${best.date}` : ""}
-          {lastSets?.length > 0 && <> · Last: <span style={{ color: TRAIN.ink, fontWeight: 600 }}>{lastSets.filter((s) => s.done || s.load || s.reps || s.duration).map((s) => fmtLoggedSet(s, timed, side)).join(", ")}</span></>}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 5, paddingBottom: 10 }}>
+          <span style={trainChip}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSet(best.set, timed, side)}</b>{best.date ? ` · ${best.date}` : ""}</span>
+          {lastSets?.length > 0 && (
+            <span style={trainChip}>Last <b style={{ color: TRAIN.ink }}>{lastSets.filter((s) => s.done || s.load || s.reps || s.duration).map((s) => fmtLoggedSet(s, timed, side)).join(", ")}</b></span>
+          )}
         </div>
       )}
       <div style={{ display: "grid", gridTemplateColumns: columns, gap: 6, paddingBottom: 4 }}>
@@ -57,19 +61,20 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
         return (
           <div key={si} style={{
             display: "grid", gridTemplateColumns: columns, gap: 6, alignItems: "center",
-            padding: "4px 0", borderTop: `1px solid ${TRAIN.hairline}`,
-            opacity: !s.done && !isCurrent ? 0.55 : 1,
+            padding: "8px 6px", margin: "0 -6px", borderRadius: 16, borderTop: `1px solid ${TRAIN.hairline}`,
+            background: s.done ? "color-mix(in srgb, var(--accent) 7%, transparent)" : "transparent",
+            opacity: !s.done && !isCurrent ? 0.62 : 1,
           }}>
             <div style={{ fontFamily: BRAND.display, fontWeight: isCurrent ? 700 : 500, fontSize: 14, fontVariantNumeric: "tabular-nums", color: isCurrent ? TRAIN.ink : TRAIN.muted }}>{si + 1}</div>
             {fields.map((f) => {
               if (f === "rpe") {
                 return (
                   <div key={f} style={{ position: "relative" }}>
-                    <button onClick={() => setRpePickerFor(rpePickerFor === `${entry.id}:${si}` ? null : `${entry.id}:${si}`)} aria-label={`RPE for set ${si + 1}`} style={{ fontFamily: BRAND.display, width: "100%", minHeight: 44, background: "transparent", border: "none", color: s.rpe ? TRAIN.ink : TRAIN.faint, fontWeight: 700, fontSize: 18, textAlign: "center", cursor: "pointer", fontVariantNumeric: "tabular-nums" }}>{s.rpe || "—"}</button>
+                    <button onClick={() => setRpePickerFor(rpePickerFor === `${entry.id}:${si}` ? null : `${entry.id}:${si}`)} aria-label={`RPE for set ${si + 1}`} style={{ fontFamily: BRAND.display, width: "100%", minHeight: 48, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, color: s.rpe ? TRAIN.ink : TRAIN.faint, fontWeight: 700, fontSize: 18, textAlign: "center", cursor: "pointer", fontVariantNumeric: "tabular-nums", boxSizing: "border-box" }}>{s.rpe || "—"}</button>
                     {rpePickerFor === `${entry.id}:${si}` && (
                       <div style={{ position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 20, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 12, padding: 6, display: "flex", gap: 4, boxShadow: "0 12px 30px -14px rgba(0,0,0,.35)" }}>
                         {[6, 7, 8, 9, 10].map((n) => (
-                          <button key={n} onClick={() => { patchSet(entry.id, si, { rpe: String(n) }); setRpePickerFor(null); }} style={{ fontFamily: BRAND.display, width: 40, height: 40, borderRadius: 999, border: `1px solid ${String(s.rpe) === String(n) ? TRAIN.ink : TRAIN.hairline}`, background: String(s.rpe) === String(n) ? TRAIN.ink : TRAIN.surface, color: String(s.rpe) === String(n) ? "#FFFFFF" : TRAIN.ink, fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{n}</button>
+                          <button key={n} onClick={() => { patchSet(entry.id, si, { rpe: String(n) }); setRpePickerFor(null); }} style={{ fontFamily: BRAND.display, width: 40, height: 40, borderRadius: 999, border: `1px solid ${String(s.rpe) === String(n) ? TRAIN.deep : TRAIN.hairline}`, background: String(s.rpe) === String(n) ? TRAIN.deep : TRAIN.surface, color: String(s.rpe) === String(n) ? TRAIN.deepInk : TRAIN.ink, fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{n}</button>
                         ))}
                       </div>
                     )}
@@ -85,19 +90,26 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
               );
             })}
             <div style={{ display: "grid", placeItems: "center" }}>
-              <button aria-label={s.done ? `Set ${si + 1} done, tap tick to undo` : `Tick to complete set ${si + 1}`} aria-pressed={!!s.done} onClick={() => toggleDone(entry, si)} style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "grid", placeItems: "center", padding: 0, touchAction: "manipulation" }}>
-                <span style={trainTick(!!s.done)}>✓</span>
+              <button aria-label={s.done ? `Set ${si + 1} done, tap tick to undo` : `Tick to complete set ${si + 1}`} aria-pressed={!!s.done} onClick={() => toggleDone(entry, si)} style={{ width: 46, height: 48, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "grid", placeItems: "center", padding: 0, touchAction: "manipulation" }}>
+                <span style={{
+                  width: 38, height: 38, borderRadius: "50%", display: "grid", placeItems: "center",
+                  border: `1.5px solid ${s.done ? TRAIN.deep : isCurrent ? TRAIN.deep : TRAIN.lineStrong}`,
+                  background: s.done ? TRAIN.deep : TRAIN.chip,
+                  color: s.done ? "#FFFFFF" : "transparent",
+                  fontSize: 17, fontWeight: 800, lineHeight: 1, boxSizing: "border-box",
+                  boxShadow: s.done ? "0 8px 18px -10px rgba(14,94,90,.6)" : "none",
+                }}>✓</span>
               </button>
             </div>
           </div>
         );
       })}
-      <div style={{ display: "flex", gap: 22, alignItems: "center", borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 6 }}>
-        <button onClick={() => addSet(entry.id)} style={{ fontFamily: BRAND.sans, minHeight: 40, padding: "8px 0", border: "none", background: "transparent", color: TRAIN.muted, fontWeight: 600, fontSize: 13.5, cursor: "pointer" }}>+ Add set</button>
-        {onHistory && <button onClick={onHistory} style={{ fontFamily: BRAND.sans, minHeight: 40, padding: "8px 0", border: "none", background: "transparent", color: TRAIN.muted, fontWeight: 600, fontSize: 13.5, cursor: "pointer" }}>History</button>}
+      <div style={{ display: "flex", gap: 8, alignItems: "center", borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 12 }}>
+        <button onClick={() => addSet(entry.id)} style={{ ...trainChip, minHeight: 36, padding: "7px 13px", fontSize: 13, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans }}>+ Add set</button>
+        {onHistory && <button onClick={onHistory} style={{ ...trainChip, minHeight: 36, padding: "7px 13px", fontSize: 13, cursor: "pointer", fontFamily: BRAND.sans }}>History</button>}
       </div>
       {prog && (
-        <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, marginTop: 8 }}>
+        <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, marginTop: 10, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, padding: "9px 12px" }}>
           {prog.ai
             ? `Same weight 2 sessions running — try ${prog.ai.suggestion}${prog.ai.reasoning ? ` (${prog.ai.reasoning})` : ""}`
             : prog.reason === "plateau" ? `Same weight 2 sessions running — try +${prog.bump}kg today` : `Progressive overload — +${prog.bump}kg vs last week`}
