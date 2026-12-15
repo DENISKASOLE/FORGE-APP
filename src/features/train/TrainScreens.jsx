@@ -52,7 +52,7 @@ import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, 
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
 import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
-import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
+import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
 // so every Train surface resolves library video thumbnails from one fetch.
@@ -772,7 +772,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             {!inProgramSuperset && (entry.supersetGroupId
               ? <button style={item} onClick={() => unpairSuperset(entry)}>Remove superset</button>
               : <button style={item} onClick={() => pairSuperset(entry)}>Add superset</button>)}
-            <button style={item} onClick={() => { setMenuFor(null); setSubFor(entry.id); }}>Swap exercise</button>
             <button style={item} onClick={() => openPanel(entry, "fields")}>Tracking fields</button>
             <button style={item} onClick={() => openPanel(entry, "history")}>History</button>
             <button style={item} onClick={() => openPanel(entry, "plate")}>Plate math</button>
@@ -1038,6 +1037,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
             return (
               <SmallExerciseRow key={entry.id} name={name} letter={String.fromCharCode(65 + ei)}
+                meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
                 thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup} done={entryDone(entry)}
                 onTap={() => setOpenIdx(i)} />
             );
@@ -1049,7 +1049,8 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const name = entry.substitutedName || entry.name;
     const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
     return (
-      <SmallExerciseRow name={name} thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup}
+      <SmallExerciseRow name={name} meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
+        thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup}
         done={entryDone(entry)} onTap={() => setOpenIdx(i)} />
     );
   }
@@ -1102,29 +1103,53 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         <div style={{ marginTop: 14 }}>
           <SetLogRows side={sideUnit(ex, name)} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={i === open ? displayProg : null}
             rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone}
-            onHistory={() => openPanel(entry, "history")} />
+            onHistory={() => openPanel(entry, "history")} onSwap={() => setSubFor(subbing ? null : entry.id)} swapOpen={subbing} />
         </div>
         {renderPanel(entry)}
         {subbing && (
           <div style={{ marginTop: 12 }}>
-            <SwapExercise entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
+            <SwapExercise key={entry.id} hideButton entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
           </div>
         )}
       </div>
     );
   }
 
-  // Exit left (bigger, teal, easy to tap), session name centre in
-  // bold capitals, elapsed clock right - Denis's layout 2026-12-15.
-  // No progress line, no divider under it: the bar fades into the
-  // page (see FixedTopBar). Client: fixed portal bar (sticky is
-  // trapped in its grid row here and scrolls off). Coach keeps the
-  // in-flow header under the coach shell's own sticky header.
+  // Exit left, session name centre in bold capitals, elapsed clock
+  // right - Denis's layout 2026-12-15, refined 2026-12-16: Exit and
+  // the timer each sit in a capsule pill, shape from his screenshot
+  // but Forge's own button design (TrainGhost: chip surface, hairline
+  // border, teal accent), not the screenshot's colours. The session
+  // name stays plain between them. Equal fixed side columns keep the
+  // name truly centred and ellipsising instead of sliding under a
+  // pill; both pills share one width so they read as a matched pair.
+  // No progress line, no divider
+  // under it: the bar fades into the page (see FixedTopBar).
+  // Client: fixed portal bar (sticky is trapped in its grid row
+  // here and scrolls off). Coach keeps the in-flow header under the
+  // coach shell's own sticky header.
+  const headerPill = {
+    display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7,
+    minHeight: 44, width: 96, boxSizing: "border-box", padding: "11px 10px",
+    borderRadius: 999, border: `1px solid ${TRAIN.hairline}`,
+    background: TRAIN.chip,
+    fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, whiteSpace: "nowrap",
+  };
   const loggerHeader = (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 10, minWidth: 0 }}>
-      <button onClick={handleExit} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.deep, fontWeight: 700, fontSize: 17, cursor: "pointer", padding: "10px 16px 10px 0", marginLeft: -2, minHeight: 48, minWidth: 72, textAlign: "left", fontFamily: BRAND.sans }}>‹ Exit</button>
-      <div style={{ fontFamily: BRAND.display, fontWeight: 800, color: TRAIN.ink, fontSize: 16, letterSpacing: ".04em", textTransform: "uppercase", textAlign: "center", minWidth: 0, maxWidth: "42vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
-      <div style={{ justifySelf: "end", fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 16, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
+    <div style={{ display: "grid", gridTemplateColumns: "96px minmax(0,1fr) 96px", alignItems: "center", gap: 8, minWidth: 0 }}>
+      <button data-logger-exit-pill="true" onClick={handleExit} style={{ ...headerPill, justifySelf: "start", color: TRAIN.deep, cursor: "pointer" }}>‹ Exit</button>
+      <div style={{ fontFamily: BRAND.display, fontWeight: 800, color: TRAIN.ink, fontSize: 15, letterSpacing: ".04em", textTransform: "uppercase", textAlign: "center", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
+      <div data-logger-timer-pill="true" style={{ ...headerPill, justifySelf: "end", color: TRAIN.ink, fontVariantNumeric: "tabular-nums" }}>
+        {!editing && (
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0, opacity: .75 }}>
+            <path d="M10 2.5h4" />
+            <path d="M12 5.5v2" />
+            <circle cx="12" cy="14" r="7.5" />
+            <path d="M12 10.5V14l2.5 1.5" />
+          </svg>
+        )}
+        {editing ? "Editing" : fmtClock(elapsed)}
+      </div>
     </div>
   );
   return (
@@ -1169,11 +1194,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                     onAllDone={() => advanceFrom(i, session.entries)}
                   />
                   {step.entries.map((e) => <div key={e.id}>{renderPanel(e)}</div>)}
-                  {step.entries.filter((e) => subFor === e.id).map((e) => (
-                    <div key={e.id} style={{ marginTop: 12 }}>
-                      <SwapExercise entry={e} library={customExercises} programSubs={exById[e.exerciseId]?.ex?.substitutes} isCoach={isCoach} open onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(e.id, { substitutedName: n }); setSubFor(null); }} />
-                    </div>
-                  ))}
                 </div>
               ) : expandedSingle(step, i)}
                 </div>
@@ -1185,9 +1205,15 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       ))}
       </RoadmapThread>
       <FixedActionBar label="Finish workout">
-        <TrainPrimary onClick={editing ? handleExit : finish} style={{ padding: "14px 28px", fontSize: 16 }}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
-        <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontWeight: 600, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0 }}>+ Add exercise</button>
-        <span style={{ color: TRAIN.faint, fontSize: 13 }}>{setsDoneCount}/{setsTotalCount} sets</span>
+        <TrainPrimary onClick={editing ? handleExit : finish} style={{ padding: "14px 20px", fontSize: 16, whiteSpace: "nowrap" }}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
+        {/* Bubble (Denis 2026-12-16): bare text over scrolling
+            content was unreadable. Add exercise + sets count share
+            one opaque Forge chip pill; Finish pill unchanged. */}
+        <span data-add-exercise-bubble="true" style={{ display: "inline-flex", alignItems: "center", gap: 8, background: TRAIN.chip, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, padding: "0 11px", minHeight: 44, boxSizing: "border-box", boxShadow: TRAIN.shadowSoft }}>
+          <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 13.5, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0, whiteSpace: "nowrap" }}>+ Add exercise</button>
+          <span aria-hidden="true" style={{ width: 1, height: 18, background: TRAIN.lineStrong, flexShrink: 0 }} />
+          <span style={{ color: TRAIN.muted, fontSize: 13, fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{setsDoneCount}/{setsTotalCount} sets</span>
+        </span>
       </FixedActionBar>
       {addingExercise && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>

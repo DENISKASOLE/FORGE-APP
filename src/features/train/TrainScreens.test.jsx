@@ -204,7 +204,15 @@ describe("train redesign smoke", () => {
     expect(html).toContain(">Superset<");
     expect(html).toContain(">Circuit x2<");
     expect(html).toContain('data-roadmap-thread="true"');
-    // Small rows: 56px/36px, name only, no play badge, one tick right.
+    // Small logger rows: name + small meta line (Denis 2026-12-16):
+    // done Bike shows actual, upcoming superset A/B + Plank show
+    // prescribed. Preview rows stay name-only (asserted below).
+    expect(html).toContain('data-small-row-meta="true"');
+    expect(html).toContain("3 min");
+    expect(html).toContain("3 x 12 · 30kg");
+    expect(html).toContain("3 x 12 · 14kg");
+    expect(html).toContain("3 x 45s");
+    // Small rows: 56px/36px, no play badge, one tick right.
     expect(html).toContain('data-small-exercise-row="true"');
     expect(html).toContain("min-height:56px");
     expect(html).toContain("width:36px;height:36px");
@@ -232,17 +240,38 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Pause on the chest.");
     expect(html).toContain("+ Add set");
     expect(html).toContain("History");
+    // Denis 2026-12-16: one action row filling the width, Swap |
+    // + Add set | History, equal flex pills. Swap no longer hides
+    // in the ... menu and there is no separate swap row below.
+    expect(html).toContain('data-exercise-action-row="true"');
+    const actionOrder = ['data-action="swap"', 'data-action="add-set"', 'data-action="history"'].map((t) => html.indexOf(t));
+    expect(actionOrder.every((v, i) => v >= 0 && (i === 0 || v > actionOrder[i - 1]))).toBe(true);
+    expect(html).toContain("⇄ Swap");
+    expect(html).not.toContain("Swap exercise");
+    expect((html.match(/flex:1 1 0/g) || []).length).toBeGreaterThanOrEqual(3);
+    // Bottom bar readable over scrolling content: Add exercise and
+    // the sets count share one opaque chip bubble.
+    expect(html).toContain('data-add-exercise-bubble="true"');
+    expect(html).toContain("+ Add exercise");
+    expect(html).toMatch(/data-add-exercise-bubble="true"[^>]*background:var\(--chip\)/);
     // Logger top bar is FIXED via portal, never sticky in the grid
     // page where it scrolls away. Denis 2026-12-15: Exit left bigger
     // and teal, session name centre bold capitals, clock right, NO
     // progress line and no hairline cutting the screen in half -
-    // the bar fades into the page instead.
+    // the bar fades into the page instead. Denis 2026-12-16: Exit
+    // and timer each in a glass capsule pill, name plain between
+    // them, equal side columns so the name stays truly centred.
     expect(html).toContain('data-fixed-top-bar="true"');
     expect(html).toContain("position:fixed;left:0;right:0;top:0");
     expect(html).not.toContain("position:sticky;top:0");
     expect(html.indexOf("‹ Exit")).toBeLessThan(html.indexOf("12:34"));
     expect(html).toContain("text-transform:uppercase");
-    expect(html).toContain("font-size:17px");
+    expect(html).toContain('data-logger-exit-pill="true"');
+    expect(html).toContain('data-logger-timer-pill="true"');
+    expect(html).toContain("grid-template-columns:96px minmax(0,1fr) 96px");
+    expect((html.match(/border-radius:999px/g) || []).length).toBeGreaterThanOrEqual(2);
+    expect(html).toContain("min-height:44px");
+    expect(html).toContain("width:96px");
     expect(html).not.toContain("sets done");
     expect(html).toContain("linear-gradient(to bottom, var(--page)");
     expect(html).not.toContain("border-bottom:1px solid var(--line)");
@@ -267,7 +296,7 @@ describe("train redesign smoke", () => {
       { load: "45", reps: "6", done: true },
     ];
     const best = { set: { load: "50", reps: "10" }, date: "2026-11-11" };
-    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={best} prog={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} />);
+    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={best} prog={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} onSwap={() => {}} />);
     expect(html).toContain("Best");
     expect(html).toContain("50kg x 10 reps");
     expect(html).not.toContain("Last");
@@ -276,6 +305,23 @@ describe("train redesign smoke", () => {
     expect(html).toContain('placeholder="45"');
     expect(html).toContain('placeholder="8"');
     expect(html).toContain("History");
+    expect(html.indexOf("⇄ Swap")).toBeLessThan(html.indexOf("+ Add set"));
+    expect(html.indexOf("+ Add set")).toBeLessThan(html.indexOf("History"));
+  });
+  it("superset selected exercise has the same Swap | Add set | History row", () => {
+    const program = sampleProgram();
+    const week = program.weeks[0];
+    const workout = week.workouts[0];
+    const session = startSession(program, week, workout);
+    // Finish warm-up + main so the superset step opens.
+    session.entries.slice(0, 3).forEach((e) => e.sets.forEach((x) => { x.done = true; }));
+    const client = { id: "c1", name: "DENIS", trainer_id: null };
+    const html = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
+    expect(html).toContain("Incline Dumbbell Press");
+    expect(html).toContain('data-exercise-action-row="true"');
+    const order = ['data-action="swap"', 'data-action="add-set"', 'data-action="history"'].map((t) => html.indexOf(t));
+    expect(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1]))).toBe(true);
+    expect(html).not.toContain("Swap exercise");
   });
   it("video thumbnails carry the red YouTube play badge; illustrations do not", () => {
     const thumb = { videoId: "abc", thumb: "https://img.youtube.com/vi/abc/mqdefault.jpg", thumbs: ["https://img.youtube.com/vi/abc/mqdefault.jpg"] };
@@ -310,6 +356,7 @@ describe("train redesign smoke", () => {
     expect(html).toContain("min-height:56px");
     expect(html).not.toContain("3 sets");
     expect(html).not.toContain("60kg");
+    expect(html).not.toContain('data-small-row-meta="true"');
     // Small preview rows carry no play badge, even with a video.
     expect(html).not.toContain("yt-play-badge");
     // Start takes centre stage: big centred pill pinned bottom centre.

@@ -171,12 +171,77 @@ export function firstOpenStep(steps) {
   return i === -1 ? Math.max(0, (steps || []).length - 1) : i;
 }
 
-// Logged sets as one quiet line for a collapsed finished exercise.
-export function loggedLine(entry) {
+// Small-row meta (Denis, 2026-12-16): in the logger the small rows
+// say the job in small grey letters. Upcoming rows show what the
+// coach prescribed ("3 x 12 · 60kg", "3 x 40s", "3 x 250m",
+// "3 x 12 · BW"); rows already done above on the roadmap show what
+// was actually done ("12kg x 3 · 12kg x 4"); a partly-done row shows
+// the actual sets plus what is still prescribed. Preview rows stay
+// name-only - this meta is logger-only.
+function cleanTarget(value, timed) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  // Bare number on a timed exercise is seconds: Plank "40" -> "40s".
+  if (timed && /^\d+(?:\.\d+)?$/.test(text)) return `${text}s`;
+  return text;
+}
+function prescribedMeta(entry, ex) {
+  const sets = ex?.sets?.length ? ex.sets : entry?.sets || [];
+  if (!sets.length) return "";
+  const timed = isTimedExercise(entry?.substitutedName || entry?.name || ex?.name);
+  const targets = sets.map((s) => cleanTarget(s.targetReps, timed));
+  const uniqTargets = [...new Set(targets.filter(Boolean))];
+  let head;
+  if (uniqTargets.length === 1 && targets.every(Boolean)) head = `${sets.length} x ${uniqTargets[0]}`;
+  else if (uniqTargets.length > 1) head = targets.map((t) => t || "?").join("/");
+  else head = `${sets.length} set${sets.length === 1 ? "" : "s"}`;
+  const parts = [head];
+  const loads = sets.map((s) => fmtLoad(s.targetLoad, ex?.loadType)).filter(Boolean);
+  const uniqLoads = [...new Set(loads)];
+  if (uniqLoads.length === 1) parts.push(uniqLoads[0]);
+  else if (uniqLoads.length > 1) {
+    // Ramp loads read as one list: 60/75/82.5kg (kg suffix once).
+    const raw = sets.map((s) => s.targetLoad).filter(Boolean);
+    parts.push(ex?.loadType && ex.loadType !== "kg" ? loads.join("/") : `${raw.join("/")}kg`);
+  }
+  const rpes = [...new Set(sets.map((s) => s.targetRpe).filter(Boolean))];
+  if (rpes.length === 1 && ex?.loadType !== "RPE") parts.push(`RPE ${rpes[0]}`);
+  return parts.join(" · ");
+}
+function actualSetText(set, entry, ex) {
   const timed = isTimedExercise(entry?.substitutedName || entry?.name);
+  const duration = cleanTarget(set.duration, true);
+  if (set.distance) {
+    const dist = /[a-z]/i.test(String(set.distance)) ? String(set.distance).trim() : `${set.distance}m`;
+    return duration ? `${dist} · ${duration}` : dist;
+  }
+  if (timed || duration) return duration || cleanTarget(set.reps, true) || "-";
+  const reps = String(set.reps || "").trim() || "-";
+  if (set.load) return ex?.loadType === "BW" ? `BW +${set.load}kg x ${reps}` : `${set.load}kg x ${reps}`;
+  if (ex?.loadType === "BW") return `BW x ${reps}`;
+  return `${reps} reps`;
+}
+export function smallRowMeta(entry, ex = {}) {
+  const sets = entry?.sets || [];
+  const logged = sets.filter((s) => s.done && (s.reps || s.load || s.duration || s.distance));
+  if (!logged.length) return prescribedMeta(entry, ex);
+  const actual = logged.map((s) => actualSetText(s, entry, ex)).join(" · ");
+  const remaining = sets.filter((s) => !s.done).length;
+  if (!remaining) return actual;
+  // Partly done: actual sets, then the prescribed remainder.
+  const timed = isTimedExercise(entry?.substitutedName || entry?.name);
+  const nextTargets = (ex?.sets || []).slice(sets.length - remaining).map((s) => cleanTarget(s.targetReps, timed)).filter(Boolean);
+  const uniqNext = [...new Set(nextTargets)];
+  return uniqNext.length === 1
+    ? `${actual} · +${remaining} x ${uniqNext[0]}`
+    : `${actual} · ${remaining} left`;
+}
+
+// Logged sets as one quiet line for a collapsed finished exercise.
+export function loggedLine(entry, ex = {}) {
   return (entry?.sets || [])
-    .filter((s) => s.done || s.reps || s.load || s.duration)
-    .map((s) => (timed || s.duration ? (s.duration || s.reps || "-") : s.load ? `${s.load} x ${s.reps || "-"}` : `${s.reps || "-"} reps`))
+    .filter((s) => s.done || s.reps || s.load || s.duration || s.distance)
+    .map((s) => actualSetText(s, entry, ex))
     .join(" · ");
 }
 
