@@ -281,7 +281,13 @@ describe("train redesign smoke", () => {
     // Start takes centre stage: big centred pill pinned bottom centre.
     expect(html).toContain("Start workout");
     expect(html).toContain("width:min(72%, 330px)");
-    expect(html).toContain("justify-items:center");
+    // Start is FIXED to the screen bottom (portal bar), never sticky
+    // in the page flow where it scrolls away with the content.
+    expect(html).toContain('data-fixed-action-bar="true"');
+    expect(html).toContain("position:fixed");
+    expect(html).not.toContain("position:sticky;bottom:0");
+    // Preview header (back + session name) sticks to the top.
+    expect(html).toContain("position:sticky;top:0");
   });
   it("future preview shows Coming up instead of an enabled start", () => {
     const day = manualDay({ offset: 3, name: "LOWER STRENGTH", state: "scheduled", exercises: 2 });

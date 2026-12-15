@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
@@ -13,6 +13,8 @@ export function MessagesTab({ client, updateClient, isCoach }) {
   const [messages, setMessages] = useState(client.messages || []);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const listRef = useRef(null);
+  useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages.length]);
   useEffect(() => {
     const unread = messages.filter((m) => (isCoach ? m.from === "client" : m.from === "coach") && !m.read);
     if (unread.length > 0) {
@@ -35,9 +37,9 @@ export function MessagesTab({ client, updateClient, isCoach }) {
     setSending(false);
   }
   return (
-    <Card style={{ padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", height: isMobile ? "60vh" : "65vh" }}>
+    <Card style={{ padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", height: isMobile ? "calc(100dvh - 220px)" : "65dvh", minHeight: 380 }}>
       <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 12 }}>Messages</div>
-      <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingRight: 4 }}>
+      <div ref={listRef} style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", display: "flex", flexDirection: "column", gap: 8, paddingRight: 4 }}>
         {messages.length === 0 && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, textAlign: "center", marginTop: 30 }}>No messages yet. Say hello.</div>}
         {messages.map((m) => {
           const mine = (isCoach && m.from === "coach") || (!isCoach && m.from === "client");

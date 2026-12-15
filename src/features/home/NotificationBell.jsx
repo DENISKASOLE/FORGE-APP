@@ -49,7 +49,7 @@ export function NotificationBell({ client, goTo }) {
                 <div style={{ fontSize: 13, color: "var(--ink-3)", marginTop: 4 }}>Missed sessions, check-ins and payments show here.</div>
               </div>
             )}
-            <div style={{ maxHeight: "60vh", overflowY: "auto" }}>
+            <div style={{ maxHeight: "60dvh", overflowY: "auto" }}>
               {items.map((n) => (
                 <button key={n.id} type="button" onClick={() => go(n)} style={{ width: "100%", display: "flex", gap: 12, alignItems: "flex-start", textAlign: "left", padding: "12px 18px", background: "none", border: "none", borderTop: "1px solid var(--line)", cursor: "pointer", fontFamily: "inherit", color: "var(--ink)" }}>
                   <span style={{ width: 38, height: 38, flexShrink: 0, borderRadius: 12, display: "grid", placeItems: "center", fontSize: 18, background: `color-mix(in srgb, ${TINT[n.kind]} 14%, var(--card))` }}>{ICON[n.kind]}</span>

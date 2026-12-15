@@ -116,7 +116,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   if (isCoach) {
     return (
       <CoachSidebarShell>
-      <div data-app="coach" style={{ minHeight: "100vh", width: "100%", maxWidth: "100%", overflowX: "hidden", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans }}>
+      <div data-app="coach" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans }}>
         <header style={{ borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "8px 10px" : 14, display: "flex", gap: 9, alignItems: "center", position: "sticky", top: 0, background: "color-mix(in srgb, var(--page) 96%, transparent)", backdropFilter: "blur(16px)", zIndex: 80, maxWidth: "100%", overflow: "hidden" }}>
           <Button variant="ghost" onClick={back} style={{ padding: isMobile ? "8px 10px" : undefined }}>Back</Button>
           <ClientAvatar client={client} size={isMobile ? 44 : 56} />
@@ -124,7 +124,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
           <Button variant="red" onClick={delClient} style={{ padding: isMobile ? "8px 10px" : undefined }}>Delete</Button>
         </header>
         <InjuryBanner client={client} />
-        <main style={{ width: "100%", maxWidth: isMobile ? 430 : isDesktop ? 1180 : 960, margin: "0 auto", padding: isMobile ? "6px 8px 12px" : 16, boxSizing: "border-box", overflowX: "hidden" }}>
+        <main style={{ width: "100%", maxWidth: isMobile ? 430 : isDesktop ? 1180 : 960, margin: "0 auto", padding: isMobile ? "6px 8px 12px" : 16, boxSizing: "border-box", overflowX: "clip" }}>
           {tab === "profile" && (
             <div style={{ marginBottom: 12 }}>
               <HeroCard

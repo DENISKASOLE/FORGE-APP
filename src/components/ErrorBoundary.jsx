@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component {
   render() {
     if (!this.state.hasError) return this.props.children;
     return (
-      <div style={{ minHeight: "100vh", background: BRAND.bg, color: BRAND.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
+      <div style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
         <div style={{ maxWidth: 320 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 700, marginBottom: 10 }}>Something went wrong</div>
           <div style={{ color: BRAND.muted, fontSize: 14, lineHeight: 1.6, marginBottom: 22 }}>Forge hit a snag and needs to reload. Your data is saved - nothing should be lost.</div>

@@ -35,7 +35,7 @@ function TrialLinkModal({ client, onClose, onLinked }) {
   }
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 560, maxHeight: "80vh", overflow: "auto" }}>
+      <Card style={{ width: "100%", maxWidth: 560, maxHeight: "80dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 18, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Link a saved trial</div>
           <Button variant="ghost" onClick={onClose}>X</Button>

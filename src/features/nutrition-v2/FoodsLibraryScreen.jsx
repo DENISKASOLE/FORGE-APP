@@ -64,7 +64,7 @@ export function FoodFormModal({ initial, onClose, onSave, onArchiveToggle, onDel
   }
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 480, maxHeight: "90vh", overflow: "auto" }}>
+      <Card style={{ width: "100%", maxWidth: 480, maxHeight: "90dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500, color: BRAND.text }}>{isEditing ? "Edit food" : "New food"}</div>
           <Button variant="ghost" onClick={onClose}>X</Button>

@@ -4,7 +4,7 @@ import { Card } from "../../components/ui/Card.jsx";
 
 export function AccountNotActiveScreen({ onBackToLogin }) {
   return (
-    <div className="cinematic-bg" style={{ minHeight: "100vh", color: BRAND.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+    <div className="cinematic-bg" style={{ minHeight: "100dvh", color: BRAND.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
       <div style={{ width: "100%", maxWidth: 380, textAlign: "center" }}>
         <div style={{ fontFamily: BRAND.display, color: BRAND.text, fontSize: 30, fontWeight: 700, letterSpacing: "-0.03em" }}>Forge</div>
         <Card style={{ marginTop: 26, padding: 26 }}>

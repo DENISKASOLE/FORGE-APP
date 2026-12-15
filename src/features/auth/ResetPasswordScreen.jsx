@@ -20,7 +20,7 @@ export function ResetPasswordScreen({ onDone }) {
     setTimeout(() => { window.location.href = window.location.origin; }, 1500);
   }
   return (
-    <div className="cinematic-bg" style={{ minHeight: "100vh", color: BRAND.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
+    <div className="cinematic-bg" style={{ minHeight: "100dvh", color: BRAND.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
       <Card style={{ width: "100%", maxWidth: 430, padding: 26 }}>
         <div style={{ fontFamily: BRAND.display, color: BRAND.text, fontSize: 26, fontWeight: 700, letterSpacing: "-0.03em", textAlign: "center" }}>Forge</div>
         <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text, marginTop: 12, textAlign: "center" }}>Set a new password</div>

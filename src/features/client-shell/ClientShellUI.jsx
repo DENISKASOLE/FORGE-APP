@@ -25,7 +25,7 @@ export function ScheduledView({ clients, selectClient }) {
   const dayIndex = Object.fromEntries(DAYS.map((d, i) => [d, i]));
   scheduled.sort((a, b) => (dayIndex[a.day] ?? 99) - (dayIndex[b.day] ?? 99) || String(a.time).localeCompare(String(b.time)));
   return (
-    <div style={{ display: "grid", gap: isMobile ? 10 : 14, maxWidth: "100%", overflowX: "hidden" }}>
+    <div style={{ display: "grid", gap: isMobile ? 10 : 14, maxWidth: "100%", overflowX: "clip" }}>
       <Card>
         <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Scheduled sessions</div>
         <div style={{ color: BRAND.muted, marginTop: 4, fontSize: 14, lineHeight: 1.6 }}>All recurring client sessions from client schedules. Tap a client row to open their profile.</div>

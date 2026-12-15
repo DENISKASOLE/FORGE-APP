@@ -8,6 +8,7 @@ import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
+import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { SupersetLogger } from "./SupersetLogger.jsx";
@@ -249,7 +250,7 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
 
   return createPortal(
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 480, maxHeight: "88vh", overflow: "auto" }}>
+      <Card style={{ width: "100%", maxWidth: 480, maxHeight: "88dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <div style={{ fontSize: 19, fontWeight: 500 }}>Exercise Library</div>
           <Button variant="ghost" onClick={onClose}>X</Button>
@@ -486,7 +487,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
   function moveBlock(bi, dir) { const j = bi + dir; if (j < 0 || j >= workout.blocks.length) return; const next = [...workout.blocks]; [next[bi], next[j]] = [next[j], next[bi]]; patchWorkout({ blocks: next }); }
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 1100, maxHeight: "94vh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
+      <Card style={{ width: "100%", maxWidth: 1100, maxHeight: "94dvh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "start", marginBottom: 12 }}>
           <div><div style={{ fontSize: 24, fontWeight: 500, color: BRAND.gold }}>Program Builder</div><div style={{ color: BRAND.muted }}>Weeks → Workouts → Blocks. Logs live separately, so edit freely.</div></div>
           <Button variant="ghost" onClick={onClose}>X</Button>
@@ -505,7 +506,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
             </select>
           </div>
         )}
-        <div style={{ display: "flex", gap: 6, overflowX: "auto", marginTop: 12, paddingBottom: 4, alignItems: "center" }}>
+        <div className="h-scroll" style={{ display: "flex", gap: 6, marginTop: 12, paddingBottom: 4, alignItems: "center" }}>
           {p.weeks.map((w, i) => <Button key={w.id} variant={i === safeWk ? "gold" : "dark"} onClick={() => { setWk(i); setWo(0); }} style={{ flexShrink: 0 }}>W{w.weekNum}{w.label ? ` · ${w.label}` : ""}</Button>)}
           <Button variant="ghost" onClick={addWeek} style={{ flexShrink: 0 }}>+ Week</Button>
         </div>
@@ -545,7 +546,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
             {unassignedWorkouts(week).length > 0 && <span style={{ color: BRAND.gold }}> {unassignedWorkouts(week).length} workout{unassignedWorkouts(week).length === 1 ? " is" : "s are"} not on a day yet.</span>}
           </div>
         </div>
-        <div style={{ display: "flex", gap: 6, overflowX: "auto", marginTop: 12, paddingBottom: 4, alignItems: "center" }}>
+        <div className="h-scroll" style={{ display: "flex", gap: 6, marginTop: 12, paddingBottom: 4, alignItems: "center" }}>
           {week.workouts.map((w, i) => <Button key={w.id} variant={i === safeWo ? "gold" : "dark"} onClick={() => setWo(i)} style={{ flexShrink: 0 }}>{w.name}</Button>)}
           <Button variant="ghost" onClick={addWorkout} style={{ flexShrink: 0 }}>+ Workout</Button>
         </div>
@@ -568,11 +569,12 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
             </div>
           </div>
         </> : <Card style={{ background: BRAND.card2, marginTop: 12 }}><div style={{ color: BRAND.muted }}>No workouts in week {week.weekNum} yet. Add one above, or duplicate another week.</div></Card>}
-        <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
+        <FixedActionBar label="Save program" maxWidth={760}>
           <Button onClick={() => onSave(p)} style={{ flex: 1, minWidth: 140 }}>Save Program</Button>
           <Button variant="dark" disabled={savingTpl} onClick={saveAsTemplate}>{savingTpl ? "Saving..." : "Save as Template"}</Button>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        </div>
+        </FixedActionBar>
+        <div style={{ height: 84 }} />
       </Card>
     </div>
   );
@@ -853,7 +855,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const th = { textAlign: "left", fontSize: 11, letterSpacing: "0.08em", color: TRAIN.faint, fontWeight: 600, padding: "7px 6px 7px 0", borderBottom: `1px solid ${TRAIN.hairline}` };
     const td = { fontSize: 14, color: TRAIN.ink, padding: "9px 6px 9px 0", borderBottom: `1px solid ${TRAIN.hairline}`, fontVariantNumeric: "tabular-nums" };
     return (
-      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "20px 0 24px" }}>
+      <div style={{ ...trainPage, display: "grid", gap: 14, padding: "20px 0 124px" }}>
         <div style={{ ...trainCard, padding: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
             <div style={{ minWidth: 0 }}>
@@ -893,7 +895,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                 </div>
                 <StateMark state="done" />
               </div>
-              <div style={{ overflowX: "auto" }}>
+              <div className="h-scroll">
                 <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 6, minWidth: 320 }}>
                   <thead><tr><th style={th}>SET</th><th style={th}>{ex.timed ? "TIME" : "WEIGHT"}</th><th style={th}>REPS</th><th style={th}>1RM</th><th style={{ ...th, textAlign: "right", paddingRight: 0 }}>VOL</th></tr></thead>
                   <tbody>
@@ -939,10 +941,10 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             {isCoach && updateClient && <UseSessionPrompt client={client} updateClient={updateClient} date={finished.date || isoDate(new Date())} />}
           </div>
         )}
-        <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
-          <TrainPrimary onClick={() => onFinish(finished)}>{isCoach ? "Done" : "Save and send to coach"}</TrainPrimary>
+        <FixedActionBar label="Save workout">
+          <TrainPrimary onClick={() => onFinish(finished)} style={{ padding: "14px 28px", fontSize: 16 }}>{isCoach ? "Done" : "Save and send to coach"}</TrainPrimary>
           <button onClick={() => setShowFinishDetails(!showFinishDetails)} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0 }}>{showFinishDetails ? "Hide details" : "Add note"}</button>
-        </div>
+        </FixedActionBar>
       </div>
     );
   }
@@ -1114,14 +1116,16 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   return (
     <>
     <InjuryBanner client={client} />
-    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: "14px 0 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: "14px 0 124px" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 60, background: "color-mix(in srgb, var(--page) 94%, transparent)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "4px 0 8px", margin: "-4px 0 0", borderBottom: `1px solid ${TRAIN.hairline}` }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minWidth: 0 }}>
         <button onClick={handleExit} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans, flexShrink: 0 }}>‹ Exit</button>
         <div style={{ fontFamily: BRAND.display, fontWeight: 700, color: TRAIN.ink, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{editing ? "Editing" : fmtClock(elapsed)}</div>
         <div style={{ color: TRAIN.muted, fontSize: 13.5, fontWeight: 600, textAlign: "right", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
       </div>
       <div style={{ height: 4, borderRadius: 99, background: TRAIN.hairline, overflow: "hidden" }} aria-label={`${setsDoneCount} of ${setsTotalCount} sets done`}>
-        <div style={{ height: "100%", borderRadius: 99, width: `${setsTotalCount ? (setsDoneCount / setsTotalCount) * 100 : 0}%`, background: TRAIN.teal, transition: "width .3s ease" }} />
+        <div style={{ height: "100%", borderRadius: 99, width: `${setsTotalCount ? (setsDoneCount / setsTotalCount) * 100 : 0}%`, background: TRAIN.teal, transformOrigin: "left", transform: `scaleX(${setsTotalCount ? setsDoneCount / setsTotalCount : 0})`, width: "100%", transition: "transform .3s ease" }} />
+      </div>
       </div>
       {swapPanel}
       {sections.map((section, si) => (
@@ -1165,11 +1169,11 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           </div>
         </div>
       ))}
-      <div style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap", borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 16, marginTop: 14 }}>
-        <TrainPrimary onClick={editing ? handleExit : finish}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
+      <FixedActionBar label="Finish workout">
+        <TrainPrimary onClick={editing ? handleExit : finish} style={{ padding: "14px 28px", fontSize: 16 }}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
         <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.muted, fontWeight: 600, fontSize: 14, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0 }}>+ Add exercise</button>
         <span style={{ color: TRAIN.faint, fontSize: 13 }}>{setsDoneCount}/{setsTotalCount} sets</span>
-      </div>
+      </FixedActionBar>
       {addingExercise && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
           <input placeholder="Search exercises..." value={addQuery} onChange={(e) => setAddQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} autoFocus />
@@ -1193,7 +1197,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       return createPortal(
         <div style={{ ...modalBackdrop(), alignItems: "flex-end", padding: 0 }} onClick={() => setSheetEntryId(null)}>
           <div role="dialog" aria-label={`${name} details`} onClick={(e) => e.stopPropagation()}
-            style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "26px 26px 0 0", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box", fontFamily: BRAND.sans }}>
+            style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "26px 26px 0 0", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", maxHeight: "88dvh", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", boxSizing: "border-box", fontFamily: BRAND.sans }}>
             <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 16px" }} />
             <div style={{ ...trainTitle, fontSize: 21 }}>{name}</div>
             <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || `${sheetEntry.sets.length} sets`}{best ? ` · best ${fmtLoggedSet(best.set, isTimedExercise(name))}` : ""}</div>
@@ -1629,7 +1633,7 @@ export function ExercisePreviewSheet({ ex, thumb, meta, best, onClose, inline = 
   const sheet = (
     <div style={{ ...modalBackdrop(), alignItems: "flex-end", padding: 0, ...(inline ? { position: "absolute" } : {}) }} onClick={onClose}>
       <div role="dialog" aria-label={`${ex.name} details`} onClick={(e) => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "26px 26px 0 0", padding: "10px 18px calc(24px + env(safe-area-inset-bottom))", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box", fontFamily: BRAND.sans }}>
+        style={{ width: "100%", maxWidth: 560, margin: "0 auto", background: TRAIN.surface, color: TRAIN.ink, borderRadius: "26px 26px 0 0", padding: "10px 18px calc(24px + env(safe-area-inset-bottom))", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", fontFamily: BRAND.sans }}>
         <div style={{ width: 36, height: 4, borderRadius: 99, background: TRAIN.lineStrong, margin: "2px auto 14px" }} />
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
           <div style={{ ...trainTitle, fontSize: 20, flex: 1, minWidth: 0 }}>{ex.name}</div>
@@ -1701,7 +1705,8 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
   const firstEx = (day.workout.blocks || []).flatMap((b) => b.exercises || [])[0] || null;
   const firstMeta = firstEx ? getExerciseMeta(firstEx.name, { dbMetaByName: taxonomyMap, customItems: customExercises }) : null;
   return (
-    <div style={{ ...trainPage, display: "grid", gap: 14, padding: "14px 0 24px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 14, padding: "14px 0 132px" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 60, background: "color-mix(in srgb, var(--page) 94%, transparent)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "2px 0 10px", margin: "-2px 0 -4px" }}>
       <button onClick={onBack} style={{ justifySelf: "start", background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "8px 0", minHeight: 44, fontFamily: BRAND.sans }}>‹ Back</button>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         {firstEx && <ExerciseVisual name={firstEx.name} muscleGroup={firstMeta?.muscleGroup} thumb={resolveExerciseThumb({ exercise: firstEx, library: customExercises, meta: firstMeta })} size={48} radius={14} hidePlayBadge />}
@@ -1709,6 +1714,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
           <div style={{ ...trainTitle, fontSize: 22, lineHeight: 1.15 }}>{day.workout.name}</div>
           <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 3 }}>{`${count} Exercise${count === 1 ? "" : "s"} · ${dateLine}`}</div>
         </div>
+      </div>
       </div>
       {day.workout.note && <div style={{ color: TRAIN.muted, fontSize: 14, lineHeight: 1.55 }}>{day.workout.note}</div>}
       <div>
@@ -1735,7 +1741,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
         ))}
         {count === 0 && <div style={{ ...trainCard, color: TRAIN.muted }}>Empty workout.</div>}
       </div>
-      <div style={{ position: "sticky", bottom: 0, display: "grid", gap: 8, justifyItems: "center", padding: "18px 0 calc(14px + env(safe-area-inset-bottom))", background: "linear-gradient(to bottom, transparent, var(--page) 38%)" }}>
+      <FixedActionBar label="Workout actions">
         {canStart
           ? <TrainPrimary onClick={() => onStart(day)} style={{ width: "min(72%, 330px)", padding: "16px 24px", fontSize: 16.5, fontWeight: 700, boxShadow: "0 14px 30px -12px rgba(14,94,90,.65)", justifySelf: "center" }}>{buttonLabel}</TrainPrimary>
           : isFuture
@@ -1744,7 +1750,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
                 <div style={{ color: TRAIN.muted, fontSize: 13.5, textAlign: "center" }}>Opens {day.date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} — this week comes first.</div>
               </>
             : <div style={{ color: TRAIN.muted, fontSize: 13.5, textAlign: "center" }}>This session is in an earlier week.</div>}
-      </div>
+      </FixedActionBar>
       {sheetEx && (
         <ExercisePreviewSheet
           ex={sheetEx}

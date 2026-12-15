@@ -23,7 +23,7 @@ export function PageHeader({ kicker, title, sub, right }) {
 // Pill switches, same as Progress' Trends / Photos / Check-in row.
 export function PillSwitch({ items, value, onChange, style, outlined = [] }) {
   return (
-    <div style={{ display: "flex", gap: 6, overflowX: "auto", minWidth: 0, paddingBottom: 2, ...style }}>
+    <div className="h-scroll" style={{ display: "flex", gap: 6, minWidth: 0, paddingBottom: 2, ...style }}>
       {items.map(([k, label, extra]) => {
         const on = k === value || outlined.includes(k);
         const solid = k === value;

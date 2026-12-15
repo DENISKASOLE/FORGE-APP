@@ -76,7 +76,7 @@ function AddLogSheet({ foods, defaultMeal, onClose, onAdd }) {
 
   return (
     <div style={modalBackdrop()}>
-      <div style={{ width: "100%", maxWidth: 460, maxHeight: "88vh", overflow: "auto", background: NT.card, border: `1px solid ${NT.line}`, borderRadius: 20, padding: 18 }}>
+      <div style={{ width: "100%", maxWidth: 460, maxHeight: "88dvh", overflow: "auto", background: NT.card, border: `1px solid ${NT.line}`, borderRadius: 20, padding: 18 }}>
         <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {[["search", "Search"], ["quick", "Quick add"]].map(([k, l]) => (
             <button key={k} onClick={() => setMode(k)} style={{ border: `1px solid ${mode === k ? "transparent" : NT.lineSoft}`, background: mode === k ? NT.accent : "transparent", color: mode === k ? NT.bg : NT.muted, fontFamily: NT.sans, fontSize: 11, fontWeight: 600, padding: "9px 14px", borderRadius: 999, cursor: "pointer" }}>{l}</button>

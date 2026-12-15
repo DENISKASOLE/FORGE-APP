@@ -69,7 +69,7 @@ export function CoachAssistantModal({ client, program, onClose, onApply, onApply
 
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 640, maxHeight: "90vh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
+      <Card style={{ width: "100%", maxWidth: 640, maxHeight: "90dvh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "start", marginBottom: 12 }}>
           <div>
             <div style={{ fontSize: 24, fontWeight: 500, color: BRAND.gold }}>Coach Assistant</div>

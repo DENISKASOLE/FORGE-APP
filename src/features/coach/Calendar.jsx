@@ -59,7 +59,7 @@ export function Calendar({ clients, refresh, user }) {
           { label: "Days used", value: `${bookedDays}/7` },
         ]}
       />
-    <SectionCard title="Week view" sub={weekRangeLabel(weekStart)} style={{ overflowX: "auto" }}>
+    <SectionCard title="Week view" sub={weekRangeLabel(weekStart)} className="h-scroll">
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
         <Button variant="dark" onClick={() => goWeek(-1)}>Previous Week</Button>
         <Button variant="dark" onClick={() => setWeekStart(startOfWeek(new Date()))}>This Week</Button>
@@ -75,7 +75,7 @@ export function Calendar({ clients, refresh, user }) {
         <Button variant="ghost" onClick={() => setCalendarZoom(0.65)}>Fit Week</Button>
         <Button variant="ghost" onClick={() => setCalendarZoom(1)}>Reset</Button>
       </div>
-      <div style={{ overflowX: "auto", overflowY: "hidden", width: "100%" }}>
+      <div className="h-scroll" style={{ overflowY: "hidden", width: "100%" }}>
         <div style={{ transform: `scale(${zoom})`, transformOrigin: "top left", width: `${100 / zoom}%`, minWidth: calendarMinWidth }}>
           <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "separate", borderSpacing: zoom < 0.75 ? 4 : 6, minWidth: calendarMinWidth, fontFamily: BRAND.sans }}>
             <thead>

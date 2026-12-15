@@ -53,9 +53,9 @@ export function CoachSidebarShell({ children }) {
   const seg = location.pathname.replace(/^\/coach\/?/, "").split("/")[0];
   const activeKey = seg || "home";
   return (
-    <div style={{ display: "flex", minHeight: "100vh", width: "100%" }}>
+    <div style={{ display: "flex", minHeight: "100dvh", width: "100%" }}>
       <nav style={{
-        width: 228, flexShrink: 0, position: "sticky", top: 0, alignSelf: "flex-start", height: "100vh",
+        width: 228, flexShrink: 0, position: "sticky", top: 0, alignSelf: "flex-start", height: "100dvh",
         overflowY: "auto", background: "var(--card-soft)", borderRight: `${BRAND.hairline} solid ${BRAND.line}`, padding: "18px 12px",
         display: "flex", flexDirection: "column", gap: 2, boxSizing: "border-box",
       }}>

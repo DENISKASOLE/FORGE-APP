@@ -38,7 +38,7 @@ function CaptureModal({ onClose, onSave }) {
   }
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 460, maxHeight: "92vh", overflow: "auto" }}>
+      <Card style={{ width: "100%", maxWidth: 460, maxHeight: "92dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500 }}>Add photos</div>
           <Button variant="ghost" onClick={onClose}>X</Button>
@@ -81,8 +81,8 @@ function Viewer({ list, index, onClose, onNavigate, onDelete, onTag }) {
       </div>
       {index > 0 && arrow("left", -1, "‹")}
       {index < list.length - 1 && arrow("right", 1, "›")}
-      <div style={{ maxWidth: 480, width: "100%", maxHeight: "92vh", display: "flex", flexDirection: "column", alignItems: "center" }}>
-        <PhotoImg photo={photo} alt={photo.type} style={{ maxWidth: "100%", maxHeight: "68vh", objectFit: "contain", borderRadius: 14 }} />
+      <div style={{ maxWidth: 480, width: "100%", maxHeight: "92dvh", display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <PhotoImg photo={photo} alt={photo.type} style={{ maxWidth: "100%", maxHeight: "68dvh", objectFit: "contain", borderRadius: 14 }} />
         <div className="glass" style={{ padding: 14, marginTop: 12, width: "100%" }}>
           <div style={{ display: "flex", justifyContent: "space-between", color: BRAND.text, fontWeight: 500 }}>
             <span>{tagged ? photo.type : "Untagged"}</span><span style={{ color: BRAND.muted, fontWeight: 400 }}>{fmtDate(photo.date)}{photo.weight ? ` · ${photo.weight} kg` : ""}</span>

@@ -75,7 +75,7 @@ function nutritionHealthFor(client, today) {
 function RosterTable({ healths, selectedId, onSelect }) {
   return (
     <div style={{ flex: "1 1 380px", minWidth: 0, background: FUEL.card, border: `1px solid ${FUEL.line}`, borderRadius: 22, padding: 8 }}>
-      <div style={{ overflowX: "auto" }}>
+      <div className="h-scroll">
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 380 }}>
           <thead>
             <tr style={{ textAlign: "left" }}>

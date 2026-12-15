@@ -101,7 +101,7 @@ export function Trials({ user, onConvert }) {
       </Card>
       {openTrial && (
         <div style={modalBackdrop()}>
-          <Card style={{ width: "100%", maxWidth: 760, maxHeight: "90vh", overflow: "auto" }}>
+          <Card style={{ width: "100%", maxWidth: 760, maxHeight: "90dvh", overflow: "auto" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
               <div>
                 <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>{openTrial.name}</div>
