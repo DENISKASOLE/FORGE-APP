@@ -38,12 +38,11 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
   return (
     <div>
       {side && <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13, fontWeight: 500, paddingBottom: 8 }}>Single-side: log load and reps per {side}</div>}
+      {/* No "Last" chip: last session already shows as the grey
+          placeholder values inside the set inputs below (Denis). */}
       {best && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 5, paddingBottom: 10 }}>
           <span style={trainChip}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSet(best.set, timed, side)}</b>{best.date ? ` · ${best.date}` : ""}</span>
-          {lastSets?.length > 0 && (
-            <span style={trainChip}>Last <b style={{ color: TRAIN.ink }}>{lastSets.filter((s) => s.done || s.load || s.reps || s.duration).map((s) => fmtLoggedSet(s, timed, side)).join(", ")}</b></span>
-          )}
         </div>
       )}
       <div style={{ display: "grid", gridTemplateColumns: columns, gap: 6, paddingBottom: 4 }}>

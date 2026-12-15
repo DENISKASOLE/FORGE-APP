@@ -4,6 +4,7 @@
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail } from "./TrainScreens.jsx";
+import { SetLogRows } from "./SetLogRows.jsx";
 import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays, programTiming, programNameForClient } from "../../lib/programModel.js";
 import { startSession, emptyTrainingLogs } from "../../lib/trainingLogs.js";
 import { isoDate, startOfWeek, addDays } from "../../lib/dateUtils.js";
@@ -137,6 +138,24 @@ describe("train redesign smoke", () => {
     expect(fin).toContain("How did it feel?");
     expect(fin).toContain("Save and send to coach");
     expect(fin).toContain("Share");
+  });
+  it("shows Best but no Last chip; last session stays as grey placeholders", () => {
+    const entry = { id: "e1", name: "Shoulder Press Machine", sets: [1, 2, 3].map(() => ({ load: "", reps: "", duration: "", rpe: "", done: false })) };
+    const lastSets = [
+      { load: "45", reps: "8", done: true },
+      { load: "50", reps: "10", done: true },
+      { load: "45", reps: "6", done: true },
+    ];
+    const best = { set: { load: "50", reps: "10" }, date: "2026-11-11" };
+    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={best} prog={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} />);
+    expect(html).toContain("Best");
+    expect(html).toContain("50kg x 10 reps");
+    expect(html).not.toContain("Last");
+    expect(html).not.toContain("45kg x 8 reps");
+    // Grey prefill placeholders still carry last session's numbers.
+    expect(html).toContain('placeholder="45"');
+    expect(html).toContain('placeholder="8"');
+    expect(html).toContain("History");
   });
   it("renders day detail", () => {
     const program = sampleProgram();
