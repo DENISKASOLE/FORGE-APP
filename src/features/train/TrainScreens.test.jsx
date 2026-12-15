@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { ProgramWeekView, ProgramTab, WorkoutSession, DayDetail } from "./TrainScreens.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
+import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays, programTiming, programNameForClient } from "../../lib/programModel.js";
 import { startSession, emptyTrainingLogs } from "../../lib/trainingLogs.js";
 import { isoDate, startOfWeek, addDays } from "../../lib/dateUtils.js";
@@ -156,6 +157,15 @@ describe("train redesign smoke", () => {
     expect(html).toContain('placeholder="45"');
     expect(html).toContain('placeholder="8"');
     expect(html).toContain("History");
+  });
+  it("video thumbnails carry the red YouTube play badge; illustrations do not", () => {
+    const thumb = { videoId: "abc", thumb: "https://img.youtube.com/vi/abc/mqdefault.jpg", thumbs: ["https://img.youtube.com/vi/abc/mqdefault.jpg"] };
+    const withVideo = renderToString(<ExerciseVisual name="Russian Twist" thumb={thumb} size={80} />);
+    expect(withVideo).toContain('data-testid="yt-play-badge"');
+    expect(withVideo).toContain("background:#FF0000");
+    expect(withVideo).toContain('fill="#FFFFFF"');
+    const noVideo = renderToString(<ExerciseVisual name="Plank" size={80} />);
+    expect(noVideo).not.toContain("yt-play-badge");
   });
   it("renders day detail", () => {
     const program = sampleProgram();

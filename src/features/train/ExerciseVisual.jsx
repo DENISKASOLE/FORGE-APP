@@ -25,6 +25,20 @@ const SCENE_BG = {
   generic: ["#F2EDE3", "#E7DCC8"],
 };
 
+// YouTube-style play badge (Denis 2026-12-15): red rounded rectangle,
+// wider than tall, white play triangle centred - instantly reads as
+// "tap to watch the video" on every exercise thumbnail.
+export function PlayBadge({ width = 26, style }) {
+  const height = Math.round(width * 0.7);
+  return (
+    <span data-testid="yt-play-badge" aria-hidden="true" style={{ width, height, borderRadius: Math.max(4, Math.round(height * 0.28)), background: "#FF0000", boxShadow: "0 2px 8px rgba(0,0,0,.35)", display: "grid", placeItems: "center", flexShrink: 0, ...style }}>
+      <svg viewBox="0 0 24 24" width={Math.round(height * 0.72)} height={Math.round(height * 0.72)} aria-hidden="true" style={{ display: "block", marginLeft: Math.max(1, Math.round(width * 0.04)) }}>
+        <path d="M8 5v14l11-7z" fill="#FFFFFF" />
+      </svg>
+    </span>
+  );
+}
+
 const INK = "#22332F";
 const DEEP = "#0E5E5A";
 const SAGE = "#9DBEAF";
@@ -243,7 +257,7 @@ export function ExerciseVisual({ name, muscleGroup, thumb, size = 80, width = nu
           ? <img src={src} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed({ key: srcKey, idx: idx + 1 })} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", transform: cropBars ? "scale(1.34)" : undefined }} />
           : <ExerciseArtwork name={name} muscleGroup={muscleGroup} />}
         {showPhoto && (
-          <span aria-hidden="true" style={{ position: "absolute", right: 7, bottom: 7, width: 24, height: 24, borderRadius: "50%", background: "rgba(14,94,90,.92)", color: "#FFFFFF", display: "grid", placeItems: "center", fontSize: 9, paddingLeft: 2, boxSizing: "border-box" }}>▶</span>
+          <PlayBadge width={large ? 34 : fill ? 30 : (width || size) >= 100 ? 30 : (width || size) >= 72 ? 26 : (width || size) >= 48 ? 22 : 19} style={{ position: "absolute", right: 7, bottom: 7 }} />
         )}
       </span>
       {done && (
