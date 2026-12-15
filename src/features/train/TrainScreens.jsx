@@ -10,6 +10,7 @@ import { modalBackdrop } from "../../components/ui/modal.js";
 import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
 import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { FixedTopBar } from "../../components/ui/FixedTopBar.jsx";
+import { CalendarStrip, DayRing } from "../../components/ui/CalendarStrip.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { SupersetLogger } from "./SupersetLogger.jsx";
@@ -1292,6 +1293,16 @@ export function dayBorder(day) {
   if (day.state === "today" || day.state === "in_progress" || day.state === "completed") return TRAIN.deep;
   return TRAIN.hairline;
 }
+// Calendar ring state for a program day (Denis, 2026-12-16): missed
+// soft red, started amber, scheduled/done teal full ring, rest grey
+// dotted. Today is only the capsule; its ring shows today's state.
+export function trainRingState(day, todayISO) {
+  if (!day || day.isRest) return "rest";
+  if (day.state === "completed") return "done";
+  if (day.session?.status === "in_progress" || day.state === "in_progress") return "started";
+  if (day.dateISO < todayISO || day.state === "missed") return "missed";
+  return "scheduled";
+}
 // Client Train home, days first (Denis, 2026-12-15): no hero card,
 // no exercise breakdown. Every planned day is the same-size row -
 // date, session name, exercise count, status pill - grouped Today /
@@ -1452,22 +1463,10 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   );
   return (
     <div style={{ display: "grid", gap: 14, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
-      <div style={{ ...trainCard, display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 2, padding: "8px 8px 6px" }}>
-        {weekDaysList.map((d) => {
-          const isToday = d.dateISO === todayISO;
-          return (
-            <button key={d.key} onClick={() => onOpen(d)} aria-label={`${d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${d.isRest ? ", rest day" : `, ${d.workout.name}`}${d.state === "completed" ? ", done" : ""}`}
-              style={{ background: isToday ? "color-mix(in srgb, var(--accent) 8%, transparent)" : "transparent", border: "none", borderRadius: 16, borderBottom: `2px solid ${isToday ? TRAIN.deep : "transparent"}`, padding: "8px 2px 9px", minHeight: 70, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, cursor: "pointer", minWidth: 0, fontFamily: BRAND.sans }}>
-              <div style={{ color: isToday ? TRAIN.deep : TRAIN.faint, fontSize: 11, fontWeight: 700 }}>{DOW_LABEL[d.dow - 1]}</div>
-              <div style={{ fontFamily: BRAND.display, fontSize: 17, fontWeight: isToday ? 700 : 500, color: isToday ? TRAIN.ink : TRAIN.muted, fontVariantNumeric: "tabular-nums" }}>{d.date.getDate()}</div>
-              {d.state === "completed"
-                ? <span style={{ color: TRAIN.deep, fontSize: 15, fontWeight: 800, lineHeight: 1.2 }}>✓</span>
-                : d.isRest
-                  ? <div style={{ fontSize: 10.5, fontWeight: 500, color: TRAIN.faint }}>Rest</div>
-                  : <div style={{ width: 6, height: 6, borderRadius: "50%", marginTop: 5, background: d.state === "missed" ? TRAIN.lineStrong : TRAIN.deep }} />}
-            </button>
-          );
-        })}
+      <div style={{ ...trainCard, padding: "8px 8px 6px" }}>
+        <CalendarStrip todayISO={todayISO} onSelect={(d) => onOpen(d.day)}
+          days={weekDaysList.map((d) => ({ key: d.dateISO, day: d, name: DOW_LABEL[d.dow - 1], num: d.date.getDate(), state: trainRingState(d, todayISO),
+            label: `${d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${d.isRest ? ", rest day" : `, ${d.workout.name}`}${d.state === "completed" ? ", done" : d.session?.status === "in_progress" ? ", started, needs resume" : d.state === "missed" ? ", missed" : ""}${d.dateISO === todayISO ? ", today" : ""}` }))} />
       </div>
 
       {programEnded && <div style={{ ...trainLabel, marginBottom: -6 }}>Program complete · final week</div>}
@@ -1492,10 +1491,6 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
       {!todayRowDay && !comingUpDays.length && !resumeDays.length && !missedDays.length && !doneDays.length && (
         <div style={{ ...trainCard, padding: 18, color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55 }}>Tap any day above to see its workout.</div>
       )}
-      <div>
-        <div style={{ ...trainLabel, marginBottom: 10 }}>Your program</div>
-        <div style={{ ...trainCard, padding: "4px 16px" }}>{weekChips}</div>
-      </div>
     </div>
   );
 }
@@ -1538,7 +1533,7 @@ export function DaySection({ title, days, onOpen, catchUp = false, customExercis
     </div>
   );
 }
-export function ProgramMonthView({ days, cursor, setCursor, onOpen }) {
+export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = null, weekNum = null, setWeekNum = null, onPickWeek = null }) {
   const byDate = new Map(days.map((d) => [d.dateISO, d]));
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7;
@@ -1549,33 +1544,49 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen }) {
     cells.push({ date, inMonth: date.getMonth() === cursor.getMonth(), day: byDate.get(isoDate(date)) || null });
   }
   const shift = (n) => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + n, 1));
+  const todayISO = isoDate(new Date());
   return (
-    <div style={{ ...trainPage, display: "grid", gap: 12, padding: "18px 0 24px" }}>
+    <div style={{ display: "grid", gap: 12, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <button onClick={() => shift(-1)} aria-label="Previous month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", fontFamily: BRAND.sans }}>‹</button>
+        <button onClick={() => shift(-1)} aria-label="Previous month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", minHeight: 44, fontFamily: BRAND.sans }}>‹</button>
         <div style={{ ...trainTitle, fontSize: 19 }}>{cursor.toLocaleString("en-GB", { month: "long", year: "numeric" })}</div>
-        <button onClick={() => shift(1)} aria-label="Next month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", fontFamily: BRAND.sans }}>›</button>
+        <button onClick={() => shift(1)} aria-label="Next month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", minHeight: 44, fontFamily: BRAND.sans }}>›</button>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 4 }}>
-        {DOW_LETTER.map((l, i) => <div key={i} style={{ textAlign: "center", color: TRAIN.faint, fontSize: 10, fontWeight: 600, paddingBottom: 4 }}>{l}</div>)}
-        {cells.map(({ date, inMonth, day }, i) => (
-          <button key={i} disabled={!day} onClick={() => day && onOpen(day)} style={{
-            aspectRatio: "1 / 1.2", minWidth: 0, boxSizing: "border-box",
-            background: TRAIN.surface,
-            border: "none", border: `1px solid ${day?.state === "today" ? TRAIN.deep : TRAIN.hairline}`, borderRadius: 16, boxShadow: TRAIN.shadowSoft,
-            padding: 4, display: "flex", flexDirection: "column", justifyContent: "space-between",
-            opacity: inMonth ? 1 : 0.3, cursor: day ? "pointer" : "default",
-            fontFamily: BRAND.sans,
-          }}>
-            <div style={{ fontSize: 11, fontWeight: day?.state === "today" ? 700 : 500, color: day?.state === "today" ? TRAIN.ink : TRAIN.muted, textAlign: "left", fontVariantNumeric: "tabular-nums" }}>{date.getDate()}</div>
-            {day && <DayPill day={day} compact />}
-          </button>
-        ))}
+      <div style={{ ...trainCard, padding: "10px 8px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 2 }}>
+          {DOW_LETTER.map((l, i) => <div key={i} style={{ textAlign: "center", color: TRAIN.faint, fontSize: 10, fontWeight: 700, paddingBottom: 4 }}>{l}</div>)}
+          {cells.map(({ date, inMonth, day }, i) => {
+            const iso = isoDate(date);
+            const isToday = iso === todayISO;
+            const state = day ? trainRingState(day, todayISO) : "rest";
+            return (
+              <button key={i} disabled={!day} onClick={() => day && onOpen(day)}
+                aria-label={day ? `${date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${day.isRest ? ", rest day" : `, ${day.workout.name}`}${day.state === "completed" ? ", done" : day.session?.status === "in_progress" ? ", started, needs resume" : day.state === "missed" ? ", missed" : ""}${isToday ? ", today" : ""}` : undefined}
+                style={{ minHeight: 52, minWidth: 0, boxSizing: "border-box", background: isToday ? "color-mix(in srgb, var(--accent) 9%, transparent)" : "transparent", boxShadow: isToday ? "inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent)" : "none", border: "none", borderRadius: 16, padding: "5px 1px", display: "flex", alignItems: "center", justifyContent: "center", opacity: inMonth ? 1 : 0.35, cursor: day ? "pointer" : "default", fontFamily: BRAND.sans }}>
+                <DayRing num={date.getDate()} state={state} size={38} />
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", color: TRAIN.muted, fontSize: 12.5, fontWeight: 500 }}>
-        <span><span style={{ color: TRAIN.deep, fontWeight: 700 }}>✓</span> Completed</span>
-        <span>Scheduled days show the workout name</span>
-      </div>
+      {program && setWeekNum && (
+        <div>
+          <div style={{ ...trainLabel, marginBottom: 10 }}>Your program</div>
+          <div style={{ ...trainCard, padding: "4px 16px", display: "flex", gap: 18, overflowX: "auto", WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none" }}>
+            {program.weeks.map((w) => {
+              const wd = days.filter((d) => d.weekNum === w.weekNum && !d.isRest);
+              const allDone = wd.length > 0 && wd.every((d) => d.state === "completed");
+              const isSelected = w.weekNum === weekNum;
+              return (
+                <button key={w.id} onClick={() => { setWeekNum(w.weekNum); onPickWeek && onPickWeek(w.weekNum); }}
+                  style={{ flexShrink: 0, fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 44, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.deep : "transparent"}` }}>
+                  Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.deep }}> ✓</span> : ""}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1923,6 +1934,14 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
     // of locking unfinished sessions behind a dead calendar state.
     || (timing.phase === "ended" && openDay.weekNum === finalWeekNum)
   );
+  const weekMonthBubble = program && !openDay && !isCoach ? (
+    <div role="tablist" aria-label="Calendar view" style={{ display: "flex", background: "var(--card-soft)", border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, padding: 3, flexShrink: 0 }}>
+      {[["week", "Week"], ["month", "Month"]].map(([m, label]) => (
+        <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+          style={{ padding: "8px 16px", minHeight: 38, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".12em", background: mode === m ? TRAIN.deep : "transparent", color: mode === m ? TRAIN.deepInk : TRAIN.muted }}>{label}</button>
+      ))}
+    </div>
+  ) : null;
   const modeToggle = program && !openDay ? (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
       <div style={{ color: isCoach ? BRAND.muted : TRAIN.muted, fontSize: 13.5, fontWeight: 600 }}>
@@ -1942,9 +1961,12 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
           header card is gone entirely, coach included - coach Share /
           Ask AI / Edit Program stay on the coach program home. */}
       {openDay ? null : !isCoach && program ? (
-        <div>
-          <div style={{ ...trainTitle, fontSize: 32 }}>Train</div>
-          <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 4 }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ ...trainTitle, fontSize: 32 }}>Train</div>
+            <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 4 }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>
+          </div>
+          {weekMonthBubble}
         </div>
       ) : !isCoach && !program ? (
         <div style={{ ...trainTitle, fontSize: 30 }}>Train</div>
@@ -1974,8 +1996,7 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
           {isCoach && modeToggle}
           {mode === "week"
             ? <ProgramWeekView program={program} days={days} weekNum={weekNum} setWeekNum={setWeekNum} onOpen={(d) => setOpenKey(d.key)} clientMode={!isCoach} trainerId={client?.trainer_id} />
-            : <ProgramMonthView days={days} cursor={monthCursor} setCursor={setMonthCursor} currentWeek={currentProgramWeek(program)} onOpen={(d) => setOpenKey(d.key)} />}
-          {!isCoach && modeToggle}
+            : <ProgramMonthView days={days} cursor={monthCursor} setCursor={setMonthCursor} program={program} weekNum={weekNum} setWeekNum={setWeekNum} onPickWeek={() => setMode("week")} onOpen={(d) => setOpenKey(d.key)} />}
         </>
       )}
       {assistant && <CoachAssistantModal client={client} program={program} onClose={() => setAssistant(false)} onApply={(p) => { setAiDraft(p); setAssistant(false); setBuilder(true); }} onApplyNew={applyAiDraft} />}
