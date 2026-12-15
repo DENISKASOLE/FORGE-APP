@@ -178,7 +178,7 @@ export function ProgressReportBuilder({ client, updateClient, onClose }) {
 
   return (
     <Sheet title={`Progress Report · ${client.name}`} onClose={onClose} maxWidth={isDesktop ? 1200 : 720}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: isDesktop ? "82vh" : "72vh" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: isDesktop ? "82dvh" : "72dvh" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {REPORT_PERIODS.map((p) => <Chip key={p.key} selected={period === p.key} onClick={() => setPeriod(p.key)}>{p.label}</Chip>)}

@@ -3,6 +3,7 @@
 // again in the same week updates that week's check-in.
 import { useEffect, useMemo, useState } from "react";
 import { useCoachName } from "../../lib/useCoachName.js";
+import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { uid } from "../../lib/uid.js";
 import { isoDate } from "../../lib/dateUtils.js";
 import { upsertSection } from "../../lib/clientData.js";
@@ -227,8 +228,8 @@ function CheckinFlow({ client, coachName, existing, onClose, onSent }) {
   ];
   const last = step === steps.length - 1;
 
-  // Shown in the page itself (bottom bar and avatar stay). Next sits after
-  // the last question in normal flow - never pinned over the questions.
+  // Next/Send pinned above the bottom nav (Denis: primary actions stay
+  // put while content scrolls under). Content padding clears the bar.
   return (
     <div style={{ fontFamily: "var(--sans)", color: "var(--ink)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14, color: "var(--ink-3)", marginBottom: 12 }}>
@@ -243,19 +244,21 @@ function CheckinFlow({ client, coachName, existing, onClose, onSent }) {
         <span style={{ fontSize: 15 }}>{step + 1} of {steps.length}</span>
       </div>
       <div style={{ height: 5, borderRadius: 9, background: "var(--line)", overflow: "hidden" }}>
-        <i style={{ display: "block", height: "100%", width: `${((step + 1) / steps.length) * 100}%`, background: "var(--accent)", borderRadius: 9, transition: "width .3s" }} />
+        <i style={{ display: "block", height: "100%", width: "100%", transformOrigin: "left", transform: `scaleX(${(step + 1) / steps.length})`, background: "var(--accent)", borderRadius: 9, transition: "transform .3s" }} />
       </div>
-      <div style={{ padding: "20px 4px 8px" }}>{steps[step]}</div>
-      <div style={{ padding: "8px 0 24px" }}>
+      <div style={{ padding: "20px 4px 150px" }}>{steps[step]}</div>
+      <FixedActionBar label="Check-in actions" offset="calc(88px + env(safe-area-inset-bottom, 0px))">
+        <div style={{ width: "100%", display: "grid", gap: 8 }}>
         {tried && missing.length > 0 && (
-          <div style={{ textAlign: "center", color: "var(--red)", fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>
+          <div style={{ textAlign: "center", color: "var(--red)", fontSize: 13.5, fontWeight: 600 }}>
             {missing.length === 1 ? "Answer the question in red to continue" : `Answer the ${missing.length} questions in red to continue`}
           </div>
         )}
         <button type="button" disabled={saving} onClick={next} style={{ ...C.btn, opacity: missing.length || saving ? 0.5 : 1 }}>
           {last ? (saving ? "Sending…" : existing ? `Update check-in` : `Send to ${coach}`) : "Next"}
         </button>
-      </div>
+        </div>
+      </FixedActionBar>
     </div>
   );
 }

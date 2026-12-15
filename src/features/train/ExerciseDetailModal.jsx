@@ -18,7 +18,7 @@ export function ExerciseDetailModal({ name, videoUrl, meta, onClose }) {
   const cues = meta?.cues || [];
   return createPortal(
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 440, maxHeight: "88vh", overflow: "auto" }}>
+      <Card style={{ width: "100%", maxWidth: 440, maxHeight: "88dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div style={{ fontSize: 19, fontWeight: 500 }}>{name}</div>
           <Button variant="ghost" onClick={onClose}>X</Button>

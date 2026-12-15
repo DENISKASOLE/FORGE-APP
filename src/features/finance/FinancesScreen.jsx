@@ -1252,9 +1252,9 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
         aria-label="Log payment or expense"
         onClick={() => openLog(tab === "personal" ? "expense" : "income", tab === "personal" ? "personal" : "business")}
         style={{
-          position: "fixed", right: 18, bottom: 96, width: 52, height: 52, borderRadius: "50%",
+          position: "fixed", right: 18, bottom: "calc(96px + env(safe-area-inset-bottom, 0px))", width: 52, height: 52, borderRadius: "50%",
           background: "var(--ink)", color: "var(--page)", border: "none", fontSize: 26, lineHeight: 1,
-          display: "grid", placeItems: "center", cursor: "pointer", zIndex: 5,
+          display: "grid", placeItems: "center", cursor: "pointer", zIndex: 95,
           boxShadow: "0 10px 24px rgba(21,35,33,.28)",
         }}
       >

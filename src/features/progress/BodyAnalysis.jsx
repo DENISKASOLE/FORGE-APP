@@ -41,7 +41,7 @@ function UploadModal({ onClose, onSave }) {
 
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 440, maxHeight: "90vh", overflow: "auto" }}>
+      <Card style={{ width: "100%", maxWidth: 440, maxHeight: "90dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500 }}>Upload body analysis</div>
           <Button variant="ghost" onClick={onClose}>X</Button>
@@ -74,7 +74,7 @@ function ReportDetail({ report, onClose }) {
 
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 520, maxHeight: "90vh", overflow: "auto" }}>
+      <Card style={{ width: "100%", maxWidth: 520, maxHeight: "90dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 10, marginBottom: 12 }}>
           <div>
             <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500 }}>{ex.reportType || "Body analysis"}</div>

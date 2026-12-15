@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
+import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { inputStyle } from "../../components/ui/Field.jsx";
 import { isoDate } from "../../lib/dateUtils.js";
 import { upsertSection } from "../../lib/clientData.js";
@@ -117,7 +118,7 @@ export function IntakeForm({ client, updateClient, goTo }) {
         <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase" }}>Application</div>
         <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>{Math.min(step + 1, total)} / {total}</div>
       </div>
-      <div style={{ height: 4, background: BRAND.card2, borderRadius: 999, overflow: "hidden" }}><div style={{ height: 4, width: `${((step + 1) / total) * 100}%`, background: BRAND.green, borderRadius: 999, transition: "width .3s" }} /></div>
+      <div style={{ height: 4, background: BRAND.card2, borderRadius: 999, overflow: "hidden" }}><div style={{ height: 4, width: "100%", transformOrigin: "left", transform: `scaleX(${(step + 1) / total})`, background: BRAND.green, borderRadius: 999, transition: "transform .3s" }} /></div>
       {!isReview && (
         <>
           <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, margin: "14px 0 6px" }}>{steps[step].name}</div>
@@ -137,10 +138,11 @@ export function IntakeForm({ client, updateClient, goTo }) {
             </div>
           : steps[step].fields.map(renderField)}
       </Card>
-      <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+      <div style={{ height: 150 }} />
+      <FixedActionBar label="Intake actions" offset="calc(88px + env(safe-area-inset-bottom, 0px))">
         {step > 0 && <Button variant="dark" onClick={() => { setShowErr(false); setStep(step - 1); }} style={{ flex: 1 }}>Back</Button>}
         {!isReview ? <Button onClick={next} style={{ flex: 2 }}>Next</Button> : <Button onClick={submit} disabled={saving} style={{ flex: 2 }}>{saving ? "Submitting..." : "Submit application"}</Button>}
-      </div>
+      </FixedActionBar>
     </div>
   );
 }

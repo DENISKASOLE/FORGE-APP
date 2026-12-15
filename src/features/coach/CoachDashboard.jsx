@@ -66,7 +66,7 @@ export function AddClientModal({ onClose, onCreate }) {
   }
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 780, maxHeight: "92vh", overflow: "auto" }}>
+      <Card style={{ width: "100%", maxWidth: 780, maxHeight: "92dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div><div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Add new client</div><div style={{ color: BRAND.muted, fontSize: 14, fontWeight: 400, marginTop: 4 }}>Create the profile first. Invite the client later.</div></div>
           <Button variant="ghost" onClick={onClose}>X</Button>
@@ -1009,7 +1009,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => { setToolOrigin("settings"); setScreen(k); }} />;
   return (
     <CoachSidebarShell>
-    <div data-app="coach" style={{ minHeight: "100vh", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: isDesktop ? 0 : 96 }}>
+    <div data-app="coach" style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: isDesktop ? 0 : 96 }}>
       <header style={{ position: "sticky", top: 0, zIndex: 50, background: "color-mix(in srgb, var(--page) 93%, transparent)", backdropFilter: "blur(16px)", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "10px 12px" : "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ fontFamily: BRAND.display, width: isMobile ? 38 : 44, height: isMobile ? 38 : 44, borderRadius: "50%", background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, overflow: "hidden", display: "grid", placeItems: "center", color: BRAND.gold, fontWeight: 500 }}>
@@ -1024,7 +1024,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
           {syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced"}
         </span>
       </header>
-      <main style={{ width: "100%", maxWidth: isMobile ? 480 : isTablet ? 960 : 1180, margin: "0 auto", padding: isMobile ? 12 : 16, boxSizing: "border-box", overflowX: "hidden" }}>
+      <main style={{ width: "100%", maxWidth: isMobile ? 480 : isTablet ? 960 : 1180, margin: "0 auto", padding: isMobile ? 12 : 16, boxSizing: "border-box", overflowX: "clip" }}>
         <div key={screen || tab} className={screen ? "fx-push" : "fx-screen"}>{body}</div>
       </main>
       {!isDesktop && <CoachBottomNav tab={screen ? toolOrigin : tab} setTab={(t) => { setScreen(null); setTab(t); }} unread={notifications.length} />}
