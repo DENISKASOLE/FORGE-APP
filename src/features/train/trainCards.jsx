@@ -19,7 +19,7 @@ export function PrescriptionMeta({ ex, fallback = "", style = {} }) {
   const parts = prescriptionParts(ex);
   if (!parts.length && !fallback) return null;
   return (
-    <div style={{ fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: 500, color: TRAIN.muted, marginTop: 3, lineHeight: 1.45, fontVariantNumeric: "tabular-nums", ...style }}>
+    <div style={{ fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: 500, color: TRAIN.muted, marginTop: 2, lineHeight: 1.4, fontVariantNumeric: "tabular-nums", ...style }}>
       {parts.length
         ? parts.map((p, i) => (
           <span key={i}>
@@ -36,7 +36,7 @@ export function ChipRow({ chips = [], style = {} }) {
   const list = chips.filter(Boolean);
   if (!list.length) return null;
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8, ...style }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6, ...style }}>
       {list.map((c, i) => (
         <span key={i} style={{ ...trainChip, whiteSpace: "normal", overflowWrap: "break-word", textAlign: "left", minWidth: 0, flexShrink: 1 }}>{c}</span>
       ))}
@@ -69,12 +69,13 @@ export function NextPill({ label = "Next" }) {
 // sand chips, state mark / menu on the right.
 export function ExerciseCardHeader({
   name, ex = {}, muscleGroup, thumb, state = null, next = false, nextLabel = "Next",
-  chips = [], metaFallback = "", onVisualTap = null, right = null, visualSize = 96,
-  titleSize = 18, dimTitle = false, priority = false,
+  chips = [], metaFallback = "", onVisualTap = null, right = null, visualSize = 80,
+  visualWidth = null, visualHeight = null,
+  titleSize = 17, dimTitle = false, priority = false,
 }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0 }}>
-      <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={visualSize} radius={16} done={state === "done"} onTap={onVisualTap} priority={priority || next} />
+    <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
+      <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={visualSize} width={visualWidth} height={visualHeight} radius={14} done={state === "done"} onTap={onVisualTap} priority={priority || next} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
           <span style={{ fontFamily: BRAND.sans, fontSize: titleSize, fontWeight: 650, letterSpacing: "-0.01em", lineHeight: 1.22, color: dimTitle ? TRAIN.muted : TRAIN.ink, minWidth: 0 }}>{name}</span>
@@ -93,9 +94,9 @@ export function ExerciseCardHeader({
 export function LoggedLayers({ rows = [] }) {
   if (!rows.length) return null;
   return (
-    <div style={{ marginTop: 10 }}>
+    <div style={{ marginTop: 8 }}>
       {rows.map((r, i) => (
-        <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: `1px solid ${TRAIN.hairline}`, fontFamily: BRAND.sans, fontSize: 13.5 }}>
+        <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: `1px solid ${TRAIN.hairline}`, fontFamily: BRAND.sans, fontSize: 13.5 }}>
           <span style={{ color: TRAIN.muted, fontWeight: 600 }}>{r.label}</span>
           <span style={{ color: TRAIN.ink, fontWeight: 650, fontVariantNumeric: "tabular-nums" }}>{r.value}</span>
         </div>

@@ -29,12 +29,17 @@ describe("youtubeVideoId", () => {
 });
 
 describe("getVideoThumb", () => {
-  it("returns hq first with mq fallback", () => {
+  it("returns mq first (true 16:9, no letterbox bars) with hq fallback", () => {
     const t = getVideoThumb(`https://youtu.be/${ID}`);
-    expect(t.thumb).toBe(`https://img.youtube.com/vi/${ID}/hqdefault.jpg`);
+    expect(t.thumb).toBe(`https://img.youtube.com/vi/${ID}/mqdefault.jpg`);
     expect(t.thumbs).toEqual([
-      `https://img.youtube.com/vi/${ID}/hqdefault.jpg`,
       `https://img.youtube.com/vi/${ID}/mqdefault.jpg`,
+      `https://img.youtube.com/vi/${ID}/hqdefault.jpg`,
+    ]);
+    expect(t.thumbsLarge).toEqual([
+      `https://img.youtube.com/vi/${ID}/maxresdefault.jpg`,
+      `https://img.youtube.com/vi/${ID}/mqdefault.jpg`,
+      `https://img.youtube.com/vi/${ID}/hqdefault.jpg`,
     ]);
     expect(t.videoId).toBe(ID);
   });
