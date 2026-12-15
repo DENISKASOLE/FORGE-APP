@@ -1,5 +1,5 @@
 import { BRAND } from "../../theme/tokens.js";
-import { TRAIN, trainChip, trainNextPill } from "./trainTheme.js";
+import { TRAIN, trainCard, trainChip, trainNextPill } from "./trainTheme.js";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { prescriptionParts } from "./trainRoadmap.js";
 
@@ -75,7 +75,7 @@ export function ExerciseCardHeader({
 }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
-      <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={visualSize} width={visualWidth} height={visualHeight} radius={14} done={state === "done"} onTap={onVisualTap} priority={priority || next} />
+      <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={visualSize} width={visualWidth} height={visualHeight} radius={14} onTap={onVisualTap} priority={priority || next} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
           <span style={{ fontFamily: BRAND.sans, fontSize: titleSize, fontWeight: 650, letterSpacing: "-0.01em", lineHeight: 1.22, color: dimTitle ? TRAIN.muted : TRAIN.ink, minWidth: 0 }}>{name}</span>
@@ -105,3 +105,39 @@ export function LoggedLayers({ rows = [] }) {
   );
 }
 
+
+// The one small exercise row (Denis, 2026-12-15): preview and logger
+// share it exactly - 56px tall, 36px thumbnail, name only, no meta,
+// no chips, no +, no NEXT, no play badge. Done greys the name and
+// shows ONE plain tick on the right; nothing on the thumbnail.
+export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, letter = null, onTap, ariaLabel = null }) {
+  return (
+    <button type="button" data-small-exercise-row="true" onClick={onTap} aria-label={ariaLabel || `Open ${name}`}
+      style={{ ...trainCard, position: "relative", width: "100%", minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "9px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
+      <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={36} radius={10} hidePlayBadge />
+      <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 15, color: done ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{letter ? `${letter} · ${name}` : name}</span>
+      {done && <span aria-label="Done" style={{ color: TRAIN.deep, fontWeight: 900, fontSize: 14, flexShrink: 0 }}>✓</span>}
+    </button>
+  );
+}
+
+// Roadmap thread: one vertical line down the middle of the small-row
+// thumbnails, connecting every exercise top to bottom, with section
+// and group pills sitting on it. Rows are opaque cards, so the line
+// shows in the gaps - the road between stops.
+export function RoadmapThread({ children }) {
+  return (
+    <div style={{ position: "relative", minWidth: 0 }}>
+      <span aria-hidden="true" data-roadmap-thread="true" style={{ position: "absolute", left: 29, top: 6, bottom: 6, width: 2, borderRadius: 2, background: TRAIN.hairline }} />
+      <div style={{ position: "relative", display: "grid", gap: 6 }}>{children}</div>
+    </div>
+  );
+}
+
+export function RoadmapPill({ label, group = false, first = false }) {
+  return (
+    <div style={{ marginTop: first ? 0 : group ? 10 : 16, marginBottom: 1 }}>
+      <span style={{ display: "inline-block", position: "relative", fontSize: 11, fontWeight: 800, color: TRAIN.deep, background: "color-mix(in srgb, var(--accent) 12%, var(--card))", borderRadius: 99, padding: "4px 10px", marginLeft: 2, fontFamily: BRAND.sans }}>{label}</span>
+    </div>
+  );
+}

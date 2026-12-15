@@ -195,7 +195,20 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Barbell Bench Press");
     expect(html).toContain("Warm-up");
     expect(html).toContain("Main");
-    expect(html).toContain("Incline Dumbbell Press + Incline Bicep Curl");
+    // Non-open superset = two small A/B rows, each its own tick.
+    expect(html).toContain("A · Incline Dumbbell Press");
+    expect(html).toContain("B · Incline Bicep Curl");
+    expect(html).not.toContain("Incline Dumbbell Press + Incline Bicep Curl");
+    // Roadmap: Main labelled once, Superset group inside it, thread.
+    expect((html.match(/>Main</g) || []).length).toBe(1);
+    expect(html).toContain(">Superset<");
+    expect(html).toContain(">Circuit x2<");
+    expect(html).toContain('data-roadmap-thread="true"');
+    // Small rows: 56px/36px, name only, no play badge, one tick right.
+    expect(html).toContain('data-small-exercise-row="true"');
+    expect(html).toContain("min-height:56px");
+    expect(html).toContain("width:36px;height:36px");
+    expect(html).not.toContain("yt-play-badge");
     expect(html).toContain("Finisher");
     expect(html).toContain("3 sets");
     expect(html).toContain("60kg");
@@ -276,7 +289,10 @@ describe("train redesign smoke", () => {
     expect(html).toContain("6 Exercises");
     expect(html).not.toContain("Week 1 of 4");
     expect(html).toContain("Warm-up");
-    expect(html).toContain("Superset");
+    expect((html.match(/>Main</g) || []).length).toBe(1);
+    expect(html).toContain(">Superset<");
+    expect(html).toContain("Finisher");
+    expect(html).toContain('data-roadmap-thread="true"');
     expect(html).toContain("A · Incline Dumbbell Press");
     expect(html).toContain('aria-label="Barbell Bench Press details"');
     // Even smaller cards: 36px thumbnail, name only, no sets meta line

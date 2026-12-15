@@ -45,16 +45,39 @@ export function prescriptionParts(ex = {}) {
   return parts;
 }
 
-// Section label for a block in the roadmap. Coach-named blocks win
-// (Warm-up / Main / Finisher / Core / Stretch); unnamed blocks derive
-// from their type so existing programs read sensibly with no migration.
-export function blockSectionLabel(block) {
-  if (!block) return "Main";
+// Roadmap sections (Denis, 2026-12-15): a workout reads Warm-up ->
+// Main -> Finisher (or the coach-named final block). Supersets and
+// circuits are GROUPS INSIDE Main, never a section of their own, so
+// legacy programs (straight, circuit, straight) show one Main pill
+// with a Circuit sub-label instead of Circuit replacing Main. A
+// circuit the coach named Finisher/Core/Stretch/Warm-up is that final
+// (or opening) section, with the circuit as its group label. No data
+// migration: this is display-layer only.
+const PHASE_NAME = /^(warm[\s-]?up|finisher|core|stretch|cool[\s-]?down|conditioning)$/i;
+export function roadmapBlockInfo(block) {
+  if (!block) return { section: "Main", group: null };
   const name = String(block.name || "").trim();
-  if (name) return name;
-  if (block.type === "superset") return "Superset";
-  if (block.type === "circuit") return `Circuit${block.rounds ? ` x${block.rounds}` : ""}`;
-  return "Main";
+  if (block.type === "superset") return { section: "Main", group: name || "Superset" };
+  if (block.type === "circuit") {
+    const circuit = `Circuit${block.rounds ? ` x${block.rounds}` : ""}`;
+    if (name && PHASE_NAME.test(name)) return { section: name, group: circuit };
+    return { section: "Main", group: name || circuit };
+  }
+  return { section: name || "Main", group: null };
+}
+export function blockSectionLabel(block) {
+  return roadmapBlockInfo(block).section;
+}
+// Merge consecutive items sharing a section into one roadmap section,
+// so Main is labelled once however many blocks it spans.
+export function mergeRoadmapSections(items) {
+  const sections = [];
+  for (const item of items || []) {
+    const last = sections[sections.length - 1];
+    if (last && last.label === item.section) last.items.push(item);
+    else sections.push({ label: item.section, items: [item] });
+  }
+  return sections;
 }
 
 export function entryDone(entry) {
