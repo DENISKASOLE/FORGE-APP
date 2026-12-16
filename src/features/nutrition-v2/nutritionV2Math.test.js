@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   itemMacros, mealTotals, dayTotals, planForDate, planVersionForDate, resolvePlanDayNum, dayOfWeekISO, publishPlan, nextDraftFrom,
   mealStatus, unplannedEntries, loggedDayTotals, dayAdherence, mergeLegacyMacroLog, addDaysISO,
-  mealOutcomeFor, dayOnPlanTally, last7DaysOnPlan, nextMondayISO, weeklyCheckinSuggestion,
+  mealOutcomeFor, dayOnPlanTally, last7DaysOnPlan, currentWeekOnPlan, nextMondayISO, weeklyCheckinSuggestion,
   weekDatesEnding, weeklyProgress, weeklyInsights, recentAlertSignals, suggestSavedMealsFromHistory, attentionFlagFor,
 } from "./nutritionV2Math.js";
 import { foodRefFromRow, newPlanItem, newPlanMeal, newPlanVersion, newLogEntry, normalizeFoodRow, cloneVersionWithNewIds, validatePlanVersion } from "./nutritionV2Model.js";
@@ -199,6 +199,55 @@ describe("last7DaysOnPlan - the Today/My week shared streak + on-plan %", () => 
     expect(mon.protein).toBe(50);
     const blank = result.days.find((d) => d.date === "2026-10-08");
     expect(blank.meals).toEqual([{ key: "breakfast", name: "Breakfast", outcome: "missed" }, { key: "lunch", name: "Lunch", outcome: "missed" }]);
+  });
+});
+
+describe("currentWeekOnPlan - My week is Mon-Sun, not rolling last 7 (Denis 2026-12-16)", () => {
+  const plan = { ...newPlanVersion({ version: 1, from: "2026-12-01", targets: { kcal: 1785, protein: 155, carbs: 145, fat: 65 } }), status: "published" };
+  plan.meals = [newPlanMeal("breakfast"), newPlanMeal("lunch"), newPlanMeal("snack"), newPlanMeal("dinner")];
+  const today = "2026-12-16"; // Wednesday; week is Mon 14 - Sun 20 Dec
+  const entry = (meal, source, protein, kcal) => ({ meal, source, macros: { kcal, protein, carbs: 0, fat: 0 } });
+  const logs = {
+    // Last week must not leak in, however well it was logged.
+    "2026-12-11": [entry("breakfast", "confirm", 200, 2000)],
+    "2026-12-14": [entry("breakfast", "confirm", 60, 600), entry("lunch", "confirm", 50, 500), entry("dinner", "confirm", 43, 400)],
+    "2026-12-15": [entry("breakfast", "confirm", 60, 600), entry("lunch", "sub", 55, 550), entry("dinner", "confirm", 44, 410)],
+    "2026-12-16": [entry("breakfast", "confirm", 44, 580)],
+  };
+
+  it("days are Monday to Sunday of the current week, future quiet and uncounted", () => {
+    const r = currentWeekOnPlan([plan], logs, {}, today);
+    expect(r.days.map((d) => d.date)).toEqual(["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
+    expect(r.days[3].meals.every((m) => m.outcome === "future")).toBe(true);
+    // Elapsed only: Mon 3/4 + Tue 3/4 + Wed 1/4.
+    expect(r.onPlanCount).toBe(7);
+    expect(r.totalCount).toBe(12);
+    expect(r.onPlanPct).toBeCloseTo(7 / 12);
+  });
+
+  it("streak and averages cover elapsed logged days this week only", () => {
+    const r = currentWeekOnPlan([plan], logs, {}, today);
+    expect(r.streak).toBe(3);
+    expect(r.loggedCount).toBe(3);
+    expect(r.avg.protein).toBeCloseTo((153 + 159 + 44) / 3);
+    expect(r.avg.kcal).toBeCloseTo((1500 + 1560 + 580) / 3);
+    expect(r.avgTarget.protein).toBe(155);
+  });
+
+  it("today not logged yet does not break the streak; a blank past day does", () => {
+    const noToday = { ...logs };
+    delete noToday["2026-12-16"];
+    expect(currentWeekOnPlan([plan], noToday, {}, today).streak).toBe(2);
+    const blankTue = { "2026-12-14": logs["2026-12-14"], "2026-12-16": logs["2026-12-16"] };
+    expect(currentWeekOnPlan([plan], blankTue, {}, today).streak).toBe(1);
+  });
+
+  it("Monday starts a fresh week: last week's meals vanish from the count", () => {
+    const r = currentWeekOnPlan([plan], logs, {}, "2026-12-21");
+    expect(r.monday).toBe("2026-12-21");
+    expect(r.totalCount).toBe(4); // Monday's 4 meals only, all unlogged
+    expect(r.onPlanCount).toBe(0);
+    expect(r.streak).toBe(0);
   });
 });
 
