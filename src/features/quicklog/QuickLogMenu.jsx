@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
-import { Sheet } from "../../components/ui/Sheet.jsx";
+import { Sheet, SHEET_ABOVE_DOCK } from "../../components/ui/Sheet.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { SLEEP_HOURS, WATER_LITERS } from "../../lib/constants.js";
 import { FoodSearchSheet, BarcodeSheet } from "./FoodQuickLog.jsx";
@@ -24,7 +24,7 @@ function StepsSheet({ client, updateClient, onClose }) {
   const n = parseInt(v, 10) || 0;
   async function save() { await saveHabit(client, updateClient, "steps", String(n)); showToast("Steps saved.", "success"); onClose(); }
   return (
-    <Sheet title="Steps today" onClose={onClose}>
+    <Sheet title="Steps today" onClose={onClose} bottomOffset={SHEET_ABOVE_DOCK}>
       <input value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="0" aria-label="Steps today"
         style={{ width: "100%", border: "none", background: "transparent", color: BRAND.text, textAlign: "center", fontFamily: BRAND.display, fontSize: 52, fontWeight: 600, outline: "none", padding: "8px 0" }} />
       <div style={{ display: "flex", gap: 8, margin: "10px 0 12px" }}>
@@ -38,7 +38,7 @@ function ChoiceSheet({ title, field, options, suffix, client, updateClient, onCl
   const [v, setV] = useState(String(todaysHabits(client)[field] || ""));
   async function save() { await saveHabit(client, updateClient, field, v); showToast(`${title.split(" ")[0]} saved.`, "success"); onClose(); }
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} onClose={onClose} bottomOffset={SHEET_ABOVE_DOCK}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
         {options.filter(Boolean).map((o) => <button key={o} onClick={() => setV(o)} aria-pressed={v === o} style={chip(v === o)}>{o}{suffix}</button>)}
       </div>
@@ -67,7 +67,7 @@ function MeasureSheet({ client, updateClient, onClose }) {
     </label>
   );
   return (
-    <Sheet title="Weight & measurements" onClose={onClose}>
+    <Sheet title="Weight & measurements" onClose={onClose} bottomOffset={SHEET_ABOVE_DOCK}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {field("weight", "Weight", "kg", true)}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{MEASURE_FIELDS.map(([k, l, u]) => field(k, l, u))}</div>

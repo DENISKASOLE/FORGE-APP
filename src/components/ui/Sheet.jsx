@@ -1,23 +1,43 @@
+import { createPortal } from "react-dom";
 import { T } from "../../theme/tokens.js";
 import { CloseButton } from "./BubbleButton.jsx";
 
-export function Sheet({ title, onClose, children, maxWidth = 520 }) {
-  return (
+// Client bottom nav / Progress dock footprint: sheets opened from the
+// client app sit above it instead of sliding under it.
+export const SHEET_ABOVE_DOCK = "calc(92px + env(safe-area-inset-bottom, 0px))";
+
+// Bottom sheet. Portal to <body>: the client shell wraps every tab in
+// an entrance animation (fx-fade/fx-push), and a transformed ancestor
+// becomes the containing block for position:fixed - the scrim then
+// spans the whole tall page instead of the viewport, so the sheet
+// anchored to the bottom of the page content and Denis had to scroll
+// down through a blank dark screen to reach the Habits loggers
+// (2026-12-16). Same fix as FixedActionBar / ProgressDock.
+// `bottomOffset` lifts the sheet above chrome that stays visible
+// (client dock); the sheet hugs its content and caps at the space
+// left above that chrome, title/numbers/Save visible on open.
+export function Sheet({ title, onClose, children, maxWidth = 520, bottomOffset = "0px" }) {
+  const sheet = (
     <div
       onClick={onClose}
       className="fx-scrim"
+      data-sheet-scrim="true"
       style={{
         position: "fixed", inset: 0, background: "var(--scrim)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", zIndex: 1000,
         display: "flex", alignItems: "flex-end", justifyContent: "center",
+        boxSizing: "border-box",
+        padding: `calc(12px + env(safe-area-inset-top, 0px)) 0 ${bottomOffset}`,
       }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="glass fx-sheet"
+        data-sheet="true"
         style={{
-          width: "100%", maxWidth, maxHeight: "88dvh", overflow: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
+          width: "100%", maxWidth, maxHeight: "100%", overflow: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
           borderBottom: "none",
-          borderRadius: "var(--radius-hero) var(--radius-hero) 0 0", padding: "10px 18px calc(24px + env(safe-area-inset-bottom))",
+          borderRadius: "var(--radius-hero) var(--radius-hero) 0 0",
+          padding: bottomOffset === "0px" ? "10px 18px calc(18px + env(safe-area-inset-bottom, 0px))" : "10px 18px 18px",
           // Overrides .glass's translucent fill. A sheet is a form, not a
           // floating card - the page showing through it was making every
           // label and placeholder compete with whatever was behind it.
@@ -37,4 +57,8 @@ export function Sheet({ title, onClose, children, maxWidth = 520 }) {
       </div>
     </div>
   );
+  // Server/test renders have no document; render inline there so the
+  // sheet still exists in markup.
+  if (typeof document === "undefined") return sheet;
+  return createPortal(sheet, document.body);
 }
