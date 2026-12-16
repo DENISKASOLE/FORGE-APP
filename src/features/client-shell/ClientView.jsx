@@ -64,7 +64,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const [quickView, setQuickView] = useState(null);
   // Native navigation feel (client side): swipe from the left edge to go
   // back from a sub-screen, and each tab remembers where you scrolled to.
-  const backTarget = isCoach ? null : ["payments", "profile", "ai_coach", "sessions"].includes(tab) ? "me_hub" : tab === "me_hub" ? "home" : null;
+  const backTarget = isCoach ? null : ["payments", "profile", "ai_coach", "sessions"].includes(tab) ? "me_hub" : null;
   const swipeRef = useEdgeSwipeBack(() => backTarget && setTab(backTarget), !!backTarget);
   useTabScrollMemory(tab, MAIN_TABS);
   const isMobile = useIsMobile(520);
@@ -177,11 +177,11 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     );
   }
 
-  // ---- CLIENT: bottom nav (Home / Nutrition / Train / Me) with hub screens, full-bleed content, no top bar ----
-  // "Me" is reached from the photo top-right (Nov 2026), so Me itself goes
-  // back to Home and its sub-screens go back to Me.
-  const parentHub = ["payments", "profile", "ai_coach", "sessions"].includes(tab) ? "me_hub" : tab === "me_hub" ? "home" : null;
-  const parentHubLabel = tab === "me_hub" ? "Home" : "Me";
+  // ---- CLIENT: bottom nav (Home / Train / Fuel / Progress / Me), full-bleed
+  // content, no top bar. Main tabs have no Back button (the bottom bar is
+  // the navigation); only sub-screens opened from Me go back to Me.
+  const parentHub = ["payments", "profile", "ai_coach", "sessions"].includes(tab) ? "me_hub" : null;
+  const parentHubLabel = "Me";
   const unreadMessages = (client.messages || []).filter((m) => m.from === "coach" && !m.read).length;
   // Photo top-right on every main screen except Home (which has its own in
   // the greeting) and the Me screens themselves.
