@@ -4,7 +4,8 @@ import { fetchScreeningRecord } from "./data.js";
 import { getSignedScreeningUrl } from "./storage.js";
 import { buildScreeningPdf } from "./pdf.js";
 import { ScreeningForm } from "./ScreeningForm.jsx";
-import { screeningPdfPlan, extractSignaturePngBytes } from "./signatureExtract.js";
+import { openScreeningPdf } from "./openScreeningPdf.js";
+import { showToast } from "../../components/ui/Toast.jsx";
 
 // PAR-Q in Client profile, below everything else (Denis, 2026-12-16):
 // signed date, SIGNED badge, and the signed copy. The PDF is built on
@@ -29,49 +30,20 @@ export function HealthScreeningSection({ client, isCoach, updateClient }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client.id]);
 
-  async function openPdf() {
-    if (!screening) return;
+  function openPdf() {
+    if (!screening || opening) return;
+    // openScreeningPdf opens a blank tab synchronously, still inside
+    // this tap, then navigates it once the PDF is ready. Opening only
+    // after the async fetch/extract/build lost the gesture on iOS and
+    // the popup was blocked (Opening… then nothing).
+    const task = openScreeningPdf({
+      screening,
+      getSignedUrl: getSignedScreeningUrl,
+      buildPdf: buildScreeningPdf,
+      onError: () => showToast("Couldn't open your signed PAR-Q. Please try again.", "error"),
+    });
     setOpening(true);
-    try {
-      const plan = screeningPdfPlan(screening);
-      let signaturePngBytes = screening.signature_data_url
-        ? Uint8Array.from(atob(screening.signature_data_url.split(",")[1] || ""), (c) => c.charCodeAt(0))
-        : null;
-      if (plan === "stored" || plan === "extract-or-stored") {
-        const url = await getSignedScreeningUrl(screening.pdf_path);
-        if (!url) return;
-        if (plan === "stored") {
-          window.open(url, "_blank", "noopener,noreferrer");
-          return;
-        }
-        // Old record: answers on the row, signature only inside the
-        // stored PDF. Recover it for the redesigned copy; any failure
-        // opens the stored signed PDF - never a signature-less copy.
-        try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error("stored pdf fetch failed");
-          signaturePngBytes = await extractSignaturePngBytes(new Uint8Array(await res.arrayBuffer()));
-        } catch {
-          signaturePngBytes = null;
-        }
-        if (!signaturePngBytes) {
-          window.open(url, "_blank", "noopener,noreferrer");
-          return;
-        }
-      }
-      const blob = await buildScreeningPdf({
-        signedName: screening.signed_name,
-        signaturePngBytes,
-        screeningVersion: screening.screening_version,
-        signedAt: screening.signed_at,
-        answers: screening.answers,
-        needsClearance: screening.needs_clearance,
-        consents: screening.consents,
-      });
-      window.open(URL.createObjectURL(blob), "_blank", "noopener,noreferrer");
-    } finally {
-      setOpening(false);
-    }
+    task.finally(() => setOpening(false));
   }
 
   function onScreened(record) {
