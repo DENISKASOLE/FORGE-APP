@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
-import { Sheet } from "../../components/ui/Sheet.jsx";
+import { Sheet, SHEET_ABOVE_DOCK } from "../../components/ui/Sheet.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { useFatSecretResults, getFoodServings, lookupBarcode } from "../../lib/fatsecret.js";
 import { mealChoices, foodEntry, addFoodEntry } from "./quickLogData.js";
@@ -93,7 +93,7 @@ export function FoodSearchSheet({ client, updateClient, onClose, mealKey, dateIS
   const [food, setFood] = useState(null);
   const { results, loading } = useFatSecretResults(q);
   return (
-    <Sheet title={food ? "Add food" : "Log food"} onClose={onClose}>
+    <Sheet title={food ? "Add food" : "Log food"} onClose={onClose} bottomOffset={SHEET_ABOVE_DOCK}>
       {food ? <ServingStep client={client} updateClient={updateClient} food={food} onDone={onClose} onBack={() => setFood(null)} mealKey={mealKey} dateISO={dateISO} /> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: 320 }}>
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search foods, e.g. banana, Greek yogurt" style={inputS} aria-label="Search foods" />
@@ -159,11 +159,11 @@ export function BarcodeSheet({ client, updateClient, onClose, onSearchInstead, m
   }, [food, attempt]);
 
   if (food) {
-    return <Sheet title="Add food" onClose={onClose}><ServingStep client={client} updateClient={updateClient} food={food} onDone={onClose} mealKey={mealKey} dateISO={dateISO} onBack={() => { setFood(null); busyRef.current = false; setStatus("starting"); }} /></Sheet>;
+    return <Sheet title="Add food" onClose={onClose} bottomOffset={SHEET_ABOVE_DOCK}><ServingStep client={client} updateClient={updateClient} food={food} onDone={onClose} mealKey={mealKey} dateISO={dateISO} onBack={() => { setFood(null); busyRef.current = false; setStatus("starting"); }} /></Sheet>;
   }
   const msg = { starting: "Starting camera…", scanning: "Point the camera at the barcode.", looking: "Looking it up…", notfound: "Barcode not found. Try again, type the number, or search by name.", nocamera: "Camera not available. Type the barcode number below or search by name." }[status];
   return (
-    <Sheet title="Scan barcode" onClose={onClose}>
+    <Sheet title="Scan barcode" onClose={onClose} bottomOffset={SHEET_ABOVE_DOCK}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ position: "relative", width: "100%", aspectRatio: "4 / 3", borderRadius: 18, overflow: "hidden", background: "#000" }}>
           <video ref={videoRef} muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
