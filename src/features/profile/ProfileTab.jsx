@@ -140,8 +140,8 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ fontFamily: BRAND.display, fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>Client profile</div>
-
+      {/* No "Client profile" title (Denis, 2026-12-16): being here
+          already says it. Back chevron comes from the shell. */}
       <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
         <button type="button" onClick={() => fileRef.current?.click()} title="Tap to change profile picture" style={{ width: 84, height: 84, borderRadius: 28, background: currentColor, overflow: "hidden", display: "grid", placeItems: "center", color: inkOn(currentColor), fontFamily: BRAND.display, fontWeight: 700, fontSize: 24, border: `${BRAND.hairline} solid ${BRAND.line}`, cursor: "pointer", padding: 0, flexShrink: 0 }}>
           {photoUrl ? <img src={photoUrl} alt="client" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(client.name || client.avatar)}

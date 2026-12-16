@@ -4,6 +4,7 @@ import { fetchScreeningRecord } from "./data.js";
 import { getSignedScreeningUrl } from "./storage.js";
 import { buildScreeningPdf } from "./pdf.js";
 import { ScreeningForm } from "./ScreeningForm.jsx";
+import { CoachingPoliciesSheet } from "./CoachingPolicies.jsx";
 
 // PAR-Q in Client profile, below everything else (Denis, 2026-12-16):
 // signed date, SIGNED badge, and the signed copy. The PDF is built on
@@ -16,6 +17,7 @@ export function HealthScreeningSection({ client, isCoach, updateClient }) {
   const [fetchFailed, setFetchFailed] = useState(false);
   const [opening, setOpening] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [showPolicies, setShowPolicies] = useState(false);
 
   useEffect(() => {
     if (client.healthScreening) return;
@@ -32,7 +34,10 @@ export function HealthScreeningSection({ client, isCoach, updateClient }) {
     if (!screening) return;
     setOpening(true);
     try {
-      if (screening.pdf_path) {
+      // Old stored PDFs regenerate in the new design when the record
+      // still carries its answers; only a record without them falls
+      // back to the stored file.
+      if (screening.pdf_path && !screening.answers) {
         const url = await getSignedScreeningUrl(screening.pdf_path);
         if (url) window.open(url, "_blank", "noopener,noreferrer");
         return;
@@ -96,7 +101,22 @@ export function HealthScreeningSection({ client, isCoach, updateClient }) {
             Complete PAR-Q
           </button>
         ) : null}
+        <button
+          onClick={() => setShowPolicies(true)}
+          style={{
+            width: "100%", marginTop: 14, paddingTop: 14, background: "none", border: "none",
+            borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, cursor: "pointer", textAlign: "left",
+            display: "flex", alignItems: "center", gap: 12, fontFamily: BRAND.sans,
+          }}
+        >
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: BRAND.text }}>Coaching policies</span>
+            <span style={{ display: "block", fontSize: 12, fontWeight: 500, color: BRAND.muted, marginTop: 2 }}>Cancellation, expiry, payments, pauses</span>
+          </span>
+          <span style={{ color: BRAND.dim, fontSize: 17, lineHeight: 1 }}>›</span>
+        </button>
       </div>
+      {showPolicies && <CoachingPoliciesSheet isCoach={isCoach} onClose={() => setShowPolicies(false)} />}
       {signing && <ScreeningForm client={client} onScreened={onScreened} />}
     </div>
   );
