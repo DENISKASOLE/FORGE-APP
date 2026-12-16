@@ -18,9 +18,11 @@ const client = {
 describe("ProfileTab", () => {
   it("grouped Profile, Coaching, Contact, then PAR-Q below, no goal chips on top", () => {
     const html = renderToString(<ProfileTab client={client} updateClient={() => {}} isCoach={false} />);
-    for (const label of ["Profile", "Name", "Sex", "Male", "Height", "180 cm", "Date of birth", "Coaching", "Goal", "Muscle Gain + General Fitness", "Training experience", "Injuries / limitations", "Food allergies", "Contact", "Phone", "Emergency contact", "Health screening", "PAR-Q", "Signed 29 Aug 2026", "SIGNED ✓", "View signed copy (PDF)", "Coaching policies", "Cancellation, expiry, payments, pauses"]) {
+    for (const label of ["Profile", "Name", "Sex", "Male", "Height", "180 cm", "Date of birth", "Coaching", "Goal", "Muscle Gain + General Fitness", "Training experience", "Injuries / limitations", "Food allergies", "Contact", "Phone", "Emergency contact", "Health screening", "PAR-Q", "Signed 29 Aug 2026", "SIGNED ✓", "View signed copy (PDF)"]) {
       expect(html).toContain(label);
     }
+    // Coaching policies moved to Settings (Denis, 2026-12-16); PAR-Q stays.
+    expect(html).not.toContain("Coaching policies");
     // No repetitive "Client profile" title inside the profile.
     expect(html).not.toContain("Client profile");
     // PAR-Q sits below the profile sections, never above them.

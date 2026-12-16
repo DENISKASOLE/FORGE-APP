@@ -1,5 +1,5 @@
-// Coaching policies (Denis approved 2026-12-16), shown alongside the
-// PAR-Q in the profile Health screening section.
+// Coaching policies (Denis approved 2026-12-16), shown in Settings
+// (Me) as their own row; the PAR-Q stays in the profile.
 export const COACHING_POLICIES = [
   { title: "Cancellation", body: "10 hours notice to reschedule. Less than 10 hours, session counts as used." },
   { title: "Late arrival", body: "Session ends at scheduled time. 15+ minutes late counts as missed." },
