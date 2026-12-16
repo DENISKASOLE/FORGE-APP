@@ -29,8 +29,8 @@ export function NotificationBell({ client, goTo }) {
 
   return (
     <>
-      <button type="button" onClick={toggle} aria-label={unseen ? `Notifications, ${unseen} new` : "Notifications"}
-        style={{ position: "relative", width: 42, height: 42, borderRadius: "50%", border: "1px solid var(--line-strong)", background: "var(--card)", color: "var(--ink)", display: "grid", placeItems: "center", cursor: "pointer", padding: 0 }}>
+      <button type="button" className="liquid-glass" onClick={toggle} aria-label={unseen ? `Notifications, ${unseen} new` : "Notifications"}
+        style={{ position: "relative", width: 44, height: 44, borderRadius: "50%", color: "var(--ink)", display: "grid", placeItems: "center", cursor: "pointer", padding: 0 }}>
         <BellIcon />
         {unseen > 0 && (
           <span style={{ position: "absolute", top: -3, right: -3, minWidth: 18, height: 18, padding: "0 4px", boxSizing: "border-box", borderRadius: 999, background: "var(--red)", color: "#fff", fontSize: 10, fontWeight: 700, display: "grid", placeItems: "center", border: "2px solid var(--page)" }}>{unseen > 9 ? "9+" : unseen}</span>
@@ -38,7 +38,7 @@ export function NotificationBell({ client, goTo }) {
       </button>
       {open && (
         <div onClick={() => setOpen(false)} className="fx-scrim" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.35)" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 64px)", left: 12, right: 12, maxWidth: 420, margin: "0 auto", background: "var(--card)", border: "1px solid var(--line-strong)", borderRadius: 22, boxShadow: "0 18px 50px rgba(0,0,0,.25)", overflow: "hidden", fontFamily: "var(--sans)", color: "var(--ink)" }}>
+          <div onClick={(e) => e.stopPropagation()} className="liquid-glass-strong" style={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 64px)", left: 12, right: 12, maxWidth: 420, margin: "0 auto", borderRadius: 22, overflow: "hidden", fontFamily: "var(--sans)", color: "var(--ink)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 18px 10px" }}>
               <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-.01em" }}>Notifications</div>
               <CloseButton onClick={() => setOpen(false)} />

@@ -402,16 +402,19 @@ const PROGRESS_TABS = [["trends", "Trends"], ["photos", "Photos"], ["checkins", 
 // with the scroll. Same footprint as ClientBottomNav (64px capsule,
 // safe-area) so shell content padding and the check-in flow's pinned
 // Next/Send bar (offset 88px, above the dock) keep clearing it.
-// Selected option is a solid teal pill, the rest plain text.
+// Liquid glass capsule (Denis, 2026-12-16) with ONE teal bubble that
+// slides between the four options, iPhone-style.
 export function ProgressDock({ sub, setSub }) {
+  const activeIndex = Math.max(0, PROGRESS_TABS.findIndex(([k]) => k === sub));
   const dock = (
     <nav aria-label="Progress" data-progress-dock="true" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", alignItems: "center", padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none", fontFamily: BRAND.sans }}>
-      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box" }}>
+      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box", "--seg-index": activeIndex, "--seg-count": PROGRESS_TABS.length }}>
+        <div aria-hidden="true" data-dock-bubble="true" className="liquid-dock-bubble liquid-teal" />
         {PROGRESS_TABS.map(([k, l]) => {
           const active = sub === k;
           return (
             <button key={k} type="button" onClick={() => setSub(k)} aria-current={active ? "page" : undefined}
-              style={{ flex: 1, minWidth: 0, border: "none", borderRadius: 999, cursor: "pointer", padding: "0 2px", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: active ? "var(--accent)" : "transparent", color: active ? "#FFFFFF" : BRAND.muted, transition: "background .2s ease, color .2s ease" }}>
+              style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, border: "none", borderRadius: 999, cursor: "pointer", padding: "0 2px", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "transparent", color: active ? "#FFFFFF" : BRAND.muted, transition: "color .2s ease" }}>
               {l}
             </button>
           );

@@ -29,8 +29,10 @@ function iconFor(item) {
 function linkStyle(active) {
   return {
     display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
-    padding: "10px 12px", borderRadius: BRAND.radiusControl, border: "none", cursor: "pointer",
-    background: active ? "var(--accent)" : "transparent",
+    padding: "10px 12px", borderRadius: 999, cursor: "pointer",
+    // Active item is a liquid-glass teal bubble (className below);
+    // inactive stays plain so only the bubble floats.
+    background: "transparent", border: "1px solid transparent",
     color: active ? "#fff" : BRAND.muted,
     fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: active ? 700 : 600,
     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
@@ -56,20 +58,20 @@ export function CoachSidebarShell({ children }) {
     <div style={{ display: "flex", minHeight: "100dvh", width: "100%" }}>
       <nav style={{
         width: 228, flexShrink: 0, position: "sticky", top: 0, alignSelf: "flex-start", height: "100dvh",
-        overflowY: "auto", background: "var(--card-soft)", borderRight: `${BRAND.hairline} solid ${BRAND.line}`, padding: "18px 12px",
+        overflowY: "auto", background: "var(--liquid-bg-strong)", backdropFilter: "blur(18px) saturate(1.6)", WebkitBackdropFilter: "blur(18px) saturate(1.6)", borderRight: `${BRAND.hairline} solid ${BRAND.line}`, padding: "18px 12px",
         display: "flex", flexDirection: "column", gap: 2, boxSizing: "border-box",
       }}>
         {/* No brand lockup here - CoachDashboard's/ClientView's own sticky
             header already shows "Forge", duplicating it would look sloppy. */}
         {COACH_NAV.filter((item) => item.key !== "tools").map((item) => (
-          <button key={item.key} onClick={() => navigate(hrefFor(item.key))} style={linkStyle(activeKey === item.key)}>
+          <button key={item.key} onClick={() => navigate(hrefFor(item.key))} className={activeKey === item.key ? "liquid-teal" : undefined} style={linkStyle(activeKey === item.key)}>
             <span style={{ display: "grid", placeItems: "center", width: 17, height: 17, flexShrink: 0, color: activeKey === item.key ? "var(--gold)" : BRAND.dim }}>{iconFor(item)}</span>
             {item.label}
           </button>
         ))}
         <div style={{ marginTop: 16, padding: "0 10px 6px", fontSize: 11.5, fontWeight: 700, color: BRAND.dim }}>Tools</div>
         {TOOLS.map((item) => (
-          <button key={item.key} onClick={() => navigate(hrefFor(item.key))} style={linkStyle(activeKey === item.key)}>
+          <button key={item.key} onClick={() => navigate(hrefFor(item.key))} className={activeKey === item.key ? "liquid-teal" : undefined} style={linkStyle(activeKey === item.key)}>
             <span style={{ display: "grid", placeItems: "center", width: 17, height: 17, flexShrink: 0, color: activeKey === item.key ? "#fff" : BRAND.dim }}>{iconFor(item)}</span>
             {item.name}
           </button>

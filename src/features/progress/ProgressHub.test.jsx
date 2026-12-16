@@ -24,10 +24,14 @@ describe("progress dock", () => {
     }
     expect(html).not.toContain("Home");
     expect((html.match(/<button/g) || []).length).toBe(4);
-    // Selected = solid teal pill + aria-current; others plain.
+    // Selected = ONE sliding liquid-teal bubble + aria-current;
+    // buttons themselves stay transparent so the bubble travels.
     expect(html).toContain('aria-current="page"');
-    expect(html).toContain("background:var(--accent)");
-    expect((html.match(/background:transparent/g) || []).length).toBe(3);
+    expect(html).toContain('data-dock-bubble="true"');
+    expect(html).toContain("liquid-dock-bubble liquid-teal");
+    expect(html).toContain("--seg-index:0");
+    expect(html).toContain("--seg-count:4");
+    expect((html.match(/background:transparent/g) || []).length).toBe(4);
     // Safe-area aware, same footprint as the main bottom nav.
     expect(html).toContain("env(safe-area-inset-bottom)");
     expect(html).toContain("height:64px");

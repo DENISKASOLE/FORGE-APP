@@ -154,7 +154,7 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0 }) {
     <nav aria-label="Main" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", alignItems: "center", gap: 10, padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none" }}>
       <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto" }}>
         {activeIndex >= 0 && (
-          <div aria-hidden="true" className="glass-dock-pill" style={{ position: "absolute", top: 5, bottom: 5, left: `calc(5px + ${activeIndex} * (100% - 10px) / ${tabs.length})`, width: `calc((100% - 10px) / ${tabs.length})`, borderRadius: 999, transition: "left .32s cubic-bezier(.3,1.3,.5,1)" }} />
+          <div aria-hidden="true" data-nav-bubble="true" className="glass-dock-pill liquid-dock-bubble" style={{ "--seg-index": activeIndex, "--seg-count": tabs.length }} />
         )}
         {tabs.map((item, i) => {
           const active = i === activeIndex;

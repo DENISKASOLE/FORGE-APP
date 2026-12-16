@@ -1186,6 +1186,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
           <SectionCard title="Activity" sub={`${monthLabel(month)} · ${activityRows.length} shown`}>
             <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
               <input
+                className="liquid-search"
                 value={activityQuery}
                 onChange={(e) => setActivityQuery(e.target.value)}
                 placeholder="Search client, category, note..."
@@ -1250,13 +1251,13 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
 
       <button
         type="button"
+        className="liquid-teal"
         aria-label="Log payment or expense"
         onClick={() => openLog(tab === "personal" ? "expense" : "income", tab === "personal" ? "personal" : "business")}
         style={{
           position: "fixed", right: 18, bottom: "calc(96px + env(safe-area-inset-bottom, 0px))", width: 52, height: 52, borderRadius: "50%",
-          background: "var(--ink)", color: "var(--page)", border: "none", fontSize: 26, lineHeight: 1,
+          color: "#FFFFFF", fontSize: 26, lineHeight: 1,
           display: "grid", placeItems: "center", cursor: "pointer", zIndex: 95,
-          boxShadow: "0 10px 24px rgba(21,35,33,.28)",
         }}
       >
         +

@@ -41,9 +41,8 @@ export function SyncPill() {
   }[show];
   return (
     <div style={{ position: "fixed", top: "calc(env(safe-area-inset-top) + 8px)", left: 0, right: 0, zIndex: 1500, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
-      <div role="status" aria-live="polite" onClick={show === "failed" ? () => flush() : undefined} className="fx-pop"
+      <div role="status" aria-live="polite" onClick={show === "failed" ? () => flush() : undefined} className="fx-pop liquid-glass-strong"
         style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: 999,
-          background: "var(--sheet)", border: "1px solid var(--line-strong)", boxShadow: "0 4px 14px rgba(0,0,0,.10)",
           color: "var(--ink)", fontFamily: "var(--sans)", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
           pointerEvents: show === "failed" ? "auto" : "none", cursor: show === "failed" ? "pointer" : "default" }}>
         <span style={{ width: 8, height: 8, borderRadius: "50%", background: cfg.dot, flexShrink: 0 }} />

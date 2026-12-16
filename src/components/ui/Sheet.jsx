@@ -31,7 +31,7 @@ export function Sheet({ title, onClose, children, maxWidth = 520, bottomOffset =
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="glass fx-sheet"
+        className="glass fx-sheet liquid-sheet-edge"
         data-sheet="true"
         style={{
           width: "100%", maxWidth, maxHeight: "100%", overflow: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
