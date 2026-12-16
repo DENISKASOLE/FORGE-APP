@@ -62,8 +62,8 @@ export function FuelPlanView({ plans, dateISO, todayISO, coach = false, clientNa
       <PlanDownloadButtons plan={version} clientName={clientName} />
 
       {/* Calendar */}
-      <div style={{ background: FUEL.card, border: "1px solid var(--line-strong)", borderRadius: 20, padding: "12px 10px 12px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px 10px" }}>
+      <div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px 6px" }}>
           <button onClick={() => pick(addDaysISO(sel, -7))} aria-label="Previous week" style={arrow}>{chev("left")}</button>
           <div style={{ fontSize: 15, fontWeight: 600 }}>{monthLabel}</div>
           <button onClick={() => pick(addDaysISO(sel, 7))} aria-label="Next week" style={arrow}>{chev("right")}</button>
