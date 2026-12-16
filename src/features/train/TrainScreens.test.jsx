@@ -95,7 +95,7 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("Barbell Bench Press");
     expect(html).not.toContain("Sessions this week");
     expect(html).not.toContain("Your program");
-    expect(html).toContain('data-ring-state="scheduled"');
+    expect(html).toContain('data-day-state="scheduled"');
   });
   it("scopes Resume/Missed/Done to the viewed week only, no carry-over", () => {
     const program = sampleProgram();
@@ -470,7 +470,7 @@ describe("train redesign smoke", () => {
   });
 });
 
-describe("calendar rings + week/month (Denis, 2026-12-16)", () => {
+describe("calendar squares + week/month (Denis, 2026-12-16)", () => {
   it("train ring states", () => {
     const t = isoDate(new Date());
     expect(trainRingState({ isRest: true, dateISO: t }, t)).toBe("rest");
@@ -490,13 +490,13 @@ describe("calendar rings + week/month (Denis, 2026-12-16)", () => {
     expect(html).not.toContain("Your program");
     expect(html).toContain('data-testid="calendar-strip"');
   });
-  it("month view: rings + weeks selector lives there", () => {
+  it("month view: squares + weeks selector lives there", () => {
     const program = sampleProgram();
     const days = buildProgramDays(program, emptyTrainingLogs());
     const html = renderToString(<ProgramMonthView days={days} cursor={new Date()} setCursor={() => {}} onOpen={() => {}} program={program} weekNum={1} setWeekNum={() => {}} onPickWeek={() => {}} />);
     expect(html).toContain("Your program");
     expect(html).toMatch(/Week.*1/);
-    expect(html).toContain("data-ring-state=");
+    expect(html).toContain("data-day-state=");
     expect(html).not.toContain("Scheduled days show");
   });
 });

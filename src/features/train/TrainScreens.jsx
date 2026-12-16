@@ -10,7 +10,7 @@ import { modalBackdrop } from "../../components/ui/modal.js";
 import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
 import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { FixedTopBar } from "../../components/ui/FixedTopBar.jsx";
-import { CalendarStrip, DayRing } from "../../components/ui/CalendarStrip.jsx";
+import { CalendarStrip, DaySquare } from "../../components/ui/CalendarStrip.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { SupersetLogger } from "./SupersetLogger.jsx";
@@ -1562,8 +1562,8 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = nu
             return (
               <button key={i} disabled={!day} onClick={() => day && onOpen(day)}
                 aria-label={day ? `${date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${day.isRest ? ", rest day" : `, ${day.workout.name}`}${day.state === "completed" ? ", done" : day.session?.status === "in_progress" ? ", started, needs resume" : day.state === "missed" ? ", missed" : ""}${isToday ? ", today" : ""}` : undefined}
-                style={{ minHeight: 52, minWidth: 0, boxSizing: "border-box", background: isToday ? "color-mix(in srgb, var(--accent) 9%, transparent)" : "transparent", boxShadow: isToday ? "inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent)" : "none", border: "none", borderRadius: 16, padding: "5px 1px", display: "flex", alignItems: "center", justifyContent: "center", opacity: inMonth ? 1 : 0.35, cursor: day ? "pointer" : "default", fontFamily: BRAND.sans }}>
-                <DayRing num={date.getDate()} state={state} size={38} />
+                style={{ minHeight: 52, minWidth: 0, boxSizing: "border-box", background: "transparent", border: "none", borderRadius: 16, padding: "5px 1px", display: "flex", alignItems: "center", justifyContent: "center", opacity: inMonth ? 1 : 0.35, cursor: day ? "pointer" : "default", fontFamily: BRAND.sans }}>
+                <DaySquare num={date.getDate()} state={state} size={38} today={isToday} />
               </button>
             );
           })}
