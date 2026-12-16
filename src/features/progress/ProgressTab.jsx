@@ -10,6 +10,7 @@ import { generateClientSummary, getTrainingInsight } from "../../lib/ai.js";
 import { CheckInsTab } from "../checkin/CheckInsTab.jsx";
 import { TransformPhotos } from "./TransformPhotos.jsx";
 import { BodyCompositionCard } from "./BodyComposition.jsx";
+import { ConstellationChart } from "./ConstellationChart.jsx";
 import { ProgressReportBuilder } from "../progress-report/ProgressReportBuilder.jsx";
 import { MeasurementsTab } from "./MeasurementsTab.jsx";
 import { Sheet } from "../../components/ui/Sheet.jsx";
@@ -181,47 +182,6 @@ export function recentPBsAcrossHistory(logs, limit = 5) {
   }
   return found.slice(-limit).reverse();
 }
-function VolumeTrendChart({ volumes, color = BRAND.gold }) {
-  const w = 300, h = 84, pad = 8;
-  const max = Math.max(1, ...volumes);
-  const n = volumes.length;
-  const coords = volumes.map((v, i) => {
-    const x = pad + (n > 1 ? (i / (n - 1)) * (w - pad * 2) : (w - pad * 2) / 2);
-    const y = h - pad - (v / max) * (h - pad * 2);
-    return [x, y];
-  });
-  let path = `M${coords[0][0]},${coords[0][1]}`;
-  for (let i = 1; i < coords.length; i++) {
-    const [x0, y0] = coords[i - 1];
-    const [x1, y1] = coords[i];
-    const mx = (x0 + x1) / 2;
-    path += ` C${mx.toFixed(1)},${y0.toFixed(1)} ${mx.toFixed(1)},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
-  }
-  const last = coords[coords.length - 1];
-  const areaPath = `${path} L${last[0].toFixed(1)},${h - pad} L${coords[0][0].toFixed(1)},${h - pad} Z`;
-  const gradId = "volFillGrad";
-  return (
-    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: "block", overflow: "visible" }}>
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <line x1={pad} y1={pad} x2={w - pad} y2={pad} stroke="var(--line-soft)" strokeWidth={1} />
-      <line x1={pad} y1={h / 2} x2={w - pad} y2={h / 2} stroke="var(--line-soft)" strokeWidth={1} />
-      <line x1={pad} y1={h - pad} x2={w - pad} y2={h - pad} stroke="var(--line-soft)" strokeWidth={1} />
-      <path d={areaPath} fill={`url(#${gradId})`} />
-      <path d={path} stroke={color} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      {coords.map(([x, y], i) => i === coords.length - 1 ? (
-        <g key={i}>
-          <circle cx={x} cy={y} r={7} fill={color} opacity={0.18} />
-          <circle cx={x} cy={y} r={3.5} fill={color} />
-        </g>
-      ) : <circle key={i} cx={x} cy={y} r={2.5} fill={color} opacity={0.4} />)}
-    </svg>
-  );
-}
 export function overallAdherence(program, logs) {
   if (!program?.weeks?.length) return { done: 0, total: 0, pct: 0 };
   let done = 0, total = 0;
@@ -255,6 +215,9 @@ function weeklyVolumeTrend(logs, weeksBack = 4) {
   });
   return { labels, volumes };
 }
+const sectionLabel = { fontFamily: BRAND.sans, fontSize: 10, fontWeight: 700, color: BRAND.muted, letterSpacing: "0.13em", textTransform: "uppercase" };
+const CM_FIELDS = new Set(["chest", "leftArm", "rightArm", "waist", "sternum", "stomach", "hip"]);
+
 export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }) {
   const isMobile = useIsMobile(520);
   const [showProgressReport, setShowProgressReport] = useState(false);
@@ -327,15 +290,15 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
     <BodyCompositionCard client={client} updateClient={updateClient} isCoach={isCoach} />
 
     <div>
-      <div style={{ fontFamily: BRAND.sans, fontSize: 8, fontWeight: 500, color: BRAND.muted, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 7 }}>Personal Records</div>
-      <div className="glass" style={{ padding: 14 }}>
-        {pbs.length === 0 && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13 }}>No PBs yet - complete a few sessions and they'll show up here.</div>}
+      <div style={{ ...sectionLabel, marginBottom: 7 }}>Personal records</div>
+      <div className="glass" style={{ padding: "4px 14px" }}>
+        {pbs.length === 0 && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, padding: "12px 0" }}>No PBs yet - complete a few sessions and they'll show up here.</div>}
         {pbs.slice(0, 3).map((pb, i) => (
-          <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderTop: i === 0 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
-            <span style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 11, color: BRAND.text }}>{pb.name}</span>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ fontFamily: BRAND.sans, fontWeight: 700, fontSize: 12, color: BRAND.gold }}>{pb.detail}</span>
-              <span style={{ fontFamily: BRAND.sans, fontWeight: 400, fontSize: 9, color: BRAND.green }}>↑ new</span>
+          <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 0", borderTop: i === 0 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
+            <span style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 12, color: BRAND.text, minWidth: 0 }}>{pb.name}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+              <span style={{ fontFamily: BRAND.sans, fontWeight: 800, fontSize: 12.5, color: "var(--accent)", whiteSpace: "nowrap" }}>{pb.detail}</span>
+              <span style={{ fontFamily: BRAND.sans, fontWeight: 700, fontSize: 9, color: BRAND.green, whiteSpace: "nowrap" }}>↑ new</span>
             </div>
           </div>
         ))}
@@ -344,14 +307,14 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
 
     {measurementEntries.length > 0 && (
       <div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 7 }}>
-          <div style={{ fontFamily: BRAND.sans, fontSize: 8, fontWeight: 500, color: BRAND.muted, letterSpacing: "0.14em", textTransform: "uppercase" }}>Measurements</div>
-        </div>
+        <div style={{ ...sectionLabel, marginBottom: 7 }}>Measurements</div>
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${measurementEntries.length}, minmax(0,1fr))`, gap: 8 }}>
           {measurementEntries.map(([key, label]) => (
-            <div key={key} className="glass-soft" style={{ borderRadius: 10, padding: 9, textAlign: "center" }}>
-              <div style={{ fontFamily: BRAND.sans, fontWeight: 700, fontSize: 14, color: BRAND.text }}>{client.measurements[key]}</div>
-              <div style={{ fontFamily: BRAND.sans, fontWeight: 400, fontSize: 8, color: BRAND.muted, marginTop: 3 }}>{label}</div>
+            <div key={key} className="glass" style={{ borderRadius: 16, padding: "12px 6px", textAlign: "center" }}>
+              <div style={{ fontFamily: BRAND.display, fontWeight: 800, fontSize: 20, color: BRAND.text }}>
+                {client.measurements[key]}{CM_FIELDS.has(key) && <span style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 10, color: BRAND.muted }}> cm</span>}
+              </div>
+              <div style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 10, color: BRAND.muted, marginTop: 3 }}>{label}</div>
             </div>
           ))}
         </div>
@@ -359,17 +322,20 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
     )}
 
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 7 }}>
-        <div style={{ fontFamily: BRAND.sans, fontSize: 8, fontWeight: 500, color: BRAND.muted, letterSpacing: "0.14em", textTransform: "uppercase" }}>Weekly Training Volume</div>
-        {volumeDeltaPct != null && (
-          <span style={{ fontFamily: BRAND.sans, fontWeight: 700, fontSize: 10, color: volumeDeltaPct >= 0 ? BRAND.green : BRAND.red }}>{volumeDeltaPct >= 0 ? "↑" : "↓"} {Math.abs(volumeDeltaPct)}% vs last week</span>
-        )}
-      </div>
-      <div style={{ background: "color-mix(in srgb, var(--card) 70%, transparent)", backdropFilter: "blur(16px)", border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 16, padding: "14px 14px 4px" }}>
-        <VolumeTrendChart volumes={volumeTrend.volumes} />
-        <div style={{ display: "flex", marginTop: 6, paddingBottom: 4 }}>
+      <div style={{ ...sectionLabel, marginBottom: 7 }}>Weekly volume</div>
+      <div className="glass" style={{ padding: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+          <span style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted }}>This week</span>
+          <span style={{ fontFamily: BRAND.sans, fontWeight: 800, fontSize: 14, color: "var(--accent)" }}>
+            {Math.round(volNow).toLocaleString()} kg
+            {volumeDeltaPct != null && <span style={{ fontWeight: 700, fontSize: 10, marginLeft: 7, color: volumeDeltaPct >= 0 ? BRAND.green : BRAND.red }}>{volumeDeltaPct >= 0 ? "↑" : "↓"} {Math.abs(volumeDeltaPct)}%</span>}
+          </span>
+        </div>
+        <ConstellationChart baselineZero ariaLabel="Weekly training volume"
+          points={volumeTrend.volumes.map((v, i) => ({ label: `W${i + 1}`, value: Math.round(v), display: `Week ${i + 1}: ${Math.round(v).toLocaleString()} kg` }))} />
+        <div style={{ display: "flex" }}>
           {volumeTrend.labels.map((_, i) => (
-            <div key={i} style={{ flex: 1, textAlign: i === 0 ? "left" : i === volumeTrend.labels.length - 1 ? "right" : "center", fontFamily: BRAND.sans, fontSize: 9, fontWeight: i === volumeTrend.labels.length - 1 ? 700 : 500, color: i === volumeTrend.labels.length - 1 ? BRAND.gold : BRAND.dim }}>W{i + 1}</div>
+            <div key={i} style={{ flex: 1, textAlign: i === 0 ? "left" : i === volumeTrend.labels.length - 1 ? "right" : "center", fontFamily: BRAND.sans, fontSize: 10, fontWeight: i === volumeTrend.labels.length - 1 ? 800 : 600, color: i === volumeTrend.labels.length - 1 ? "var(--accent)" : BRAND.dim }}>W{i + 1}</div>
           ))}
         </div>
       </div>
