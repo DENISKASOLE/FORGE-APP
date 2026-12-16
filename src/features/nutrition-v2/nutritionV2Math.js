@@ -191,10 +191,9 @@ export function dayOnPlanTally(planVersion, dateISO, todayISO, dateLogEntries, d
 // day-by-day grid and the coach's roster heatmap both need (brief: "the
 // same states and legend as the client week grid"), so both screens
 // read it from this one call instead of re-deriving it twice.
-export function last7DaysOnPlan(plans, logs, marks, todayISO) {
-  const days = weekDatesEnding(todayISO);
+function onPlanForDates(dates, plans, logs, marks, todayISO) {
   let onPlanSum = 0, countedSum = 0;
-  const perDay = days.map((d) => {
+  const perDay = dates.map((d) => {
     const plan = planForDate(plans, d);
     const dateEntries = logs?.[d] || [];
     const dateMarks = marks?.[d] || {};
@@ -203,15 +202,54 @@ export function last7DaysOnPlan(plans, logs, marks, todayISO) {
     const tally = plan ? dayOnPlanTally(plan, d, todayISO, dateEntries, dateMarks) : { onPlan: 0, counted: 0, total: 0 };
     onPlanSum += tally.onPlan;
     countedSum += tally.counted;
-    const protein = loggedDayTotals(dateEntries).protein;
-    return { date: d, plan, tally, meals, protein, proteinTarget: plan?.targets?.protein || 0, hasAnyLog: dateEntries.length > 0 };
+    const totals = loggedDayTotals(dateEntries);
+    return {
+      date: d, plan, tally, meals,
+      protein: totals.protein, kcal: totals.kcal,
+      proteinTarget: plan?.targets?.protein || 0, kcalTarget: plan?.targets?.kcal || 0,
+      hasAnyLog: dateEntries.length > 0,
+    };
   });
+  return { onPlanPct: countedSum ? onPlanSum / countedSum : null, onPlanCount: onPlanSum, totalCount: countedSum, days: perDay };
+}
+export function last7DaysOnPlan(plans, logs, marks, todayISO) {
+  const result = onPlanForDates(weekDatesEnding(todayISO), plans, logs, marks, todayISO);
   let streak = 0;
-  for (let i = perDay.length - 1; i >= 0; i--) {
-    const day = perDay[i];
+  for (let i = result.days.length - 1; i >= 0; i--) {
+    const day = result.days[i];
     if (day.tally.total === 0 || day.hasAnyLog) streak += 1; else break;
   }
-  return { onPlanPct: countedSum ? onPlanSum / countedSum : null, onPlanCount: onPlanSum, totalCount: countedSum, streak, days: perDay };
+  return { ...result, streak };
+}
+// My week (Denis, 2026-12-16): the CURRENT week, Mon-Sun - "we work in
+// weeks", no rolling last-7. Future days are shown quiet and never
+// counted; on-plan % covers elapsed days only (future meals are already
+// excluded by dayOnPlanTally). Streak counts consecutive logged days
+// back from today within this week; today not logged YET doesn't break
+// it (the day isn't over), a blank past day does, and a no-plan day
+// neither counts nor breaks. Averages are over elapsed days that were
+// actually logged (same rule weeklyProgress uses), with the matching
+// targets, so a half-logged week never reads as a collapse.
+export function currentWeekOnPlan(plans, logs, marks, todayISO) {
+  const monday = addDaysISO(todayISO, -(dayOfWeekISO(todayISO) - 1));
+  const dates = Array.from({ length: 7 }, (_, i) => addDaysISO(monday, i));
+  const result = onPlanForDates(dates, plans, logs, marks, todayISO);
+  let streak = 0;
+  for (let i = result.days.length - 1; i >= 0; i--) {
+    const day = result.days[i];
+    if (day.date > todayISO) continue;
+    if (day.date === todayISO && !day.hasAnyLog) continue;
+    if (day.tally.total === 0) continue;
+    if (day.hasAnyLog) streak += 1; else break;
+  }
+  const loggedDays = result.days.filter((d) => d.date <= todayISO && d.hasAnyLog && d.plan);
+  const avgOf = (pick) => (loggedDays.length ? loggedDays.reduce((s, d) => s + pick(d), 0) / loggedDays.length : 0);
+  return {
+    ...result, streak, monday,
+    loggedCount: loggedDays.length,
+    avg: { protein: avgOf((d) => d.protein), kcal: avgOf((d) => d.kcal) },
+    avgTarget: { protein: avgOf((d) => d.proteinTarget), kcal: avgOf((d) => d.kcalTarget) },
+  };
 }
 
 // ---------- §adherence: eaten ÷ meals with any logged outcome, not-logged excluded ----------
