@@ -2,7 +2,7 @@ import { useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { DAYS } from "../../lib/dateUtils.js";
 import { planVersionForDate, resolvePlanDayNum, dayOfWeekISO, mealTotals, itemMacros, addDaysISO } from "./nutritionV2Math.js";
-import { FUEL, fuelLbl, MACRO_COLOR } from "./fuelTheme.js";
+import { FUEL, MACRO_COLOR } from "./fuelTheme.js";
 import { MealPlate } from "./MealPlate.jsx";
 import { PlanDownloadButtons } from "./PlanDownloadButtons.jsx";
 import { CalendarStrip } from "../../components/ui/CalendarStrip.jsx";
@@ -27,43 +27,30 @@ function dayInfo(plans, dISO) {
   return { dISO, date: new Date(`${dISO}T00:00:00`), label: r?.dayLabel || "", meals, kcal };
 }
 
-export function FuelPlanView({ plans, dateISO, todayISO, coach = false, clientName = "" }) {
+export function FuelPlanView({ plans, dateISO, todayISO, clientName = "" }) {
   const today = todayISO || dateISO;
   const [sel, setSel] = useState(dateISO);
   const version = planVersionForDate(plans, sel) || planVersionForDate(plans, dateISO);
   if (!version) return <div style={{ marginTop: 16, color: FUEL.muted, fontSize: 13 }}>No plan has been published yet.</div>;
 
-  const t = version.targets || {};
   const monday = addDaysISO(sel, -(dayOfWeekISO(sel) - 1));
   const week = DAYS.map((name, i) => ({ name, ...dayInfo(plans, addDaysISO(monday, i)) }));
   const day = dayInfo(plans, sel);
   const training = day.label.toLowerCase().includes("train");
   const monthLabel = new Date(`${addDaysISO(monday, 3)}T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const pick = (dISO) => setSel(dISO);
-  const arrow = { width: 34, height: 34, borderRadius: 99, border: "1px solid var(--line-strong)", background: FUEL.card, color: FUEL.text, display: "grid", placeItems: "center", cursor: "pointer", padding: 0 };
+  const arrow = { width: 36, height: 36, borderRadius: 99, border: "1px solid var(--line-strong)", background: FUEL.card, color: FUEL.text, display: "grid", placeItems: "center", cursor: "pointer", padding: 0 };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
-      <div style={{ background: "linear-gradient(140deg, var(--accent) 0%, var(--accent-deep) 100%)", color: "var(--btn-ink)", borderRadius: 20, padding: "14px 16px", boxShadow: "0 4px 14px color-mix(in srgb, var(--accent) 20%, transparent)" }}>
-        <div style={{ ...fuelLbl, color: "color-mix(in srgb, var(--btn-ink) 80%, transparent)", fontWeight: 600 }}>{coach ? "Current plan" : "Your plan"}</div>
-        <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", marginTop: 4 }}>{version.name || "Nutrition plan"}</div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: "color-mix(in srgb, var(--btn-ink) 75%, transparent)", marginTop: 2 }}>Since {fmtDate(version.from)} · Signed by Coach Denis</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10, marginTop: 10 }}>
-          {[["kcal", "Calories", "var(--gold)", ""], ["carbs", "Carbs", MACRO_COLOR.carbs, "g"], ["fat", "Fat", MACRO_COLOR.fat, "g"], ["protein", "Protein", MACRO_COLOR.protein, "g"]].map(([k, l, c, u]) => (
-            <div key={k} style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: "color-mix(in srgb, var(--btn-ink) 75%, transparent)" }}>{l}</div>
-              <div style={{ fontSize: 17, fontWeight: 600 }}>{Math.round(t[k] || 0).toLocaleString()}{u}</div>
-              <div style={{ height: 4, borderRadius: 9, background: `color-mix(in srgb, ${c} 75%, white)`, marginTop: 4 }} />
-            </div>
-          ))}
-        </div>
-      </div>
-
+    <div data-fuel-plan="true" style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: -4 }}>
+      {/* Denis, 2026-12-16: green plan card gone completely. Compact
+          one-line pills, tiny signed line, calendar squeezed up. */}
       <PlanDownloadButtons plan={version} clientName={clientName} />
+      <div style={{ fontSize: 11, color: FUEL.dim, marginTop: -1 }}>Signed by Coach Denis{version.from ? ` · Since ${fmtDate(version.from)}` : ""}</div>
 
       {/* Calendar */}
       <div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px 6px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 4px 4px" }}>
           <button onClick={() => pick(addDaysISO(sel, -7))} aria-label="Previous week" style={arrow}>{chev("left")}</button>
           <div style={{ fontSize: 15, fontWeight: 600 }}>{monthLabel}</div>
           <button onClick={() => pick(addDaysISO(sel, 7))} aria-label="Next week" style={arrow}>{chev("right")}</button>
@@ -74,7 +61,7 @@ export function FuelPlanView({ plans, dateISO, todayISO, coach = false, clientNa
       </div>
 
       {/* Selected day */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, margin: "6px 2px 0" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, margin: "4px 2px 0" }}>
         <div style={{ minWidth: 0 }}>
           <span style={{ fontFamily: BRAND.display, fontSize: 18, fontWeight: 600 }}>{day.date.toLocaleDateString(undefined, { weekday: "long" })}</span>
           <span style={{ fontSize: 13, color: FUEL.dim }}> {day.date.getDate()} {day.date.toLocaleDateString(undefined, { month: "short" })}</span>

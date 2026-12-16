@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderToString } from "react-dom/server";
-import { CalorieGauge } from "./FuelToday.jsx";
+import { CalorieGauge, FuelToday } from "./FuelToday.jsx";
+import { newPlanVersion } from "./nutritionV2Model.js";
 
 const target = { kcal: 1785, protein: 155, carbs: 145, fat: 65 };
 const now = { kcal: 580, protein: 44, carbs: 62, fat: 18 };
@@ -62,5 +63,44 @@ describe("Fuel numbers card, three thin rings (Denis final, 2026-12-16)", () => 
     expect(html).toContain(">kcal today<");
     expect(html).toContain("580 eaten");
     expect(html).not.toContain("eaten of");
+  });
+});
+
+describe("Nutrition Plan compact own screen (Denis, 2026-12-16)", () => {
+  afterEach(() => vi.useRealTimers());
+  function render(view) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0));
+    const plan = { ...newPlanVersion({ version: 5, from: "2026-12-13", targets: target }), status: "published", name: "Sudharsan weekly plan" };
+    plan.meals[0].items = [{ name: "Eggs", qty: 2, unit: "piece", unitGrams: 50, snapshot: { basisGrams: 100, kcal: 580, protein: 44, carbs: 62, fat: 18 } }];
+    return renderToString(<FuelToday client={{ name: "DENIS" }} plans={[plan]} logs={{}} marks={{}} notes={null} onWrite={() => {}} onOpenWeek={() => {}} initialView={view} />).replace(/<!-- -->/g, "");
+  }
+  it("Plan: back chevron, no Log/Plan/Progress, no green card, compact one-line pills, signed line, calendar", () => {
+    const html = render("plan");
+    expect(html).toContain('aria-label="Back"');
+    expect(html).toContain(">Nutrition<");
+    expect(html).not.toContain("data-fuel-controls");
+    expect(html).not.toContain(">Progress<");
+    expect(html).not.toContain(">Log<");
+    expect(html).not.toContain("Sudharsan weekly plan");
+    expect(html).not.toContain("Your plan");
+    expect(html).not.toContain("Plan v5");
+    expect(html).toContain("Download plan (PDF)");
+    expect(html).not.toContain("Download my plan");
+    expect(html).toContain("Share grocery list");
+    expect(html).toContain("flex-wrap:nowrap");
+    expect(html).toContain("white-space:nowrap");
+    expect(html).toContain("min-height:38px");
+    expect(html).toContain("Signed by Coach Denis · Since Dec 13");
+    expect(html).toContain("December 2026");
+    expect(html).toContain("Breakfast");
+  });
+  it("Log unchanged: controls and Progress present, no back", () => {
+    const html = render("log");
+    expect(html).toContain("data-fuel-controls");
+    expect(html).toContain(">Progress<");
+    expect(html).toContain(">Log<");
+    expect(html).toContain(">Plan<");
+    expect(html).not.toContain('aria-label="Back"');
   });
 });

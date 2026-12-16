@@ -14,7 +14,7 @@ import { MAIN_TAB_TITLE_HEIGHT } from "./mainTabTitle.js";
 // every main-tab root is a flex column, never a grid (a grid row traps
 // the sticky element inside its own row).
 
-export function MainTabTitle({ title, center, right }) {
+export function MainTabTitle({ title, left, center, right }) {
   return (
     <div
       data-main-tab-title={title}
@@ -36,6 +36,7 @@ export function MainTabTitle({ title, center, right }) {
         WebkitMaskImage: "linear-gradient(to bottom, black 86%, transparent)",
       }}
     >
+      {left || null}
       <h1 style={{ margin: 0, fontFamily: BRAND.display, fontSize: 33, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.05, color: BRAND.text, whiteSpace: "nowrap" }}>
         {title}
       </h1>
