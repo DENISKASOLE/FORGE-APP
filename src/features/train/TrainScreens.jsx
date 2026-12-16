@@ -10,7 +10,7 @@ import { modalBackdrop } from "../../components/ui/modal.js";
 import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
 import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { FixedTopBar } from "../../components/ui/FixedTopBar.jsx";
-import { CalendarStrip, DaySquare } from "../../components/ui/CalendarStrip.jsx";
+import { CalendarStrip, CalendarDayNumber } from "../../components/ui/CalendarStrip.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { SupersetLogger } from "./SupersetLogger.jsx";
@@ -1463,11 +1463,9 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   );
   return (
     <div style={{ display: "grid", gap: 14, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
-      <div style={{ ...trainCard, padding: "8px 8px 6px" }}>
-        <CalendarStrip todayISO={todayISO} onSelect={(d) => onOpen(d.day)}
+      <CalendarStrip todayISO={todayISO} onSelect={(d) => onOpen(d.day)}
           days={weekDaysList.map((d) => ({ key: d.dateISO, day: d, name: DOW_LABEL[d.dow - 1], num: d.date.getDate(), state: trainRingState(d, todayISO),
             label: `${d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${d.isRest ? ", rest day" : `, ${d.workout.name}`}${d.state === "completed" ? ", done" : d.session?.status === "in_progress" ? ", started, needs resume" : d.state === "missed" ? ", missed" : ""}${d.dateISO === todayISO ? ", today" : ""}` }))} />
-      </div>
 
       {programEnded && <div style={{ ...trainLabel, marginBottom: -6 }}>Program complete · final week</div>}
       {todayRowDay && (
@@ -1552,8 +1550,7 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = nu
         <div style={{ ...trainTitle, fontSize: 19 }}>{cursor.toLocaleString("en-GB", { month: "long", year: "numeric" })}</div>
         <button onClick={() => shift(1)} aria-label="Next month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", minHeight: 44, fontFamily: BRAND.sans }}>›</button>
       </div>
-      <div style={{ ...trainCard, padding: "10px 8px" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 2 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 2 }}>
           {DOW_LETTER.map((l, i) => <div key={i} style={{ textAlign: "center", color: TRAIN.faint, fontSize: 10, fontWeight: 700, paddingBottom: 4 }}>{l}</div>)}
           {cells.map(({ date, inMonth, day }, i) => {
             const iso = isoDate(date);
@@ -1563,11 +1560,10 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = nu
               <button key={i} disabled={!day} onClick={() => day && onOpen(day)}
                 aria-label={day ? `${date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${day.isRest ? ", rest day" : `, ${day.workout.name}`}${day.state === "completed" ? ", done" : day.session?.status === "in_progress" ? ", started, needs resume" : day.state === "missed" ? ", missed" : ""}${isToday ? ", today" : ""}` : undefined}
                 style={{ minHeight: 52, minWidth: 0, boxSizing: "border-box", background: "transparent", border: "none", borderRadius: 16, padding: "5px 1px", display: "flex", alignItems: "center", justifyContent: "center", opacity: inMonth ? 1 : 0.35, cursor: day ? "pointer" : "default", fontFamily: BRAND.sans }}>
-                <DaySquare num={date.getDate()} state={state} size={38} today={isToday} />
+                <CalendarDayNumber num={date.getDate()} state={state} today={isToday} />
               </button>
             );
-          })}
-        </div>
+        })}
       </div>
       {program && setWeekNum && (
         <div>

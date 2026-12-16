@@ -223,10 +223,10 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
         <FuelPlanView plans={plans} dateISO={dateISO} todayISO={todayISO} clientName={client?.name || ""} />
       ) : (
         <>
-          {/* One box: the days on top, calories + macros under them. */}
-          <div style={{ ...screenCard, padding: "10px 10px 14px" }}>
-            <CalendarStrip days={fuelStripDays(plans, logs, marks, dateISO, todayISO)} value={dateISO} todayISO={todayISO} onSelect={(d) => setDateISO(d.iso)} />
-            <div style={{ height: 1, background: BRAND.line, margin: "10px 4px 12px" }} />
+          {/* Home-style calendar, no card (Denis final, 2026-12-16);
+              calories + macros in their own card under it. */}
+          <CalendarStrip days={fuelStripDays(plans, logs, marks, dateISO, todayISO)} value={dateISO} todayISO={todayISO} onSelect={(d) => setDateISO(d.iso)} />
+          <div style={{ ...screenCard, padding: "14px 10px" }}>
             <CalorieGauge now={totals} target={target} />
           </div>
 

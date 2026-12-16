@@ -25,6 +25,9 @@
   --orange:#D9644A; --orange-bg:rgba(217,100,74,.14);
   --accent:#0E5E5A; --accent-deep:#0A4744; --gold:#F6C76B;
   --btn-bg:var(--accent); --btn-ink:#FFFFFF;
+  /* Calendar today pill (Denis fancy, 2026-12-16): pale mint fill,
+     thick teal bottom edge. */
+  --today-bg:#E7EFEC;
   --glass-hi:rgba(255,255,255,.9); --glass-hi-2:rgba(21,48,46,.03); --glass-shadow:rgba(21,48,46,.16);
   --cinematic-gradient:
     radial-gradient(90% 45% at 15% -5%, #EAF3F0 0, transparent 60%),
@@ -63,6 +66,7 @@
   --orange:#E0805F; --orange-bg:rgba(224,128,95,.16);
   --accent:#2A9288; --accent-deep:#1F756D; --gold:#F0C36A;
   --btn-bg:var(--accent); --btn-ink:#FFFFFF;
+  --today-bg:#1E2B29;
   --glass-hi:rgba(255,255,255,.06); --glass-hi-2:rgba(255,255,255,.015); --glass-shadow:rgba(0,0,0,.5);
   --hero-gradient: linear-gradient(135deg,#1F1F21 0%,#18181A 100%);
   --hero-gradient-warm: linear-gradient(135deg,#1F1F21 0%,#24211A 100%);

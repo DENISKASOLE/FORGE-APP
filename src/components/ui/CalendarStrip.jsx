@@ -1,18 +1,14 @@
-// Shared calendar squares (Denis chose design 7, 2026-12-16):
-// filled rounded squares like a heatmap, same strip everywhere a
-// client calendar lives (Train week/month, Fuel Log, Fuel Plan).
-//   missed    red fill, white number
-//   started   amber fill, white number (needs resume/partly logged)
-//   scheduled pale teal fill, dark teal number (coming up)
-//   done      solid teal fill, white number
-//   rest      pale sand fill, grey number (nothing scheduled)
-// Today: dark teal square with a pale halo and a bold teal "Today"
-// label under it instead of the weekday. A today that is missed,
-// started or rest keeps its own fill so the state is not hidden;
-// the halo and label still mark it as today. A selected non-today
-// day (Fuel viewing another day) gets a neutral outline, distinct
-// from today's halo. Colours read through theme tokens so the
-// charcoal dark card works too.
+// Shared calendar, Home tab visual (Denis final, 2026-12-16):
+// no card, no rings/squares. Weekday label above the number, all
+// days same ink colour/weight (future days not grey). Today gets
+// fancy in Denis's manner: a pale mint tall pill (dark: deep
+// teal-grey), teal bold weekday, ink number, 5px teal dot, and a
+// thick 4px teal bottom edge following the radius. Only other
+// status mark: a very small 4px dot under the number: missed red,
+// started amber, scheduled/done teal, rest no dot. A selected
+// non-today day (Fuel viewing another day) gets a paler wash with
+// no bottom edge, distinct from today. Same strip on Train week,
+// Fuel Log and Fuel Plan; month grid uses CalendarDayNumber.
 import { BRAND } from "../../theme/tokens.js";
 
 export const DAY_STATE_LABEL = {
@@ -23,37 +19,41 @@ export const DAY_STATE_LABEL = {
   rest: "rest day",
 };
 
-export function squareFill(state, { today = false } = {}) {
-  if (today && (state === "scheduled" || state === "done")) {
-    return { background: "var(--accent-deep)", color: "#FFFFFF" };
-  }
+export function dotColor(state, today = false) {
+  if (today) return "var(--accent)";
   switch (state) {
-    case "missed": return { background: "var(--red)", color: "#FFFFFF" };
-    case "started": return { background: "color-mix(in srgb, var(--yellow) 92%, #B96A00)", color: "#FFFFFF" };
-    case "done": return { background: "var(--accent)", color: "#FFFFFF" };
-    case "scheduled": return {
-      background: "color-mix(in srgb, var(--accent) 24%, var(--card))",
-      color: "color-mix(in srgb, var(--accent) 72%, var(--ink))",
-    };
-    case "rest":
-    default: return { background: "var(--chip)", color: "var(--ink-3)" };
+    case "missed": return "var(--red)";
+    case "started": return "color-mix(in srgb, var(--yellow) 92%, #B96A00)";
+    case "scheduled":
+    case "done": return "var(--accent)";
+    default: return null; // rest: no dot
   }
 }
 
-export function DaySquare({ num, state = "rest", size = null, today = false, selected = false }) {
-  const fill = squareFill(state, { today });
-  const shadow = today
-    ? "0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent)"
-    : selected
-      ? "0 0 0 2px var(--card), 0 0 0 4px var(--ink-2)"
-      : "none";
+function DayDot({ state, today = false }) {
+  const c = dotColor(state, today);
+  const size = today ? 5 : 4;
   return (
-    <span data-day-state={state} data-today={today || undefined} data-selected={selected || undefined} aria-hidden="true"
-      style={{ width: size ?? "100%", maxWidth: size ?? 46, aspectRatio: "1", height: size ?? undefined,
-        borderRadius: size && size < 40 ? 11 : 14, boxSizing: "border-box", display: "grid", placeItems: "center",
-        fontFamily: BRAND.display, fontSize: size && size < 40 ? 15 : 17, fontWeight: 800,
-        fontVariantNumeric: "tabular-nums", boxShadow: shadow, ...fill }}>
+    <span aria-hidden="true" data-dot={c ? state : undefined}
+      style={{ width: size, height: size, borderRadius: "50%", marginTop: today ? 6 : 4,
+        background: c || "transparent", display: "block" }} />
+  );
+}
+
+// Plain month-grid number: today the same pale pill + teal bottom
+// edge, smaller; every current-month day same ink, 4px status dot
+// under. Other-month fading is the caller's opacity.
+export function CalendarDayNumber({ num, state = "rest", today = false }) {
+  return (
+    <span data-today={today || undefined} aria-hidden="true"
+      style={{ minWidth: 38, boxSizing: "border-box", padding: "6px 0 7px", borderRadius: 14,
+        display: "flex", flexDirection: "column", alignItems: "center", fontFamily: BRAND.sans,
+        fontSize: 16, fontWeight: 700, fontVariantNumeric: "tabular-nums", lineHeight: 1.15,
+        background: today ? "var(--today-bg)" : "transparent",
+        borderBottom: today ? "3px solid var(--accent)" : "3px solid transparent",
+        color: BRAND.text }}>
       {num}
+      <DayDot state={state} today={today} />
     </span>
   );
 }
@@ -62,24 +62,34 @@ export function DaySquare({ num, state = "rest", size = null, today = false, sel
 // value: key/iso of the selected day (Fuel); todayISO marks today.
 export function CalendarStrip({ days, value = null, todayISO = null, onSelect = null }) {
   return (
-    <div data-testid="calendar-strip" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 6 }}>
+    <div data-testid="calendar-strip" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4 }}>
       {days.map((d) => {
-        const isToday = todayISO && d.key === todayISO;
+        const isToday = !!todayISO && d.key === todayISO;
         const selected = value != null && d.key === value;
         const stateLabel = DAY_STATE_LABEL[d.state] || d.state;
+        const background = isToday
+          ? "var(--today-bg)"
+          : selected
+            ? "color-mix(in srgb, var(--accent) 8%, transparent)"
+            : "transparent";
         return (
           <button key={d.key} type="button" disabled={d.disabled}
             onClick={() => onSelect && onSelect(d)}
             aria-pressed={selected || undefined}
             aria-label={d.label || `${d.name} ${d.num}, ${stateLabel}${isToday ? ", today" : ""}`}
-            style={{ minHeight: 64, minWidth: 0, padding: "4px 1px 2px", border: "none", borderRadius: 16,
-              cursor: d.disabled ? "default" : "pointer", fontFamily: BRAND.sans, background: "transparent",
-              display: "flex", flexDirection: "column", alignItems: "center", gap: 5, boxSizing: "border-box" }}>
-            <DaySquare num={d.num} state={d.state} today={!!isToday} selected={selected && !isToday} />
-            <span style={{ fontSize: 11.5, fontWeight: isToday ? 800 : 600,
-              color: isToday ? "var(--accent)" : "var(--ink-3)", whiteSpace: "nowrap" }}>
-              {isToday ? "Today" : d.name}
-            </span>
+            data-today={isToday || undefined} data-selected={selected && !isToday ? true : undefined}
+            style={{ padding: "10px 0 12px", minHeight: 56, minWidth: 0, borderRadius: 20, border: "none",
+              borderBottom: isToday ? "4px solid var(--accent)" : "4px solid transparent",
+              cursor: d.disabled ? "default" : "pointer", fontFamily: BRAND.sans, background,
+              color: isToday ? "var(--accent)" : BRAND.muted,
+              fontSize: 13, fontWeight: isToday ? 800 : 600, boxSizing: "border-box",
+              display: "flex", flexDirection: "column", alignItems: "center" }}>
+            {d.name}
+            <div style={{ fontSize: isToday ? 20 : 19, fontWeight: 800, marginTop: 4, fontVariantNumeric: "tabular-nums",
+              color: BRAND.text }}>
+              {d.num}
+            </div>
+            <DayDot state={d.state} today={isToday} />
           </button>
         );
       })}
