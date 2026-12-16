@@ -122,23 +122,28 @@ export async function buildScreeningPdf({ signedName, signaturePngBytes, screeni
     y -= 8;
   });
 
-  // Signature block.
-  ensureSpace(120);
+  // Signature block: the client's actual signature image first, then
+  // Signed by / date under it (Denis, 2026-12-16 - "just saying
+  // signed is not enough, I need the signatures").
+  ensureSpace(150);
   y -= 14;
   page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 0.75, color: HAIRLINE });
-  y -= 22;
-  page.drawText(`Signed by ${signedName || ""}`, { x: margin, y, size: 11, font: boldFont, color: INK });
-  page.drawText(formatDate(signedAt), { x: margin + boldFont.widthOfTextAtSize(`Signed by ${signedName || ""}`, 11) + 10, y, size: 10, font, color: GREY });
-  y -= 10;
   if (signaturePngBytes) {
     const sigImage = await pdfDoc.embedPng(signaturePngBytes);
     const sigHeight = Math.min(90, (sigImage.height / sigImage.width) * 220);
     const sigWidth = sigImage.width * (sigHeight / sigImage.height);
-    ensureSpace(sigHeight + 24);
+    ensureSpace(sigHeight + 44);
+    y -= 10;
     page.drawImage(sigImage, { x: margin, y: y - sigHeight, width: sigWidth, height: sigHeight });
-    y -= sigHeight + 6;
+    y -= sigHeight + 8;
+    page.drawLine({ start: { x: margin, y }, end: { x: margin + Math.max(sigWidth, 180), y }, thickness: 0.75, color: HAIRLINE });
+    y -= 18;
+  } else {
+    y -= 22;
   }
-  page.drawText(`Screening version ${screeningVersion || ""}`, { x: margin, y: y - 8, size: 8.5, font, color: GREY });
+  page.drawText(`Signed by ${signedName || ""}`, { x: margin, y, size: 11, font: boldFont, color: INK });
+  page.drawText(formatDate(signedAt), { x: margin + boldFont.widthOfTextAtSize(`Signed by ${signedName || ""}`, 11) + 10, y, size: 10, font, color: GREY });
+  page.drawText(`Screening version ${screeningVersion || ""}`, { x: margin, y: y - 16, size: 8.5, font, color: GREY });
 
   const bytes = await pdfDoc.save();
   return new Blob([bytes], { type: "application/pdf" });

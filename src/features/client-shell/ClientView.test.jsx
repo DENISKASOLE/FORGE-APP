@@ -34,6 +34,11 @@ describe("client main tabs have no Back button", () => {
     expect(html).not.toContain("Password &amp; account");
     expect(html).not.toContain("About Forge");
     expect(html.indexOf(">Account<")).toBeLessThan(html.indexOf(">Log out<"));
+    // Coaching policies live in Settings (Denis, 2026-12-16), own
+    // group above Log out, which stays last.
+    expect(html).toContain(">Coaching policies<");
+    expect(html).toContain("Cancellation, expiry, payments, pauses");
+    expect(html.indexOf(">Coaching policies<")).toBeLessThan(html.indexOf(">Log out<"));
   });
 
   it("sub-screen shows symbol-only Back (previous screen, fallback Me)", () => {

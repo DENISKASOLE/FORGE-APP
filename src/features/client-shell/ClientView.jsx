@@ -19,6 +19,7 @@ import { PaymentsTab } from "../payments/PaymentsTab.jsx";
 import { LearnTab } from "../learn/LearnTab.jsx";
 import { ProfileTab } from "../profile/ProfileTab.jsx";
 import { ParqGate } from "../screening/ParqGate.jsx";
+import { CoachingPoliciesSheet } from "../screening/CoachingPolicies.jsx";
 import { IntakeForm } from "../profile/IntakeForm.jsx";
 import { ProgressHub, ProgressTab } from "../progress/ProgressTab.jsx";
 import { TransformPhotos } from "../progress/TransformPhotos.jsx";
@@ -75,6 +76,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     if (target) setTabRaw(target);
   }
   const [showSettings, setShowSettings] = useState(false);
+  const [showPolicies, setShowPolicies] = useState(false);
   // Training screens (workout preview, logger, finish, report) slide
   // the bottom nav away; ProgramTab reports when one is open. Train
   // home keeps it. The main bar is persistent everywhere else,
@@ -262,6 +264,11 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               <SettingsRow icon="moon" color={BRAND.gold} title="Appearance" right={<ThemeToggle />} />
               <SettingsRow icon="key" color={BRAND.muted} title="Account" sub="Password & security" onClick={() => setShowSettings(true)} last />
             </SettingsGroup>
+            {/* Coaching policies live in Settings (Denis, 2026-12-16),
+                not in the profile Health screening section. */}
+            <SettingsGroup label="Policies">
+              <SettingsRow icon="book" color={BRAND.green} title="Coaching policies" sub="Cancellation, expiry, payments, pauses" onClick={() => setShowPolicies(true)} last />
+            </SettingsGroup>
             <SettingsLogout onClick={() => supabase.auth.signOut()} />
           </div>
         )}
@@ -269,6 +276,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
         </div>
       </main>
       {showSettings && <ClientSettingsModal client={client} onClose={() => setShowSettings(false)} />}
+      {showPolicies && <CoachingPoliciesSheet onClose={() => setShowPolicies(false)} />}
       <QuickLogMenu client={client} updateClient={updateClient} open={false} onClose={() => {}} view={quickView} setView={setQuickView} />
       <ClientBottomNav tab={tab} setTab={setTab} client={client} unread={unreadMessages} hidden={trainHideNav} />
     </div>
