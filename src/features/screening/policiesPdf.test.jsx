@@ -29,17 +29,24 @@ describe("Settings profile card", () => {
 describe("Coaching policies", () => {
   it("exact approved policies, no communication policy", () => {
     const text = COACHING_POLICIES.map((p) => `${p.title}. ${p.body}`).join("\n");
-    expect(text).toContain("Cancellation. 10 hours notice to reschedule. Less than 10 hours, session counts as used.");
-    expect(text).toContain("Late arrival. Session ends at scheduled time. 15+ minutes late counts as missed.");
-    expect(text).toContain("Package expiry. Sessions expire on package expiry date. Unused sessions do not roll over.");
-    expect(text).toContain("No refunds on paid sessions, used or unused, except exceptional cases at Coach Denis's discretion.");
-    expect(text).toContain("Pause. Medical pause with note, package frozen once per package.");
-    expect(text).toContain("Health. Tell me about pain, injury, medication or health changes before training.");
-    expect(text).toContain("Privacy. Photos and measurements stay private, never shared without permission.");
+    expect(text).toBe([
+      "Cancellation. 10 hours notice to reschedule. Less than 10 hours, session counts as used.",
+      "Late arrival. Session ends at scheduled time. 15+ minutes late counts as missed.",
+      "Package expiry. Sessions expire on package expiry date. Unused sessions do not roll over.",
+      "Payments. Package paid before first session. No refunds on paid sessions, used or unused, except exceptional cases at Coach Denis's discretion.",
+      "Pause. Medical pause with note, package frozen once per package.",
+      "Health. Tell me about pain, injury, medication or health changes before training.",
+      "Privacy. Photos and measurements stay private, never shared without permission.",
+    ].join("\n"));
     expect(text.toLowerCase()).not.toContain("communication");
-    const html = renderToString(<CoachingPoliciesSheet onClose={() => {}} />);
+    const html = renderToString(<CoachingPoliciesSheet onClose={() => {}} />)
+      .replace(/<!-- -->/g, "")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&#x27;/g, "'");
     expect(html).toContain("Coaching policies");
-    expect(html).toContain("10 hours notice");
+    for (const p of COACHING_POLICIES) {
+      expect(html).toContain(`${p.title}. ${p.body}`);
+    }
   });
 });
 
