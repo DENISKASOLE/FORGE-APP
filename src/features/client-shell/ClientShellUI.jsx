@@ -147,19 +147,23 @@ export const CLIENT_BOTTOM_NAV = [
 // with a sliding pill behind the active tab. Me shows the client's photo
 // with the unread-messages badge (Nov 20 2026: the + button was removed and
 // Me moved down here from the top-right of every screen).
-export function ClientBottomNav({ tab, setTab, client, unread = 0 }) {
+// Always mounted (Denis, 2026-12-16): unmounting on tab change reset
+// the bubble with no slide. Training screens slide the whole bar
+// away via `hidden` instead of removing it, so the one glass bubble
+// keeps its place and visibly travels Home->Train->Fuel->Progress->Me.
+export function ClientBottomNav({ tab, setTab, client, unread = 0, hidden = false }) {
   const tabs = CLIENT_BOTTOM_NAV;
   const activeIndex = tabs.findIndex((i) => i.group.includes(tab));
   return (
-    <nav aria-label="Main" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", alignItems: "center", gap: 10, padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none" }}>
+    <nav aria-label="Main" aria-hidden={hidden || undefined} data-nav-hidden={hidden || undefined} style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", alignItems: "center", gap: 10, padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none", transform: hidden ? "translateY(160%)" : "translateY(0)", visibility: hidden ? "hidden" : "visible", transition: "transform .35s cubic-bezier(.3,.9,.4,1), visibility .35s" }}>
       <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto" }}>
         {activeIndex >= 0 && (
-          <div aria-hidden="true" data-nav-bubble="true" className="glass-dock-pill liquid-dock-bubble" style={{ "--seg-index": activeIndex, "--seg-count": tabs.length }} />
+          <div aria-hidden="true" data-nav-bubble="true" className="glass-dock-pill liquid-dock-bubble" style={{ "--seg-count": tabs.length, transform: `translateX(${Math.max(0, activeIndex) * 100}%)` }} />
         )}
         {tabs.map((item, i) => {
           const active = i === activeIndex;
           return (
-            <button key={item.key} onClick={() => setTab(item.key)} aria-current={active ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? BRAND.gold : BRAND.muted }}>
+            <button key={item.key} onClick={() => setTab(item.key)} tabIndex={hidden ? -1 : undefined} aria-current={active ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? BRAND.gold : BRAND.muted }}>
               {item.key === "me_hub" ? <NavAvatar client={client} unread={unread} active={active} /> : <NavIcon name={item.icon} size={22} color={active ? BRAND.gold : BRAND.muted} />}
               <span style={{ fontSize: 11, fontWeight: active ? 600 : 500, whiteSpace: "nowrap" }}>{item.label}</span>
             </button>

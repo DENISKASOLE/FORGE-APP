@@ -12,7 +12,7 @@ export const SHEET_ABOVE_DOCK = "calc(92px + env(safe-area-inset-bottom, 0px))";
 // spans the whole tall page instead of the viewport, so the sheet
 // anchored to the bottom of the page content and Denis had to scroll
 // down through a blank dark screen to reach the Habits loggers
-// (2026-12-16). Same fix as FixedActionBar / ProgressDock.
+// (2026-12-16). Same fix as FixedActionBar.
 // `bottomOffset` lifts the sheet above chrome that stays visible
 // (client dock); the sheet hugs its content and caps at the space
 // left above that chrome, title/numbers/Save visible on open.

@@ -487,8 +487,8 @@ export function CoachBottomNav({ tab, setTab, unread }) {
   const activeIndex = COACH_NAV.findIndex((i) => i.key === tab);
   return (
     <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none" }}>
-      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box", "--seg-index": Math.max(0, activeIndex), "--seg-count": COACH_NAV.length }}>
-        {activeIndex >= 0 && <div aria-hidden="true" data-nav-bubble="true" className="glass-dock-pill liquid-dock-bubble" />}
+      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box", }}>
+        {activeIndex >= 0 && <div aria-hidden="true" data-nav-bubble="true" className="glass-dock-pill liquid-dock-bubble" style={{ "--seg-count": COACH_NAV.length, transform: `translateX(${activeIndex * 100}%)` }} />}
         {COACH_NAV.map((item) => {
           const active = tab === item.key;
           const color = active ? BRAND.gold : BRAND.dim;

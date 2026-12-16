@@ -1930,8 +1930,8 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
     || (timing.phase === "ended" && openDay.weekNum === finalWeekNum)
   );
   const weekMonthBubble = program && !openDay && !isCoach ? (
-    <div role="tablist" aria-label="Calendar view" className="liquid-seg" style={{ flexShrink: 0, "--seg-index": mode === "month" ? 1 : 0, "--seg-count": 2 }}>
-      <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" />
+    <div role="tablist" aria-label="Calendar view" className="liquid-seg" style={{ flexShrink: 0 }}>
+      <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": 2, transform: `translateX(${mode === "month" ? 100 : 0}%)` }} />
       {[["week", "Week"], ["month", "Month"]].map(([m, label]) => (
         <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
           style={{ position: "relative", zIndex: 1, flex: 1, padding: "8px 16px", minHeight: 38, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".12em", background: "transparent", color: mode === m ? TRAIN.deepInk : TRAIN.muted, transition: "color .2s ease" }}>{label}</button>

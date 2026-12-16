@@ -44,8 +44,8 @@ export function HeroCard({ eyebrow, value, support, stats = [], onClick, style =
 export function SegmentedControl({ options, value, onChange, style = {} }) {
   const activeIndex = Math.max(0, options.findIndex((o) => (typeof o === "string" ? o : o.key) === value));
   return (
-    <div role="tablist" className="liquid-seg" style={{ "--seg-index": activeIndex, "--seg-count": options.length, ...style }}>
-      <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" />
+    <div role="tablist" className="liquid-seg" style={style}>
+      <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": options.length, transform: `translateX(${activeIndex * 100}%)` }} />
       {options.map((o) => {
         const key = typeof o === "string" ? o : o.key;
         const label = typeof o === "string" ? o : o.label;

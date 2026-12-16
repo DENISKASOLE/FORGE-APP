@@ -14,8 +14,11 @@ describe("liquid glass", () => {
     expect(html).toContain('class="liquid-seg"');
     expect(html).toContain('data-seg-bubble="true"');
     expect(html).toContain("liquid-seg-bubble liquid-teal");
-    expect(html).toContain("--seg-index:1");
+    // Inline transform: a --seg-index custom property does not
+    // transition, the bubble would teleport (Denis's phone).
+    expect(html).toContain("transform:translateX(100%)");
     expect(html).toContain("--seg-count:2");
+    expect(html).not.toContain("--seg-index");
     expect(html).toContain('aria-selected="true"');
   });
 
@@ -24,9 +27,18 @@ describe("liquid glass", () => {
     expect(html).toContain('class="glass-dock"');
     expect(html).toContain('data-nav-bubble="true"');
     expect(html).toContain("liquid-dock-bubble");
-    expect(html).toContain("--seg-index:4");
+    expect(html).toContain("transform:translateX(400%)");
     expect(html).toContain("--seg-count:5");
+    expect(html).not.toContain("--seg-index");
     for (const label of ["Home", "Train", "Fuel", "Progress", "Me"]) expect(html).toContain(label);
+  });
+
+  it("main bottom nav stays mounted when hidden (training), slides away", () => {
+    const html = renderToString(<ClientBottomNav tab="program" setTab={() => {}} client={{ name: "DENIS" }} unread={0} hidden />);
+    expect(html).toContain('data-nav-hidden="true"');
+    expect(html).toContain("transform:translateY(160%)");
+    expect(html).toContain('data-nav-bubble="true"');
+    expect(html).toContain("transform:translateX(100%)");
   });
 
   it("fixed action bar actions sit in a glass tray", () => {
