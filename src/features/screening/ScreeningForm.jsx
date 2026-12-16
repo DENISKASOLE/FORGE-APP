@@ -5,14 +5,11 @@ import { Card } from "../../components/ui/Card.jsx";
 import { Field } from "../../components/ui/Field.jsx";
 import { Chip } from "../../components/ui/Chip.jsx";
 import { SectionLabel } from "../../components/ui/SectionLabel.jsx";
-import { uid } from "../../lib/uid.js";
 import {
   SCREENING_VERSION, SCREENING_TITLE, SCREENING_INTRO,
   SCREENING_QUESTIONS, CLEARANCE_ADVISORY, CONSENT_ITEMS,
 } from "./screeningText.js";
-import { insertScreening } from "./data.js";
-import { uploadScreeningFile } from "./storage.js";
-import { buildScreeningPdf } from "./pdf.js";
+import { saveScreeningRecord } from "./data.js";
 
 function QuestionRow({ index, question, value, onChange }) {
   return (
@@ -35,10 +32,15 @@ function ConsentCheckbox({ checked, onChange, children }) {
   );
 }
 
-function canvasToBlob(canvas) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not read the signature."))), "image/png");
-  });
+// The signature is stored inline in the client's health_screening
+// record, so it is exported small: half size, transparent PNG. A
+// signature is a few strokes - this lands in the tens of KB.
+function signatureDataUrl(canvas) {
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.round(canvas.width / 2));
+  out.height = Math.max(1, Math.round(canvas.height / 2));
+  out.getContext("2d").drawImage(canvas, 0, 0, out.width, out.height);
+  return out.toDataURL("image/png");
 }
 
 export function ScreeningForm({ client, onScreened }) {
@@ -119,32 +121,17 @@ export function ScreeningForm({ client, onScreened }) {
     setSigning(true);
     setError("");
     try {
-      const signedName = fullName.trim();
-      const signedAt = new Date().toISOString();
-      const screeningId = uid();
-
-      const signatureBlob = await canvasToBlob(canvasRef.current);
-      const signaturePngBytes = new Uint8Array(await signatureBlob.arrayBuffer());
-      const pdfBlob = await buildScreeningPdf({
-        signedName, signaturePngBytes, screeningVersion: SCREENING_VERSION, signedAt,
-        answers, needsClearance, consents,
-      });
-
-      const signaturePath = await uploadScreeningFile(client.id, screeningId, "signature.png", signatureBlob);
-      const pdfPath = await uploadScreeningFile(client.id, screeningId, "screening.pdf", pdfBlob);
-
-      await insertScreening({
-        client_id: client.id,
+      const record = {
         screening_version: SCREENING_VERSION,
         answers,
         needs_clearance: needsClearance,
-        signed_name: signedName,
-        signature_path: signaturePath,
-        pdf_path: pdfPath,
+        signed_name: fullName.trim(),
+        signed_at: new Date().toISOString(),
         consents,
-      });
-
-      onScreened();
+        signature_data_url: signatureDataUrl(canvasRef.current),
+      };
+      await saveScreeningRecord(client.id, record);
+      onScreened(record);
     } catch (e) {
       setError(e.message || "Could not save your screening. Please try again.");
     } finally {

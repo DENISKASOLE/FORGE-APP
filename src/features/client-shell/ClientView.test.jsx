@@ -5,7 +5,8 @@ import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { ClientView } from "./ClientView.jsx";
 
-const client = { name: "DENIS", goals: ["General Fitness"], clientType: "In-person", messages: [] };
+// Signed PAR-Q on file, so the signup gate lets him straight in.
+const client = { name: "DENIS", goals: ["General Fitness"], clientType: "In-person", messages: [], healthScreening: { signed_at: "2026-08-29T10:00:00Z" } };
 
 describe("client main tabs have no Back button", () => {
   it("Me tab shows no Back to Home, bottom bar present", () => {

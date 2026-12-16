@@ -18,6 +18,7 @@ import { PackagesTab } from "../scheduling/PackagesTab.jsx";
 import { PaymentsTab } from "../payments/PaymentsTab.jsx";
 import { LearnTab } from "../learn/LearnTab.jsx";
 import { ProfileTab } from "../profile/ProfileTab.jsx";
+import { ParqGate } from "../screening/ParqGate.jsx";
 import { IntakeForm } from "../profile/IntakeForm.jsx";
 import { ProgressHub, ProgressTab } from "../progress/ProgressTab.jsx";
 import { TransformPhotos } from "../progress/TransformPhotos.jsx";
@@ -222,7 +223,10 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     { key: "photos", icon: "photo", color: BRAND.dim, title: "Photos", sub: client.transformPhotos?.length ? `${client.transformPhotos.length} photo${client.transformPhotos.length === 1 ? "" : "s"} saved` : "No photos yet" },
   ];
   function handleMeOpen(key) { if (key === "settings") setShowSettings(true); else if (key === "whatsapp") openWhatsApp("971567088638"); else setTab(key); }
+  // PAR-Q first (Denis, 2026-12-16): a client without a signed PAR-Q
+  // signs it before entering the app; signed clients pass straight in.
   return (
+    <ParqGate client={client} updateClient={updateClient}>
     <div data-app="client" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: trainHideNav ? "calc(10px + env(safe-area-inset-bottom, 0px))" : "calc(92px + env(safe-area-inset-bottom, 0px))" }}>
       <main style={{ width: "100%", maxWidth: isMobile ? 430 : 760, margin: "0 auto", padding: isMobile ? "calc(14px + env(safe-area-inset-top, 0px)) 10px 0" : "18px 16px 0", boxSizing: "border-box", overflowX: "clip" }}>
         {parentHub && (
@@ -267,6 +271,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
       <QuickLogMenu client={client} updateClient={updateClient} open={false} onClose={() => {}} view={quickView} setView={setQuickView} />
       <ClientBottomNav tab={tab} setTab={setTab} client={client} unread={unreadMessages} hidden={trainHideNav} />
     </div>
+    </ParqGate>
   );
 }
 function isIOS() {

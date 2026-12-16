@@ -383,7 +383,10 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
   </div>;
 }
 
-const PROGRESS_TABS = [["trends", "Trends"], ["photos", "Photos"], ["measurements", "Measurements"], ["checkins", "Check-in"]];
+// Segment weights: Measurements is the long word, so its segment is
+// wider and Trends/Photos narrower - every label stays the SAME size
+// (Denis, 2026-12-16: MEASUREMENTS was tiny next to the others).
+const PROGRESS_TABS = [["trends", "Trends", 0.82], ["photos", "Photos", 0.82], ["measurements", "Measurements", 1.5], ["checkins", "Check-in", 1.02]];
 
 // Progress options back at the TOP as a sticky glass segmented menu
 // (Denis, 2026-12-16): the bottom dock replacing the main nav was
@@ -394,15 +397,18 @@ const PROGRESS_TABS = [["trends", "Trends"], ["photos", "Photos"], ["measurement
 // --seg-index custom property does not transition).
 export function ProgressMenu({ sub, setSub }) {
   const activeIndex = Math.max(0, PROGRESS_TABS.findIndex(([k]) => k === sub));
+  const totalWeight = PROGRESS_TABS.reduce((sum, [, , w]) => sum + w, 0);
+  const bubbleStart = PROGRESS_TABS.slice(0, activeIndex).reduce((sum, [, , w]) => sum + w, 0) / totalWeight;
+  const bubbleWidth = PROGRESS_TABS[activeIndex][2] / totalWeight;
   return (
     <div data-progress-menu="true" style={{ position: "sticky", top: mainTabSubmenuTop, zIndex: 65, margin: "0 -2px", padding: "6px 2px 10px", background: "linear-gradient(to bottom, var(--page) 86%, transparent)", fontFamily: BRAND.sans }}>
       <nav aria-label="Progress" role="tablist" className="liquid-seg" style={{ height: 48, boxSizing: "border-box", alignItems: "stretch" }}>
-        <div aria-hidden="true" data-menu-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": PROGRESS_TABS.length, transform: `translateX(${activeIndex * 100}%)` }} />
-        {PROGRESS_TABS.map(([k, l]) => {
+        <div aria-hidden="true" data-menu-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ left: `calc(3px + (100% - 6px) * ${bubbleStart})`, width: `calc((100% - 6px) * ${bubbleWidth})` }} />
+        {PROGRESS_TABS.map(([k, l, w]) => {
           const active = sub === k;
           return (
             <button key={k} type="button" role="tab" aria-selected={active} onClick={() => setSub(k)} aria-current={active ? "page" : undefined}
-              style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, border: "none", borderRadius: 999, cursor: "pointer", padding: "0 2px", fontFamily: BRAND.sans, fontSize: k === "measurements" ? 9.5 : 11, fontWeight: 700, letterSpacing: k === "measurements" ? "0.02em" : "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "transparent", color: active ? "#FFFFFF" : BRAND.muted, transition: "color .2s ease" }}>
+              style={{ position: "relative", zIndex: 1, flex: w, minWidth: 0, border: "none", borderRadius: 999, cursor: "pointer", padding: "0 2px", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "transparent", color: active ? "#FFFFFF" : BRAND.muted, transition: "color .2s ease" }}>
               {l}
             </button>
           );
