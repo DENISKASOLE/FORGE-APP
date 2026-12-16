@@ -96,7 +96,7 @@ export function FoodSearchSheet({ client, updateClient, onClose, mealKey, dateIS
     <Sheet title={food ? "Add food" : "Log food"} onClose={onClose} bottomOffset={SHEET_ABOVE_DOCK}>
       {food ? <ServingStep client={client} updateClient={updateClient} food={food} onDone={onClose} onBack={() => setFood(null)} mealKey={mealKey} dateISO={dateISO} /> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: 320 }}>
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search foods, e.g. banana, Greek yogurt" style={inputS} aria-label="Search foods" />
+          <input className="liquid-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search foods, e.g. banana, Greek yogurt" style={inputS} aria-label="Search foods" />
           {loading && <div style={{ color: BRAND.muted, fontSize: 13 }}>Searching…</div>}
           {!loading && q.trim() && results.length === 0 && <div style={{ color: BRAND.muted, fontSize: 13 }}>No foods found. Try another word.</div>}
           <div style={{ display: "flex", flexDirection: "column" }}>

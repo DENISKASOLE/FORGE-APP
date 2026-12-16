@@ -29,6 +29,15 @@
      thick teal bottom edge. */
   --today-bg:#E7EFEC;
   --glass-hi:rgba(255,255,255,.9); --glass-hi-2:rgba(21,48,46,.03); --glass-shadow:rgba(21,48,46,.16);
+  /* Liquid glass (Denis, 2026-12-16): iPhone-style material for FLOATING
+     things only - nav/dock capsules, segmented tracks, Back/Exit/Close
+     bubbles, fixed action trays, toast, FAB, search pills. Cards,
+     calendar and set rows stay solid. Translucent enough to see content
+     melt underneath, opaque enough that teal/ink text stays readable. */
+  --liquid-bg:rgba(255,255,255,.58); --liquid-bg-strong:rgba(255,255,255,.74);
+  --liquid-border:rgba(255,255,255,.72); --liquid-edge:rgba(255,255,255,.95);
+  --liquid-shadow:rgba(21,48,46,.20); --liquid-teal:rgba(14,94,90,.90);
+  --liquid-pill:rgba(227,239,236,.82);
   --cinematic-gradient:
     radial-gradient(90% 45% at 15% -5%, #EAF3F0 0, transparent 60%),
     radial-gradient(80% 45% at 100% 100%, #FBEFD9 0, transparent 60%),
@@ -68,6 +77,10 @@
   --btn-bg:var(--accent); --btn-ink:#FFFFFF;
   --today-bg:#1E2B29;
   --glass-hi:rgba(255,255,255,.06); --glass-hi-2:rgba(255,255,255,.015); --glass-shadow:rgba(0,0,0,.5);
+  --liquid-bg:rgba(44,44,46,.55); --liquid-bg-strong:rgba(44,44,46,.72);
+  --liquid-border:rgba(255,255,255,.15); --liquid-edge:rgba(255,255,255,.24);
+  --liquid-shadow:rgba(0,0,0,.55); --liquid-teal:rgba(31,117,109,.92);
+  --liquid-pill:rgba(42,146,136,.26);
   --hero-gradient: linear-gradient(135deg,#1F1F21 0%,#18181A 100%);
   --hero-gradient-warm: linear-gradient(135deg,#1F1F21 0%,#24211A 100%);
   --hero-gradient-danger: linear-gradient(135deg,#2A1714 0%,#331C18 100%);
@@ -327,15 +340,11 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 [data-theme="light"] .glass-soft { box-shadow: none; }
 .glass-nav {
-  background: rgba(11,21,19,.92);
-  backdrop-filter: blur(18px) saturate(1.15);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -10px 30px -12px rgba(0,0,0,.65);
-}
-[data-theme="light"] .glass-nav {
-  background: rgba(255,255,255,.94);
-  box-shadow: 0 -10px 30px -14px rgba(21,48,46,.16);
+  background: var(--liquid-bg);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  border-top: 1px solid var(--liquid-border);
+  box-shadow: inset 0 1px 0 var(--liquid-edge), 0 -10px 30px -12px var(--liquid-shadow);
 }
 /* Active pill - nav items, selected days, selected chips: the accent
    (deep teal in light, light teal in dark) with --btn-ink text. */
@@ -344,29 +353,96 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   color: var(--btn-ink);
   box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 30%, transparent);
 }
-/* Client bottom dock: solid capsule, teal-tinted pill behind the active
-   tab (Talas member nav: active item in brand teal). */
+/* Client bottom dock + Progress dock: liquid-glass capsule, content
+   blurs underneath; the active bubble slides (transform only). */
 .glass-dock {
-  background: #13211F;
-  border: 1px solid var(--line);
+  background: var(--liquid-bg);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  border: 1px solid var(--liquid-border);
   box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.10),
-    0 12px 32px -8px rgba(0,0,0,.7);
+    inset 0 1px 0 var(--liquid-edge),
+    inset 0 -1px 0 var(--glass-hi-2),
+    0 14px 36px -12px var(--liquid-shadow);
 }
 .glass-dock-pill {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+  background: var(--liquid-pill);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 0 1px 0 var(--liquid-edge), 0 6px 16px -8px var(--liquid-shadow);
+  backdrop-filter: blur(10px) saturate(1.4);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
 }
-[data-theme="light"] .glass-dock {
-  background: #FFFFFF;
-  border-color: var(--line);
-  box-shadow: 0 1px 2px rgba(21,48,46,.05), 0 12px 32px -12px rgba(21,48,46,.28);
+/* ---------- Liquid glass system (Denis, 2026-12-16) ----------
+   One material for every floating bubble. Blur lives ONLY here (and
+   .glass-dock/.glass-nav above): bars and bubbles that float over
+   scrolling content. Never on cards, calendar cells, set rows or
+   list items - GPU cost and hierarchy both say no. */
+.liquid-glass, .liquid-seg, .liquid-tray {
+  background: var(--liquid-bg);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid var(--liquid-border);
+  box-shadow:
+    inset 0 1px 0 var(--liquid-edge),
+    inset 0 -1px 0 var(--glass-hi-2),
+    0 12px 32px -12px var(--liquid-shadow);
 }
-[data-theme="light"] .glass-dock-pill {
-  background: #E3EFEC;
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
-  box-shadow: none;
+.liquid-glass-strong {
+  background: var(--liquid-bg-strong);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid var(--liquid-border);
+  box-shadow:
+    inset 0 1px 0 var(--liquid-edge),
+    inset 0 -1px 0 var(--glass-hi-2),
+    0 12px 32px -12px var(--liquid-shadow);
+}
+/* Selected bubble: Forge teal, still glassy (translucent + bright edge). */
+.liquid-teal {
+  background: var(--liquid-teal);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.38),
+    0 8px 20px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+  color: #FFFFFF;
+}
+/* Segmented track + ONE sliding bubble. Callers set --seg-index and
+   --seg-count inline; buttons are equal flex so translateX(index*100%)
+   lands exactly. Spring-ish ease; reduced-motion is handled by the
+   global rule below (transition-duration ~0). */
+.liquid-seg { position: relative; display: flex; padding: 3px; border-radius: 999px; }
+.liquid-seg-bubble {
+  position: absolute; top: 3px; bottom: 3px; left: 3px;
+  width: calc((100% - 6px) / var(--seg-count, 2));
+  transform: translateX(calc(var(--seg-index, 0) * 100%));
+  transition: transform .38s cubic-bezier(.3,1.35,.45,1);
+  border-radius: 999px; pointer-events: none;
+}
+/* Dock bubble: same slide, 5px capsule padding. */
+.liquid-dock-bubble {
+  position: absolute; top: 5px; bottom: 5px; left: 5px;
+  width: calc((100% - 10px) / var(--seg-count, 5));
+  transform: translateX(calc(var(--seg-index, 0) * 100%));
+  transition: transform .42s cubic-bezier(.3,1.35,.45,1);
+  border-radius: 999px; pointer-events: none;
+}
+/* Search pills: glass capsule input. Strong fill keeps typed text and
+   placeholder readable over anything. */
+.liquid-search {
+  background: var(--liquid-bg-strong) !important;
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid var(--liquid-border) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 var(--liquid-edge), 0 8px 22px -12px var(--liquid-shadow);
+}
+/* Sheet top edge: glassy rim + grab handle glow; sheet body stays
+   solid-ish (--sheet) so forms stay readable. */
+.liquid-sheet-edge {
+  box-shadow: inset 0 1px 0 var(--liquid-edge), inset 0 14px 24px -18px var(--liquid-edge);
+  border-top: 1px solid var(--liquid-border);
 }
 /* Category dots (meal slots, habit types) glow softly in their own hue -
    the only place non-monochrome color survives in this restyle. */
@@ -381,6 +457,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   [data-theme="light"] .glass, [data-theme="light"] .glass-soft { background: #FFFFFF; }
   .glass-nav { background: #0E1A18; }
   [data-theme="light"] .glass-nav { background: rgba(255,255,255,.92); }
+  .liquid-glass, .liquid-seg, .liquid-tray, .liquid-glass-strong, .glass-dock { background: var(--sheet); }
+  .liquid-teal { background: var(--accent); }
 }
 
 .app-shell {

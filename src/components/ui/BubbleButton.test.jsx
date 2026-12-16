@@ -5,13 +5,14 @@ import { renderToString } from "react-dom/server";
 import { BackButton, CloseButton } from "./BubbleButton.jsx";
 
 describe("bubble back/close buttons", () => {
-  it("Back is a teal pill bubble with a 44px tap target", () => {
+  it("Back is a liquid-glass teal pill bubble with a 44px tap target", () => {
     const html = renderToString(<BackButton onClick={() => {}} />);
     expect(html).toContain('data-back-bubble="true"');
     expect(html).toContain("‹ Back");
     expect(html).toContain("border-radius:999px");
-    expect(html).toContain("background:var(--chip)");
-    expect(html).toContain("border:1px solid var(--line-strong)");
+    // Liquid glass material (theme.css), not a flat chip fill.
+    expect(html).toContain('class="liquid-glass"');
+    expect(html).not.toContain("background:var(--chip)");
     expect(html).toContain("color:var(--accent)");
     expect(html).toContain("min-height:44px");
   });
@@ -31,6 +32,6 @@ describe("bubble back/close buttons", () => {
     expect(html).toContain("width:44px");
     expect(html).toContain("height:44px");
     expect(html).toContain("border-radius:50%");
-    expect(html).toContain("background:var(--chip)");
+    expect(html).toContain('class="liquid-glass"');
   });
 });

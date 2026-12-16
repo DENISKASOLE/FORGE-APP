@@ -42,8 +42,10 @@ export function HeroCard({ eyebrow, value, support, stats = [], onClick, style =
 
 // ---------- segmented control ----------
 export function SegmentedControl({ options, value, onChange, style = {} }) {
+  const activeIndex = Math.max(0, options.findIndex((o) => (typeof o === "string" ? o : o.key) === value));
   return (
-    <div role="tablist" style={{ display: "flex", background: "var(--seg-track)", borderRadius: 13, padding: 3, ...style }}>
+    <div role="tablist" className="liquid-seg" style={{ "--seg-index": activeIndex, "--seg-count": options.length, ...style }}>
+      <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" />
       {options.map((o) => {
         const key = typeof o === "string" ? o : o.key;
         const label = typeof o === "string" ? o : o.label;
@@ -55,10 +57,11 @@ export function SegmentedControl({ options, value, onChange, style = {} }) {
             aria-selected={active}
             onClick={() => onChange?.(key)}
             style={{
-              fontFamily: BRAND.sans, flex: 1, textAlign: "center", padding: "8px 2px", border: "none",
-              borderRadius: 10, fontSize: 11, fontWeight: 800, cursor: "pointer",
-              background: active ? "var(--accent)" : "transparent",
-              color: active ? "#fff" : BRAND.muted, transition: "background .15s, color .15s",
+              position: "relative", zIndex: 1,
+              fontFamily: BRAND.sans, flex: 1, minWidth: 0, textAlign: "center", padding: "9px 2px", border: "none",
+              borderRadius: 999, fontSize: 11, fontWeight: 800, cursor: "pointer",
+              background: "transparent",
+              color: active ? "#fff" : BRAND.muted, transition: "color .2s ease",
             }}
           >
             {label}

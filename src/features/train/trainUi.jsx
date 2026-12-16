@@ -8,14 +8,12 @@ export function TrainPrimary({ children, onClick, disabled = false, style = {} }
   return (
     <button
       type="button"
+      className="liquid-teal"
       onClick={onClick}
       disabled={disabled}
       style={{
         fontFamily: BRAND.sans,
-        background: TRAIN.deep,
         color: TRAIN.deepInk,
-        border: `1px solid ${TRAIN.deep}`,
-        boxShadow: "0 8px 20px -12px rgba(14,94,90,.55)",
         borderRadius: 999,
         padding: "11px 20px",
         minHeight: 44,
@@ -36,13 +34,12 @@ export function TrainGhost({ children, onClick, disabled = false, style = {} }) 
   return (
     <button
       type="button"
+      className="liquid-glass"
       onClick={onClick}
       disabled={disabled}
       style={{
         fontFamily: BRAND.sans,
-        background: TRAIN.chip,
         color: TRAIN.deep,
-        border: `1px solid ${TRAIN.hairline}`,
         borderRadius: 999,
         padding: "11px 18px",
         minHeight: 44,

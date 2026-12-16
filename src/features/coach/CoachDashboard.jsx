@@ -484,21 +484,23 @@ export function CoachToolsTab({ onOpen }) {
   </div>;
 }
 export function CoachBottomNav({ tab, setTab, unread }) {
+  const activeIndex = COACH_NAV.findIndex((i) => i.key === tab);
   return (
-    <div className="glass-nav" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "space-around", paddingTop: 10, paddingBottom: "max(10px, env(safe-area-inset-bottom))" }}>
-      {COACH_NAV.map((item) => {
-        const active = tab === item.key;
-        const color = active ? BRAND.btnInk : BRAND.dim;
-        return (
-          <button key={item.key} onClick={() => setTab(item.key)} style={{ fontFamily: BRAND.sans, background: "transparent", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 5, flex: 1, minWidth: 0, position: "relative", padding: 0 }}>
-            <div className={active ? "glass-pill-active" : undefined} style={{ width: 42, height: 28, borderRadius: 999, display: "grid", placeItems: "center", transition: "box-shadow .2s, background .2s" }}>
+    <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none" }}>
+      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box", "--seg-index": Math.max(0, activeIndex), "--seg-count": COACH_NAV.length }}>
+        {activeIndex >= 0 && <div aria-hidden="true" data-nav-bubble="true" className="glass-dock-pill liquid-dock-bubble" />}
+        {COACH_NAV.map((item) => {
+          const active = tab === item.key;
+          const color = active ? BRAND.gold : BRAND.dim;
+          return (
+            <button key={item.key} onClick={() => setTab(item.key)} aria-current={active ? "page" : undefined} style={{ position: "relative", zIndex: 1, fontFamily: BRAND.sans, background: "transparent", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, flex: 1, minWidth: 0, padding: 0 }}>
               {item.icon === "gear" || item.icon === "home" ? <NavIcon name={item.icon} color={color} /> : <CoachIcon name={item.icon} size={21} color={color} />}
-              {item.key === "alerts" && unread > 0 && <div style={{ position: "absolute", top: -2, right: 10, minWidth: 16, height: 16, padding: "0 4px", borderRadius: 999, background: BRAND.yellow, color: "#000", fontSize: 9, fontWeight: 500, display: "grid", placeItems: "center", border: `2px solid var(--shell)` }}>{unread > 9 ? "9+" : unread}</div>}
-            </div>
-            <div style={{ fontSize: 10, fontWeight: active ? 700 : 400, color: active ? BRAND.text : BRAND.dim }}>{item.label}</div>
-          </button>
-        );
-      })}
+              {item.key === "alerts" && unread > 0 && <div style={{ position: "absolute", top: 2, right: "calc(50% - 20px)", minWidth: 16, height: 16, padding: "0 4px", borderRadius: 999, background: BRAND.yellow, color: "#000", fontSize: 9, fontWeight: 500, display: "grid", placeItems: "center", border: "2px solid var(--shell)" }}>{unread > 9 ? "9+" : unread}</div>}
+              <div style={{ fontSize: 10, fontWeight: active ? 700 : 400, color: active ? BRAND.text : BRAND.dim, whiteSpace: "nowrap" }}>{item.label}</div>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -986,7 +988,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       ); })()}
       {privateOn && <SegmentedControl options={[{ key: "1:1", label: "In-Person" }, { key: "Online", label: "Online" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto auto", gap: 10 }}>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients..." style={inputStyle()} />
+        <input className="liquid-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients..." style={inputStyle()} />
         <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={inputStyle({ width: "auto" })}>
           <option value="recent">Sort: Recent</option>
           <option value="name">Sort: Name</option>

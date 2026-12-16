@@ -378,7 +378,7 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
         );
       })}
       <div style={{ marginTop: 10 }}>
-        <input placeholder={block.exercises.length ? "Add one of your exercises..." : "Search your exercises..."} value={addSearch} onChange={(e) => setAddSearch(e.target.value)} style={inputStyle()} />
+        <input className="liquid-search" placeholder={block.exercises.length ? "Add one of your exercises..." : "Search your exercises..."} value={addSearch} onChange={(e) => setAddSearch(e.target.value)} style={inputStyle()} />
         {customLibrary.length === 0 && (
           <div style={{ marginTop: 8, textAlign: "center", padding: 12 }}>
             <div style={{ color: BRAND.muted, fontSize: 12, marginBottom: 8 }}>No exercises in your library yet.</div>
@@ -971,7 +971,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           <div style={{ ...trainTitle, fontSize: 18 }}>Build today's session</div>
           <div style={{ color: TRAIN.muted, fontSize: 13, lineHeight: 1.5 }}>Replaces every exercise in today's log only - "{workout?.name || session.workoutName || "today's plan"}" stays exactly as planned for next time.</div>
           <TrainField label="Session name" value={swapName} onChange={setSwapName} />
-          <input placeholder="Search or type an exercise..." value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} />
+          <input className="liquid-search" placeholder="Search or type an exercise..." value={swapQuery} onChange={(e) => setSwapQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} />
           {swapQuery && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {exerciseLibrary.filter((n) => n.toLowerCase().includes(swapQuery.toLowerCase())).slice(0, 10).map((n) => (
@@ -1133,15 +1133,14 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const headerPill = {
     display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7,
     minHeight: 44, width: 96, boxSizing: "border-box", padding: "11px 10px",
-    borderRadius: 999, border: `1px solid ${TRAIN.hairline}`,
-    background: TRAIN.chip,
+    borderRadius: 999,
     fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, whiteSpace: "nowrap",
   };
   const loggerHeader = (
     <div style={{ display: "grid", gridTemplateColumns: "96px minmax(0,1fr) 96px", alignItems: "center", gap: 8, minWidth: 0 }}>
-      <button data-logger-exit-pill="true" onClick={handleExit} style={{ ...headerPill, justifySelf: "start", color: TRAIN.deep, cursor: "pointer" }}>‹ Exit</button>
+      <button data-logger-exit-pill="true" className="liquid-glass" onClick={handleExit} style={{ ...headerPill, justifySelf: "start", color: TRAIN.deep, cursor: "pointer" }}>‹ Exit</button>
       <div style={{ fontFamily: BRAND.display, fontWeight: 800, color: TRAIN.ink, fontSize: 15, letterSpacing: ".04em", textTransform: "uppercase", textAlign: "center", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.workoutName || workout?.name}</div>
-      <div data-logger-timer-pill="true" style={{ ...headerPill, justifySelf: "end", color: TRAIN.ink, fontVariantNumeric: "tabular-nums" }}>
+      <div data-logger-timer-pill="true" className="liquid-glass" style={{ ...headerPill, justifySelf: "end", color: TRAIN.ink, fontVariantNumeric: "tabular-nums" }}>
         {!editing && (
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0, opacity: .75 }}>
             <path d="M10 2.5h4" />
@@ -1217,7 +1216,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         {/* Bubble (Denis 2026-12-16): bare text over scrolling
             content was unreadable. Add exercise + sets count share
             one opaque Forge chip pill; Finish pill unchanged. */}
-        <span data-add-exercise-bubble="true" style={{ display: "inline-flex", alignItems: "center", gap: 8, background: TRAIN.chip, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, padding: "0 11px", minHeight: 44, boxSizing: "border-box", boxShadow: TRAIN.shadowSoft }}>
+        <span data-add-exercise-bubble="true" className="liquid-glass" style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 999, padding: "0 11px", minHeight: 44, boxSizing: "border-box" }}>
           <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 13.5, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0, whiteSpace: "nowrap" }}>+ Add exercise</button>
           <span aria-hidden="true" style={{ width: 1, height: 18, background: TRAIN.lineStrong, flexShrink: 0 }} />
           <span style={{ color: TRAIN.muted, fontSize: 13, fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{setsDoneCount}/{setsTotalCount} sets</span>
@@ -1225,7 +1224,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       </FixedActionBar>
       {addingExercise && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
-          <input placeholder="Search exercises..." value={addQuery} onChange={(e) => setAddQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} autoFocus />
+          <input className="liquid-search" placeholder="Search exercises..." value={addQuery} onChange={(e) => setAddQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} autoFocus />
           {addQuery && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {exerciseLibrary.filter((n) => n.toLowerCase().includes(addQuery.toLowerCase())).slice(0, 10).map((n) => (
@@ -1931,10 +1930,11 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
     || (timing.phase === "ended" && openDay.weekNum === finalWeekNum)
   );
   const weekMonthBubble = program && !openDay && !isCoach ? (
-    <div role="tablist" aria-label="Calendar view" style={{ display: "flex", background: "var(--card-soft)", border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, padding: 3, flexShrink: 0 }}>
+    <div role="tablist" aria-label="Calendar view" className="liquid-seg" style={{ flexShrink: 0, "--seg-index": mode === "month" ? 1 : 0, "--seg-count": 2 }}>
+      <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" />
       {[["week", "Week"], ["month", "Month"]].map(([m, label]) => (
         <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-          style={{ padding: "8px 16px", minHeight: 38, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".12em", background: mode === m ? TRAIN.deep : "transparent", color: mode === m ? TRAIN.deepInk : TRAIN.muted }}>{label}</button>
+          style={{ position: "relative", zIndex: 1, flex: 1, padding: "8px 16px", minHeight: 38, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".12em", background: "transparent", color: mode === m ? TRAIN.deepInk : TRAIN.muted, transition: "color .2s ease" }}>{label}</button>
       ))}
     </div>
   ) : null;

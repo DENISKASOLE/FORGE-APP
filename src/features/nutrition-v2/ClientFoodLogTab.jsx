@@ -91,7 +91,7 @@ function AddLogSheet({ foods, defaultMeal, onClose, onAdd }) {
 
         {mode === "search" ? (
           <>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search foods..." autoFocus
+            <input className="liquid-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search foods..." autoFocus
               style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${NT.lineSoft}`, background: NT.card2, color: NT.text, fontFamily: NT.sans, fontSize: 13.5, padding: "11px 14px", borderRadius: 14, outline: "none", marginBottom: 8 }} />
             <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 260, overflow: "auto" }}>
               {matches.map((f) => (

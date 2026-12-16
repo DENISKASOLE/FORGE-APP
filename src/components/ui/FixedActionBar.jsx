@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 // a portal to <body> so no transformed/animated ancestor (screen
 // entrances, glass cards) can become its containing block and drag it
 // along with the scroll - position:sticky inside the page scroller
-// did exactly that. The gradient scrim lets rows fade under it;
+// did exactly that. Actions sit in a liquid-glass tray (Denis,
+// 2026-12-16) so content melts under the blur; gradient scrim fades rows.
 // pointer events pass through everywhere except the actions.
 // `offset` lifts the bar above chrome that stays visible (client
 // bottom nav). Callers add matching padding-bottom to their content
@@ -23,21 +24,26 @@ export function FixedActionBar({ children, offset = "0px", maxWidth = 480, zInde
         zIndex,
         display: "flex",
         justifyContent: "center",
-        padding: "26px 14px calc(14px + env(safe-area-inset-bottom, 0px))",
+        padding: "20px 14px calc(12px + env(safe-area-inset-bottom, 0px))",
         background: "linear-gradient(to bottom, transparent, var(--page) 42%)",
         pointerEvents: "none",
       }}
     >
       <div
+        data-action-tray="true"
+        className="liquid-tray"
         style={{
           width: "100%",
           maxWidth,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: 14,
+          gap: 10,
           flexWrap: "wrap",
           pointerEvents: "auto",
+          borderRadius: 32,
+          padding: 6,
+          boxSizing: "border-box",
         }}
       >
         {children}

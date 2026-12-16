@@ -17,7 +17,7 @@ export function SwapExercise({ entry, library, programSubs, isCoach, open, onTog
   const showSearch = isCoach || total > 6;
   return (
     <div>
-      {!hideButton && <button onClick={() => { onToggle(); setQuery(""); }} style={{ background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, color: TRAIN.deep, fontWeight: 600, cursor: "pointer", fontSize: 14, padding: "10px 16px", minHeight: 44, fontFamily: BRAND.sans }}>{open ? "Cancel swap" : "⇄ Swap exercise"}</button>}
+      {!hideButton && <button className="liquid-glass" onClick={() => { onToggle(); setQuery(""); }} style={{ borderRadius: 999, color: TRAIN.deep, fontWeight: 600, cursor: "pointer", fontSize: 14, padding: "10px 16px", minHeight: 44, fontFamily: BRAND.sans }}>{open ? "Cancel swap" : "⇄ Swap exercise"}</button>}
       {open && (
         <div style={{ marginTop: 8 }}>
           {!isCoach && total === 0 ? (
@@ -25,7 +25,7 @@ export function SwapExercise({ entry, library, programSubs, isCoach, open, onTog
           ) : (
             <>
               {!isCoach && <div style={{ fontSize: 13.5, color: TRAIN.muted, marginBottom: 8 }}>Swaps your coach approved for {entry.name}:</div>}
-              {showSearch && <input placeholder={isCoach ? "Search any exercise..." : "Search swaps..."} value={query} onChange={(e) => setQuery(e.target.value)} style={inputStyle({ background: TRAIN.chip, color: TRAIN.ink, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14 })} />}
+              {showSearch && <input className="liquid-search" placeholder={isCoach ? "Search any exercise..." : "Search swaps..."} value={query} onChange={(e) => setQuery(e.target.value)} style={inputStyle({ background: TRAIN.chip, color: TRAIN.ink, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14 })} />}
             </>
           )}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
@@ -63,7 +63,7 @@ export function SubstitutePicker({ value = [], onChange, names = [], exclude = "
           ))}
         </div>
       )}
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search an exercise to add as a swap..." style={inputStyle()} />
+      <input className="liquid-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search an exercise to add as a swap..." style={inputStyle()} />
       {matches.length > 0 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
           {matches.map((n) => <button key={n} type="button" onClick={() => { onChange([...chosen, n]); setQ(""); }} style={pill}>+ {n}</button>)}

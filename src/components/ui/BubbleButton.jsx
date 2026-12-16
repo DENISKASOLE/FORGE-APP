@@ -1,11 +1,11 @@
 import { BRAND } from "../../theme/tokens.js";
 
 // Denis, 2026-12-16: every Back / Exit / Close in the app gets a bubble
-// (pill background) so it is readable over scrolling content and easy to
-// find, same language as the logger Exit pill. One shared style so no
-// screen drifts back to plain text: chip surface, hairline border,
-// radius 999, teal text for Back/Exit, 44px tap target, light+dark
-// through the theme tokens.
+// so it is readable over scrolling content and easy to find. Same day,
+// second pass: the bubble is iPhone liquid glass (.liquid-glass in
+// theme.css - translucent, backdrop blur+saturate, bright top edge,
+// soft shadow), teal text for Back/Exit, 44px tap target, light+dark
+// through the theme tokens. Material lives in CSS so no screen drifts.
 export const bubbleStyle = {
   display: "inline-flex",
   alignItems: "center",
@@ -14,9 +14,6 @@ export const bubbleStyle = {
   minHeight: 44,
   padding: "0 16px",
   borderRadius: 999,
-  background: "var(--chip)",
-  border: "1px solid var(--line-strong)",
-  boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)",
   color: "var(--accent)",
   fontFamily: BRAND.sans,
   fontSize: 15,
@@ -32,6 +29,7 @@ export function BackButton({ children = "‹ Back", onClick, disabled = false, s
     <button
       type="button"
       data-back-bubble="true"
+      className="liquid-glass"
       onClick={onClick}
       disabled={disabled}
       style={{ ...bubbleStyle, opacity: disabled ? 0.5 : 1, cursor: disabled ? "not-allowed" : "pointer", ...style }}
@@ -48,6 +46,7 @@ export function CloseButton({ onClick, disabled = false, style = {}, label = "Cl
     <button
       type="button"
       data-close-bubble="true"
+      className="liquid-glass"
       onClick={onClick}
       disabled={disabled}
       aria-label={label}

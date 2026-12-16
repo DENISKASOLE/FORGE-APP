@@ -31,7 +31,7 @@ export function ToastHost() {
       {toasts.map((t) => {
         const color = TYPE_COLOR[t.type] || TYPE_COLOR.info;
         return (
-          <div key={t.id} onClick={() => dismiss(t.id)} style={{ pointerEvents: "auto", cursor: "pointer", width: "100%", maxWidth: 420, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderLeft: `2px solid ${color}`, borderRadius: BRAND.radiusCard, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, animation: "forge-toast-in .18s ease-out", boxShadow: "0 14px 34px -14px var(--glass-shadow)" }}>
+          <div key={t.id} onClick={() => dismiss(t.id)} className="liquid-glass-strong" style={{ pointerEvents: "auto", cursor: "pointer", width: "100%", maxWidth: 420, borderLeft: `2px solid ${color}`, borderRadius: 999, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10, animation: "forge-toast-in .18s ease-out" }}>
             <div style={{ width: 20, height: 20, borderRadius: "50%", background: `color-mix(in srgb, ${color} 22%, transparent)`, color, display: "grid", placeItems: "center", fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{TYPE_ICON[t.type] || TYPE_ICON.info}</div>
             <div style={{ fontFamily: BRAND.sans, color: BRAND.text, fontSize: 13, fontWeight: 600, lineHeight: 1.35, minWidth: 0 }}>{t.message}</div>
           </div>

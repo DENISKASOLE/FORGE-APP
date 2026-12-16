@@ -204,7 +204,7 @@ export function FoodsLibraryScreen({ trainerId, onBack }) {
         <Button onClick={() => setEditing({})}>+ New Food</Button>
       </div>
 
-      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search foods or brands..." style={inputStyle()} />
+      <input className="liquid-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search foods or brands..." style={inputStyle()} />
       <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2, WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none", scrollSnapType: "x proximity" }}>
         <Chip selected={category === "all"} onClick={() => setCategory("all")}>All</Chip>
         {FOOD_CATEGORIES.map((c) => <Chip key={c} selected={category === c} onClick={() => setCategory(c)}>{CATEGORY_LABELS[c]}</Chip>)}

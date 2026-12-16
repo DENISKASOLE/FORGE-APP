@@ -109,9 +109,9 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
           menu (single) or sit on its own row below (superset),
           leaving wasted space and a longer card. */}
       <div data-exercise-action-row="true" style={{ display: "flex", gap: 8, alignItems: "stretch", borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 12 }}>
-        {onSwap && <button data-action="swap" aria-expanded={swapOpen} onClick={onSwap} style={{ ...trainChip, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>{swapOpen ? "Cancel" : "⇄ Swap"}</button>}
-        <button data-action="add-set" onClick={() => addSet(entry.id)} style={{ ...trainChip, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>+ Add set</button>
-        {onHistory && <button data-action="history" onClick={onHistory} style={{ ...trainChip, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>History</button>}
+        {onSwap && <button data-action="swap" className="liquid-glass" aria-expanded={swapOpen} onClick={onSwap} style={{ ...trainChip, background: undefined, border: undefined, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>{swapOpen ? "Cancel" : "⇄ Swap"}</button>}
+        <button data-action="add-set" className="liquid-glass" onClick={() => addSet(entry.id)} style={{ ...trainChip, background: undefined, border: undefined, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>+ Add set</button>
+        {onHistory && <button data-action="history" className="liquid-glass" onClick={onHistory} style={{ ...trainChip, background: undefined, border: undefined, flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "10px 6px", fontSize: 14, cursor: "pointer", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>History</button>}
       </div>
       {prog && (
         <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, marginTop: 10, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, padding: "9px 12px" }}>
