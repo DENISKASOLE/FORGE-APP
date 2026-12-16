@@ -32,6 +32,7 @@ import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
 import { QuickLogMenu } from "../quicklog/QuickLogMenu.jsx";
 import { HomeDaily } from "../home/HomeDaily.jsx";
+import { NotificationsScreen, useClientNotifications } from "../home/NotificationBell.jsx";
 import { useEdgeSwipeBack, useTabScrollMemory } from "../../lib/gestures.js";
 import { CoachSidebarShell } from "../coach/CoachSidebarShell.jsx";
 import { HeroCard } from "../../components/ui/DesignSystem.jsx";
@@ -63,9 +64,19 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const [trainImmersive, setTrainImmersive] = useState(false);
   const trainHideNav = tab === "program" && trainImmersive;
   const [quickView, setQuickView] = useState(null);
+  // Notification deep link (Denis, 2026-12-16): tapping a notification
+  // lands on the exact place - that session preview/logger, Progress
+  // Check-in/Trends/Photos, Nutrition Log/Plan, Payments.
+  const [deepLink, setDeepLink] = useState(null);
+  const { unread: unreadNotifications } = useClientNotifications(client);
+  function openNotification(n) {
+    const link = n?.link || { tab: n?.target || "home" };
+    setDeepLink({ ...link, nonce: Date.now() });
+    setTab(link.tab);
+  }
   // Native navigation feel (client side): swipe from the left edge to go
   // back from a sub-screen, and each tab remembers where you scrolled to.
-  const backTarget = isCoach ? null : ["payments", "profile", "ai_coach", "sessions"].includes(tab) ? "me_hub" : null;
+  const backTarget = isCoach ? null : ["payments", "profile", "ai_coach", "sessions", "notifications"].includes(tab) ? "me_hub" : null;
   const swipeRef = useEdgeSwipeBack(() => backTarget && setTab(backTarget), !!backTarget);
   useTabScrollMemory(tab, MAIN_TABS);
   const isMobile = useIsMobile(520);
@@ -94,12 +105,13 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   // ---- content block shared by both coach (tab bar) and client (bottom nav) ----
   const content = <>
     {tab === "home" && !isCoach && <InstallPrompt color={client.color} />}
-    {tab === "home" && <HomeDaily client={client} updateClient={updateClient} goTo={!isCoach ? setTab : undefined} unread={(client.messages || []).filter((m) => m.from === "coach" && !m.read).length} openLog={!isCoach ? setQuickView : undefined} />}
+    {tab === "home" && <HomeDaily client={client} updateClient={updateClient} goTo={!isCoach ? setTab : undefined} onOpenNotification={!isCoach ? openNotification : undefined} unread={(client.messages || []).filter((m) => m.from === "coach" && !m.read).length} openLog={!isCoach ? setQuickView : undefined} />}
     {tab === "profile" && <ProfileTab client={client} updateClient={updateClient} isCoach={isCoach} />}
-    {tab === "program" && <ProgramTab client={client} updateClient={updateClient} isCoach={isCoach} onImmersiveChange={!isCoach ? setTrainImmersive : null} />}
-    {tab === "nutrition" && <NutritionFlow client={client} updateClient={updateClient} isCoach={isCoach} />}
+    {tab === "program" && <ProgramTab key={deepLink?.nonce || "program"} client={client} updateClient={updateClient} isCoach={isCoach} onImmersiveChange={!isCoach ? setTrainImmersive : null} deepLink={deepLink} />}
+    {tab === "nutrition" && <NutritionFlow key={deepLink?.nonce || "nutrition"} client={client} updateClient={updateClient} isCoach={isCoach} initialView={deepLink?.fuelView || "log"} />}
     {tab === "progress" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
-    {tab === "progress_hub" && <ProgressHub client={client} updateClient={updateClient} isCoach={isCoach} />}
+    {tab === "progress_hub" && <ProgressHub key={deepLink?.nonce || "progress"} client={client} updateClient={updateClient} isCoach={isCoach} initialSub={deepLink?.sub || "trends"} />}
+    {tab === "notifications" && !isCoach && <NotificationsScreen client={client} onOpen={openNotification} />}
     {tab === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "schedule" && <ScheduleTab client={client} updateClient={updateClient} />}
     {tab === "packages" && <PackagesTab client={client} updateClient={updateClient} isCoach={isCoach} />}
@@ -181,7 +193,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   // ---- CLIENT: bottom nav (Home / Train / Fuel / Progress / Me), full-bleed
   // content, no top bar. Main tabs have no Back button (the bottom bar is
   // the navigation); only sub-screens opened from Me go back to Me.
-  const parentHub = ["payments", "profile", "ai_coach", "sessions"].includes(tab) ? "me_hub" : null;
+  const parentHub = ["payments", "profile", "ai_coach", "sessions", "notifications"].includes(tab) ? "me_hub" : null;
   const parentHubLabel = "Me";
   const unreadMessages = (client.messages || []).filter((m) => m.from === "coach" && !m.read).length;
   // Photo top-right on every main screen except Home (which has its own in
@@ -216,8 +228,10 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
             />
             <SettingsGroup label="Your coaching">
               {!isCoach && <SettingsRow icon="msg" color={BRAND.green} title="Message your coach" sub="Opens WhatsApp" onClick={() => handleMeOpen("whatsapp")} />}
-              {!isCoach && <SettingsRow icon="sparkle" color={BRAND.blue} title="AI Coach" sub="Chat anytime" onClick={() => setTab("ai_coach")} last={isOnline} />}
-              {!isOnline && <SettingsRow icon="calendar" color={BRAND.yellow} title="My sessions" sub={sessionsSub(client)} onClick={() => setTab("sessions")} last />}
+              {!isCoach && <SettingsRow icon="sparkle" color={BRAND.blue} title="AI Coach" sub="Chat anytime" onClick={() => setTab("ai_coach")} />}
+              {!isOnline && <SettingsRow icon="calendar" color={BRAND.yellow} title="My sessions" sub={sessionsSub(client)} onClick={() => setTab("sessions")} />}
+              <SettingsRow icon="bell" color={BRAND.green} title="Notifications" sub="Check-ins, sessions, payments" onClick={() => setTab("notifications")} last
+                right={<span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>{unreadNotifications > 0 && <span data-notification-badge="true" style={{ background: "var(--red)", color: "#fff", borderRadius: 999, fontSize: 11, fontWeight: 800, padding: "3px 8px" }}>{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}<span style={{ color: BRAND.dim, fontSize: 17, lineHeight: 1 }}>›</span></span>} />
             </SettingsGroup>
             <SettingsGroup label="Account">
               <SettingsRow icon="card" color={BRAND.yellow} title="Payments" value={paymentStatus(client).label} onClick={() => setTab("payments")} last />

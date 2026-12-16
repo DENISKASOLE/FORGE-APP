@@ -16,6 +16,12 @@ import {
   Sparkle,
   Moon,
   CheckCircle,
+  Egg,
+  Wallet,
+  BowlFood,
+  Camera,
+  WarningCircle,
+  BookOpen,
 } from "@phosphor-icons/react";
 
 const NAV_ICON_COMPONENTS = {
@@ -36,6 +42,12 @@ const NAV_ICON_COMPONENTS = {
   sparkle: Sparkle,
   moon: Moon,
   checkcircle: CheckCircle,
+  egg: Egg,
+  wallet: Wallet,
+  bowl: BowlFood,
+  camera: Camera,
+  warning: WarningCircle,
+  book: BookOpen,
 };
 
 export function NavIcon({ name, size = 21, color = "currentColor", rotate = 0 }) {

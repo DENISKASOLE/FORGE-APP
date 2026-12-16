@@ -424,8 +424,8 @@ export function ProgressMenu({ sub, setSub }) {
   );
 }
 
-export function ProgressHub({ client, updateClient, isCoach }) {
-  const [sub, setSub] = useState("trends");
+export function ProgressHub({ client, updateClient, isCoach, initialSub = "trends" }) {
+  const [sub, setSub] = useState(initialSub);
   // Coach keeps the old top pills (ProgressHub is a client screen in
   // practice; coach reaches Progress through the client tab bar).
   if (isCoach) {

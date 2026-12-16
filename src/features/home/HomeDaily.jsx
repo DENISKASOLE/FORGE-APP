@@ -66,7 +66,7 @@ function workoutToday(client) {
 // Tapping a tile opens the matching quick-log sheet (steps, water, sleep,
 // weight & measurements) or the related tab. Days after today are shown
 // but can't be selected; a past day shows that day's food, habits and mood.
-export function HomeDaily({ client, updateClient, goTo, openLog }) {
+export function HomeDaily({ client, updateClient, goTo, openLog, onOpenNotification }) {
   const todayISO = isoDate();
   const [dateISO, setDateISO] = useState(todayISO);
   const isToday = dateISO === todayISO;
@@ -116,7 +116,7 @@ export function HomeDaily({ client, updateClient, goTo, openLog }) {
             <span style={{ display: "block", color: "var(--accent)" }}>by Coach Denis</span>
           </div>
         )}
-        right={goTo ? <NotificationBell client={client} goTo={goTo} /> : null}
+        right={goTo ? <NotificationBell client={client} goTo={goTo} onOpenNotification={onOpenNotification} /> : null}
       />
       {/* Everything below drawn ~10% smaller (Denis, Nov 18 2026). zoom
           keeps the layout full-width and scales text, rings and tiles

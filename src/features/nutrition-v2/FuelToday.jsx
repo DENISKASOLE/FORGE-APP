@@ -169,10 +169,10 @@ function pill(bg, fg) {
 // logged foods show as small layers under the meal here. Same data layer
 // as before (planForDate, log entries, mealOutcomeFor) - new UI only.
 // Viewing a date after today is read-only.
-export function FuelToday({ client, updateClient, plans, logs, marks, notes, onWrite, onOpenWeek }) {
+export function FuelToday({ client, updateClient, plans, logs, marks, notes, onWrite, onOpenWeek, initialView = "log" }) {
   const todayISO = isoDate();
   const [dateISO, setDateISO] = useState(todayISO);
-  const [view, setView] = useState("log");
+  const [view, setView] = useState(initialView === "plan" ? "plan" : "log");
   const [openMealKey, setOpenMealKey] = useState(null);
   const coachName = useCoachName(client.trainer_id);
   const editable = dateISO <= todayISO;

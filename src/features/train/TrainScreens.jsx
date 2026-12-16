@@ -1876,7 +1876,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
 // ProgramTab reports immersive training screens (preview, logger,
 // finish, report) up to the shell via onImmersiveChange so it can
 // hide the bottom nav; the Train days home keeps it.
-export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = null }) {
+export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = null, deepLink = null }) {
   const isMobile = useIsMobile(520);
   const [program, setProgram] = useState(client.program?.version === 2 ? client.program : null);
   const [logs, setLogs] = useState(client.trainingLogs || emptyTrainingLogs());
@@ -1886,7 +1886,7 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
   const [live, setLive] = useState(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [mode, setMode] = useState("week");
-  const [openKey, setOpenKey] = useState(null);
+  const [openKey, setOpenKey] = useState(deepLink?.dayKey || null);
   const [weekNum, setWeekNum] = useState(() => currentProgramWeek(client.program));
   const [monthCursor, setMonthCursor] = useState(() => new Date());
   useEffect(() => {
@@ -1894,6 +1894,14 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
     return () => onImmersiveChange?.(false);
   }, [live, openKey, onImmersiveChange]);
   const days = useMemo(() => buildProgramDays(program, logs), [program, logs]);
+  // Notification deep link: resume goes straight into the logger for
+  // that session; today/missed open that day's preview (openKey above).
+  const deepLinkDone = useRef(false);
+  useEffect(() => {
+    if (deepLinkDone.current || !deepLink?.resume || !deepLink.dayKey) return;
+    const day = days.find((d) => d.key === deepLink.dayKey);
+    if (day?.session?.status === "in_progress") { deepLinkDone.current = true; setLive(day.session); }
+  }, [deepLink, days]);
   // Only the section that actually changed is saved: logging a set writes
   // training_logs alone. (It used to re-save the whole program on every set,
   // which could overwrite program changes the coach had just made.)

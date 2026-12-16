@@ -16,7 +16,7 @@ import { isoDate } from "../../lib/dateUtils.js";
 // NutritionV2Progress get their own pass); this file is the
 // client-facing shell - FuelToday with FuelWeek pushed over it, the
 // coach Nutrition dashboard (Coach.dc.html) still to come.
-export function NutritionV2Flow({ client, updateClient, isCoach }) {
+export function NutritionV2Flow({ client, updateClient, isCoach, initialView = "log" }) {
   // Coach opens on the client's Food log (Nov 27 2026) - what they actually ate.
   const [coachTab, setCoachTab] = useState("log");
   const [clientScreen, setClientScreen] = useState("today");
@@ -77,6 +77,7 @@ export function NutritionV2Flow({ client, updateClient, isCoach }) {
       notes={notes}
       onWrite={writeDay}
       onOpenWeek={() => setClientScreen("week")}
+      initialView={initialView}
     />
   );
 }

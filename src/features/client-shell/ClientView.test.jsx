@@ -20,6 +20,9 @@ describe("client main tabs have no Back button", () => {
     expect(html).toContain(">Settings</h1>");
     expect(html).toContain(">Me<");
     expect(html).toContain("Your coaching");
+    // Notifications lives in Me under Your coaching (Denis, 2026-12-16).
+    expect(html).toContain(">Notifications<");
+    expect(html).toContain("Check-ins, sessions, payments");
   });
 
   it("sub-screen opened from Me still goes back to Me", () => {
