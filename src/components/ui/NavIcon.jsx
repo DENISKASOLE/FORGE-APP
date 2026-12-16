@@ -22,6 +22,8 @@ import {
   Camera,
   WarningCircle,
   BookOpen,
+  Key,
+  Trash,
 } from "@phosphor-icons/react";
 
 const NAV_ICON_COMPONENTS = {
@@ -48,6 +50,8 @@ const NAV_ICON_COMPONENTS = {
   camera: Camera,
   warning: WarningCircle,
   book: BookOpen,
+  key: Key,
+  trash: Trash,
 };
 
 export function NavIcon({ name, size = 21, color = "currentColor", rotate = 0 }) {

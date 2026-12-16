@@ -23,6 +23,16 @@ describe("client main tabs have no Back button", () => {
     // Notifications lives in Me under Your coaching (Denis, 2026-12-16).
     expect(html).toContain(">Notifications<");
     expect(html).toContain("Check-ins, sessions, payments");
+    // Denis, 2026-12-16: Appearance (not Theme), Account /
+    // Password & security (not Settings / Password & account),
+    // Log out last, About Forge lives inside Account.
+    expect(html).toContain(">Appearance<");
+    expect(html).not.toContain(">Theme<");
+    expect(html).toContain(">Account<");
+    expect(html).toContain("Password &amp; security");
+    expect(html).not.toContain("Password &amp; account");
+    expect(html).not.toContain("About Forge");
+    expect(html.indexOf(">Account<")).toBeLessThan(html.indexOf(">Log out<"));
   });
 
   it("sub-screen shows symbol-only Back (previous screen, fallback Me)", () => {
