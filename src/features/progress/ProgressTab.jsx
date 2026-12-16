@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { useIsMobile } from "../../lib/browser.js";
@@ -395,38 +394,34 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
 
 const PROGRESS_TABS = [["trends", "Trends"], ["photos", "Photos"], ["checkins", "Check-in"], ["habits", "Habits"]];
 
-// Progress options live in a bottom dock replacing the main bottom
-// nav (Denis, 2026-12-15: "No home icon, just the four options").
-// Portal to <body>: the shell's fx-fade entrance transform would
-// otherwise become the fixed dock's containing block and drag it
-// with the scroll. Same footprint as ClientBottomNav (64px capsule,
-// safe-area) so shell content padding and the check-in flow's pinned
-// Next/Send bar (offset 88px, above the dock) keep clearing it.
-// Liquid glass capsule (Denis, 2026-12-16) with ONE teal bubble that
-// slides between the four options, iPhone-style.
-export function ProgressDock({ sub, setSub }) {
+// Progress options back at the TOP as a sticky glass segmented menu
+// (Denis, 2026-12-16): the bottom dock replacing the main nav was
+// annoying, and the old top pills scrolled away so people never saw
+// them. The menu sticks under the safe area and never scrolls off;
+// the main bottom bar stays persistent below. One teal bubble slides
+// between Trends/Photos/Check-in/Habits (inline transform - a
+// --seg-index custom property does not transition).
+export function ProgressMenu({ sub, setSub }) {
   const activeIndex = Math.max(0, PROGRESS_TABS.findIndex(([k]) => k === sub));
-  const dock = (
-    <nav aria-label="Progress" data-progress-dock="true" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", alignItems: "center", padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none", fontFamily: BRAND.sans }}>
-      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box", "--seg-index": activeIndex, "--seg-count": PROGRESS_TABS.length }}>
-        <div aria-hidden="true" data-dock-bubble="true" className="liquid-dock-bubble liquid-teal" />
+  return (
+    <div data-progress-menu="true" style={{ position: "sticky", top: "calc(6px + env(safe-area-inset-top, 0px))", zIndex: 60, margin: "0 -2px", padding: "6px 2px 10px", background: "linear-gradient(to bottom, var(--page) 72%, transparent)", fontFamily: BRAND.sans }}>
+      <nav aria-label="Progress" role="tablist" className="liquid-seg" style={{ height: 48, boxSizing: "border-box", alignItems: "stretch" }}>
+        <div aria-hidden="true" data-menu-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": PROGRESS_TABS.length, transform: `translateX(${activeIndex * 100}%)` }} />
         {PROGRESS_TABS.map(([k, l]) => {
           const active = sub === k;
           return (
-            <button key={k} type="button" onClick={() => setSub(k)} aria-current={active ? "page" : undefined}
+            <button key={k} type="button" role="tab" aria-selected={active} onClick={() => setSub(k)} aria-current={active ? "page" : undefined}
               style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, border: "none", borderRadius: 999, cursor: "pointer", padding: "0 2px", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "transparent", color: active ? "#FFFFFF" : BRAND.muted, transition: "color .2s ease" }}>
               {l}
             </button>
           );
         })}
-      </div>
-    </nav>
+      </nav>
+    </div>
   );
-  if (typeof document === "undefined") return dock;
-  return createPortal(dock, document.body);
 }
 
-export function ProgressHub({ client, updateClient, isCoach, onBack = null }) {
+export function ProgressHub({ client, updateClient, isCoach }) {
   const [sub, setSub] = useState("trends");
   const isMobile = useIsMobile(520);
   // Coach keeps the old top pills (ProgressHub is a client screen in
@@ -441,19 +436,17 @@ export function ProgressHub({ client, updateClient, isCoach, onBack = null }) {
     </div>;
   }
   return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-    {/* No home icon in the dock, so the way out is a small Back by
-        the Progress title; it returns to Home and the main nav. */}
-    <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-      {onBack && <BackButton onClick={onBack} />}
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 400, color: BRAND.muted, letterSpacing: "0.1em", marginBottom: 2 }}>PROGRESS</div>
-        <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text, lineHeight: 1.1 }}>Progress</div>
-      </div>
+    {/* No Back button in Progress (Denis, 2026-12-16): that space
+        belongs to the sticky options menu, and the persistent main
+        bottom bar is the way out. */}
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 400, color: BRAND.muted, letterSpacing: "0.1em", marginBottom: 2 }}>PROGRESS</div>
+      <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text, lineHeight: 1.1 }}>Progress</div>
     </div>
+    <ProgressMenu sub={sub} setSub={setSub} />
     {sub === "trends" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} hideTitle />}
     {sub === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
     {sub === "checkins" && <CheckInsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     {sub === "habits" && <HabitsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
-    <ProgressDock sub={sub} setSub={setSub} />
   </div>;
 }

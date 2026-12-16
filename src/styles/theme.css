@@ -408,24 +408,27 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     0 8px 20px -8px color-mix(in srgb, var(--accent) 55%, transparent);
   color: #FFFFFF;
 }
-/* Segmented track + ONE sliding bubble. Callers set --seg-index and
-   --seg-count inline; buttons are equal flex so translateX(index*100%)
-   lands exactly. Spring-ish ease; reduced-motion is handled by the
-   global rule below (transition-duration ~0). */
+/* Segmented track + ONE sliding bubble. Buttons are equal flex so
+   translateX(index*100%) lands exactly. The transform MUST be set
+   inline on the bubble element: driving it from a --seg-index custom
+   property does not transition (unregistered custom properties change
+   discretely, so the bubble teleported - Denis's phone, 2026-12-16).
+   --seg-count only sizes the bubble width. Spring-ish ease;
+   reduced-motion is handled by the global rule below. */
 .liquid-seg { position: relative; display: flex; padding: 3px; border-radius: 999px; }
 .liquid-seg-bubble {
   position: absolute; top: 3px; bottom: 3px; left: 3px;
   width: calc((100% - 6px) / var(--seg-count, 2));
-  transform: translateX(calc(var(--seg-index, 0) * 100%));
   transition: transform .38s cubic-bezier(.3,1.35,.45,1);
+  will-change: transform;
   border-radius: 999px; pointer-events: none;
 }
 /* Dock bubble: same slide, 5px capsule padding. */
 .liquid-dock-bubble {
   position: absolute; top: 5px; bottom: 5px; left: 5px;
   width: calc((100% - 10px) / var(--seg-count, 5));
-  transform: translateX(calc(var(--seg-index, 0) * 100%));
   transition: transform .42s cubic-bezier(.3,1.35,.45,1);
+  will-change: transform;
   border-radius: 999px; pointer-events: none;
 }
 /* Search pills: glass capsule input. Strong fill keeps typed text and

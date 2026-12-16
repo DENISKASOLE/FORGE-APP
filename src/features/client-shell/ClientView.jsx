@@ -54,14 +54,13 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const tab = tabProp !== undefined ? tabProp : tabState;
   const setTab = setTabProp || setTabState;
   const [showSettings, setShowSettings] = useState(false);
-  // Training screens (workout preview, logger, finish, report) hide the
-  // bottom nav; ProgramTab reports when one is open. Train home keeps it.
-  // Progress replaces the main nav with its own four-option dock
-  // (Denis: no home icon, just Trends/Photos/Check-in/Habits; a small
-  // Back by the Progress title returns Home and the main nav).
+  // Training screens (workout preview, logger, finish, report) slide
+  // the bottom nav away; ProgramTab reports when one is open. Train
+  // home keeps it. The main bar is persistent everywhere else,
+  // Progress included (Denis, 2026-12-16: the Progress dock replacing
+  // it was annoying; Progress options are a sticky menu at the top).
   const [trainImmersive, setTrainImmersive] = useState(false);
   const trainHideNav = tab === "program" && trainImmersive;
-  const hideBottomNav = trainHideNav || tab === "progress_hub";
   const [quickView, setQuickView] = useState(null);
   // Native navigation feel (client side): swipe from the left edge to go
   // back from a sub-screen, and each tab remembers where you scrolled to.
@@ -99,7 +98,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     {tab === "program" && <ProgramTab client={client} updateClient={updateClient} isCoach={isCoach} onImmersiveChange={!isCoach ? setTrainImmersive : null} />}
     {tab === "nutrition" && <NutritionFlow client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "progress" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
-    {tab === "progress_hub" && <ProgressHub client={client} updateClient={updateClient} isCoach={isCoach} onBack={!isCoach ? () => setTab("home") : null} />}
+    {tab === "progress_hub" && <ProgressHub client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "schedule" && <ScheduleTab client={client} updateClient={updateClient} />}
     {tab === "packages" && <PackagesTab client={client} updateClient={updateClient} isCoach={isCoach} />}
@@ -232,7 +231,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
       </main>
       {showSettings && <ClientSettingsModal client={client} onClose={() => setShowSettings(false)} />}
       <QuickLogMenu client={client} updateClient={updateClient} open={false} onClose={() => {}} view={quickView} setView={setQuickView} />
-      {!hideBottomNav && <ClientBottomNav tab={tab} setTab={setTab} client={client} unread={unreadMessages} />}
+      <ClientBottomNav tab={tab} setTab={setTab} client={client} unread={unreadMessages} hidden={trainHideNav} />
     </div>
   );
 }

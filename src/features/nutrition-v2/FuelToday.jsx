@@ -212,8 +212,8 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
         <div style={{ fontSize: 14, color: BRAND.muted, marginTop: 3 }}>{sub}</div>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <div role="tablist" className="liquid-seg" style={{ "--seg-index": view === "plan" ? 1 : 0, "--seg-count": 2 }}>
-          <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" />
+        <div role="tablist" className="liquid-seg">
+          <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": 2, transform: `translateX(${view === "plan" ? 100 : 0}%)` }} />
           {[["log", "Log"], ["plan", "Plan"]].map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
               style={{ position: "relative", zIndex: 1, flex: 1, padding: "9px 18px", minHeight: 38, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".12em", background: "transparent", color: view === k ? BRAND.btnInk : BRAND.muted, transition: "color .2s ease" }}>{label}</button>
