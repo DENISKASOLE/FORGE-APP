@@ -1283,7 +1283,9 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
 export function DayPill({ day, compact = false }) {
   const base = { fontSize: compact ? 8.5 : 9.5, fontWeight: 500, width: "100%", textAlign: "center", lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box" };
   if (day.isRest) return <div style={{ ...base, color: TRAIN.faint }}>Rest</div>;
-  if (day.state === "completed") return <div style={{ ...base, color: TRAIN.muted }}><span style={{ color: TRAIN.deep, fontWeight: 700 }}>✓</span> {day.workout.name}</div>;
+  // A future session cannot be done (stale completed flag from a
+  // shifted program date / reused ids): it reads as scheduled.
+  if (day.state === "completed" && day.dateISO <= isoDate(new Date())) return <div style={{ ...base, color: TRAIN.muted }}><span style={{ color: TRAIN.deep, fontWeight: 700 }}>✓</span> {day.workout.name}</div>;
   if (day.state === "missed") return <div style={{ ...base, color: TRAIN.faint }}>{day.workout.name}</div>;
   if (day.state === "in_progress" || day.state === "today") return <div style={{ ...base, color: TRAIN.ink, fontWeight: 700 }}>{day.workout.name}</div>;
   return <div style={{ ...base, color: TRAIN.muted }}>{day.workout.name}</div>;
@@ -1297,8 +1299,9 @@ export function dayBorder(day) {
 // dotted. Today is only the capsule; its ring shows today's state.
 export function trainRingState(day, todayISO) {
   if (!day || day.isRest) return "rest";
-  if (day.state === "completed") return "done";
   if (day.session?.status === "in_progress" || day.state === "in_progress") return "started";
+  // Future completed flag is stale, never done: scheduled.
+  if (day.state === "completed" && day.dateISO <= todayISO) return "done";
   if (day.dateISO < todayISO || day.state === "missed") return "missed";
   return "scheduled";
 }
@@ -1320,8 +1323,8 @@ const DAY_PILLS = {
 };
 function dayRowStatus(day, todayISO) {
   if (!day || day.isRest) return "rest";
-  if (day.state === "completed") return "done";
-  if (day.session?.status === "in_progress" || day.state === "in_progress") return day.dateISO === todayISO ? "resume" : "resume";
+  if (day.session?.status === "in_progress" || day.state === "in_progress") return "resume";
+  if (day.state === "completed" && day.dateISO <= todayISO) return "done";
   if (day.dateISO === todayISO) return "next";
   if (day.dateISO < todayISO) return "missed";
   return "soon";
@@ -1455,17 +1458,21 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   // Resume below Coming up, then Missed all the way down, Done last
   // (today's done session stays in Today). The sections partition the
   // viewed week's training days: every designed session appears in
-  // exactly one section. Previously a future session already marked
-  // completed was excluded from Coming up while Done only accepted
-  // past days, so it vanished from the list entirely (Fri 18 missing
-  // under a done Wednesday, 2026-12-16).
+  // exactly one section.
+  // A future session cannot be Done (Denis, 2026-12-16: Fri 18 LOWER
+  // sat in Done under a done Wednesday). Its completed flag is stale:
+  // sessions match by week/workout id with no date check
+  // (sessionForWorkout), so a shifted program start date or reused
+  // template ids carry an old completion onto a future date. Future
+  // days are Coming up regardless of that flag, unless genuinely
+  // started early (in_progress), which is Resume. Done is past only.
   const isDoneDay = (d) => d.state === "completed" || d.session?.status === "completed";
-  const isStartedDay = (d) => !isDoneDay(d) && (d.session?.status === "in_progress" || d.state === "in_progress");
+  const isStartedDay = (d) => d.session?.status === "in_progress" || d.state === "in_progress";
   const otherTrainingDays = weekDaysList.filter((d) => !d.isRest && d !== todayRowDay);
-  const comingUpDays = otherTrainingDays.filter((d) => d.dateISO > todayISO && !isDoneDay(d) && !isStartedDay(d));
+  const comingUpDays = otherTrainingDays.filter((d) => d.dateISO > todayISO && !isStartedDay(d));
   const resumeDays = otherTrainingDays.filter((d) => isStartedDay(d));
   const missedDays = otherTrainingDays.filter((d) => d.dateISO < todayISO && !isDoneDay(d) && !isStartedDay(d));
-  const doneDays = otherTrainingDays.filter((d) => isDoneDay(d)).reverse();
+  const doneDays = otherTrainingDays.filter((d) => d.dateISO < todayISO && isDoneDay(d) && !isStartedDay(d)).reverse();
   const nextSessionDay = todayDay?.isRest
     ? trainingAll.find((d) => d.dateISO > todayISO) || null
     : null;
@@ -1476,7 +1483,7 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
     <div style={{ display: "grid", gap: 14, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
       <CalendarStrip todayISO={todayISO} onSelect={(d) => onOpen(d.day)}
           days={weekDaysList.map((d) => ({ key: d.dateISO, day: d, name: DOW_LABEL[d.dow - 1], num: d.date.getDate(), state: trainRingState(d, todayISO),
-            label: `${d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${d.isRest ? ", rest day" : `, ${d.workout.name}`}${d.state === "completed" ? ", done" : d.session?.status === "in_progress" ? ", started, needs resume" : d.state === "missed" ? ", missed" : ""}${d.dateISO === todayISO ? ", today" : ""}` }))} />
+            label: `${d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${d.isRest ? ", rest day" : `, ${d.workout.name}`}${d.state === "completed" && d.dateISO <= todayISO ? ", done" : d.session?.status === "in_progress" ? ", started, needs resume" : d.state === "missed" ? ", missed" : ""}${d.dateISO === todayISO ? ", today" : ""}` }))} />
 
       {programEnded && <div style={{ ...trainLabel, marginBottom: -6 }}>Program complete · final week</div>}
       {todayRowDay && (
@@ -1509,9 +1516,9 @@ export function DaySection({ title, days, onOpen, catchUp = false, customExercis
       <div style={{ ...trainLabel, marginBottom: 10 }}>{title}</div>
       <div style={{ display: "grid", gap: 12 }}>
         {days.map((d) => {
-          const stats = d.session?.status === "completed" ? sessionStatsV2(d.session) : null;
+          const stats = d.session?.status === "completed" && d.dateISO <= isoDate(new Date()) ? sessionStatsV2(d.session) : null;
           const firstExercise = d.isRest ? null : (d.workout.blocks || []).flatMap((b) => b.exercises || [])[0];
-          const state = d.state === "completed" ? "done" : d.state === "today" || d.state === "in_progress" ? null : "upcoming";
+          const state = d.state === "completed" && d.dateISO <= isoDate(new Date()) ? "done" : d.state === "today" || d.state === "in_progress" ? null : "upcoming";
           return (
             <button key={d.key} onClick={() => onOpen(d)} style={{ ...trainCard, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans }}>
               <div style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0 }}>
@@ -1528,7 +1535,7 @@ export function DaySection({ title, days, onOpen, catchUp = false, customExercis
                     {d.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
                     {d.isRest
                       ? ` · ${d.note || "Recovery"}`
-                      : d.state === "completed"
+                      : d.state === "completed" && d.dateISO <= isoDate(new Date())
                         ? <> · <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{stats.setsDone} sets</span> · <span style={{ color: TRAIN.green, fontWeight: 650 }}>{stats.volume.toLocaleString()} kg</span></>
                         : <> · <span style={{ color: TRAIN.deep, fontWeight: 650 }}>{exerciseCountOf(d.workout)} exercises</span>{d.state === "missed" && !catchUp ? " · Missed" : ""}</>}
                   </div>
@@ -1569,7 +1576,7 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = nu
             const state = day ? trainRingState(day, todayISO) : "rest";
             return (
               <button key={i} disabled={!day} onClick={() => day && onOpen(day)}
-                aria-label={day ? `${date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${day.isRest ? ", rest day" : `, ${day.workout.name}`}${day.state === "completed" ? ", done" : day.session?.status === "in_progress" ? ", started, needs resume" : day.state === "missed" ? ", missed" : ""}${isToday ? ", today" : ""}` : undefined}
+                aria-label={day ? `${date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}${day.isRest ? ", rest day" : `, ${day.workout.name}`}${day.state === "completed" && day.dateISO <= todayISO ? ", done" : day.session?.status === "in_progress" ? ", started, needs resume" : day.state === "missed" ? ", missed" : ""}${isToday ? ", today" : ""}` : undefined}
                 style={{ minHeight: 52, minWidth: 0, boxSizing: "border-box", background: "transparent", border: "none", borderRadius: 16, padding: "5px 1px", display: "flex", alignItems: "center", justifyContent: "center", opacity: inMonth ? 1 : 0.35, cursor: day ? "pointer" : "default", fontFamily: BRAND.sans }}>
                 <CalendarDayNumber num={date.getDate()} state={state} today={isToday} />
               </button>
@@ -1784,7 +1791,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
     );
   }
   const doneNames = new Set(
-    (day.session?.entries || [])
+    (isFuture && day.session?.status !== "in_progress" ? [] : day.session?.entries || [])
       .filter((e) => e.sets?.length && e.sets.every((x) => x.done))
       .map((e) => (e.substitutedName || e.name || "").toLowerCase()),
   );
@@ -1995,7 +2002,7 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
       )}
       {!program && <div style={{ borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 16 }}><div style={{ ...trainTitle, fontSize: 20 }}>{isCoach ? "No program assigned" : "No program yet"}</div><div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>{isCoach ? "Click Build Program to design one." : "Your coach hasn't assigned a program yet. It will appear here as soon as they do."}</div></div>}
       {program && openDay && (
-        openDay.state === "completed"
+        openDay.state === "completed" && openDay.dateISO <= isoDate(new Date())
           ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => setOpenKey(null)} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
           : <DayDetail isCoach={isCoach} day={openDay} onBack={() => setOpenKey(null)} onStart={startOrContinue} canStart={canStartOpenDay} trainerId={client?.trainer_id} logs={logs} startLabel={openDay.session?.status === "in_progress" ? "Resume workout" : timing.phase === "ended" && openDay.weekNum === finalWeekNum && openDay.dateISO < isoDate(new Date()) ? "Catch up workout" : "Start workout"} />
       )}
