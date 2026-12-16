@@ -287,6 +287,15 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Next");
     expect(html).toContain("Technique cues");
     expect(html).toContain("›");
+    // HubFit chevrons (Denis 2026-12-16): collapsed rows › with
+    // Expand label, open exercise ⌄ with Collapse label.
+    expect(html).toContain('data-expand-chevron="true"');
+    expect(html).toContain('aria-label="Expand Incline Dumbbell Press"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('data-collapse-chevron="true"');
+    expect(html).toContain('aria-label="Collapse Barbell Bench Press"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('data-chevron="down"');
     // No C1/B1-style code labels in the client logger (2026-12-16);
     // the muscle chip shows instead. Coach keeps the code.
     expect(html).not.toContain(">B1<");
@@ -378,6 +387,27 @@ describe("train redesign smoke", () => {
     expect(html.indexOf("⇄ Swap")).toBeLessThan(html.indexOf("+ Add set"));
     expect(html.indexOf("+ Add set")).toBeLessThan(html.indexOf("History"));
   });
+  it("set numbers grey unticked, bold ink once ticked (Denis 2026-12-16)", () => {
+    const entry = { id: "e1", name: "Shoulder Press Machine", sets: [
+      { load: "45", reps: "8", duration: "", rpe: "8", done: true },
+      { load: "50", reps: "10", duration: "", rpe: "", done: false },
+      { load: "52", reps: "10", duration: "", rpe: "", done: false },
+    ] };
+    const lastSets = [
+      { load: "45", reps: "8", rpe: "8", done: true },
+      { load: "50", reps: "10", done: true },
+      { load: "45", reps: "6", done: true },
+    ];
+    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={null} prog={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} onSwap={() => {}} />);
+    // Ticked set 1: bold ink numbers, marked logged.
+    expect((html.match(/data-set-number="logged"/g) || []).length).toBe(3);
+    expect(html).toContain("font-weight:850");
+    // Unticked previous values (set 2 = last session) stay grey 500.
+    expect(html).toContain("font-weight:500");
+    // Edited unticked value (52 vs previous 45) reads normal ink 650.
+    expect(html).toContain("font-weight:650");
+    expect((html.match(/data-set-number="pending"/g) || []).length).toBe(6);
+  });
   it("superset selected exercise has the same Swap | Add set | History row", () => {
     const program = sampleProgram();
     const week = program.weeks[0];
@@ -388,6 +418,8 @@ describe("train redesign smoke", () => {
     const client = { id: "c1", name: "DENIS", trainer_id: null };
     const html = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
     expect(html).toContain("Incline Dumbbell Press");
+    // Open superset step carries its own collapse chevron.
+    expect(html).toContain('aria-label="Collapse superset Incline Dumbbell Press + Incline Bicep Curl"');
     expect(html).toContain('data-exercise-action-row="true"');
     const order = ['data-action="swap"', 'data-action="add-set"', 'data-action="history"'].map((t) => html.indexOf(t));
     expect(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1]))).toBe(true);

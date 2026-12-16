@@ -52,7 +52,7 @@ import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
 import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
 import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, trainLabel } from "./trainTheme.js";
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
-import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill, MuscleTargetRow } from "./trainCards.jsx";
+import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill, MuscleTargetRow, CollapseButton } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
 import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 import { WEIGHT_MODES, BAR_OPTIONS, weightModeFor, barKgFor, totalLoadKg, fmtKg, weightModeHint } from "../../lib/loadType.js";
@@ -652,6 +652,14 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     // collapse to small ticked rows.
     setOpenIdx(next === -1 ? nextSteps.length : next);
   }
+  // Chevron collapse (Denis 2026-12-16, HubFit shape): tapping the
+  // open exercise's ⌄ collapses it and opens the NEXT step, which
+  // the openIdx effect scrolls into view (pushes up). Last step
+  // just collapses to small rows.
+  function collapseAndNext(stepIdx) {
+    setMenuFor(null); setPanel(null);
+    setOpenIdx(stepIdx + 1 < total ? stepIdx + 1 : total);
+  }
   // Smooth-scroll the newly opened exercise into view (not on mount).
   const stepRefs = useRef({});
   const mountedRef = useRef(false);
@@ -1092,7 +1100,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             const name = entry.substitutedName || entry.name;
             const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
             return (
-              <SmallExerciseRow key={entry.id} name={name}
+              <SmallExerciseRow key={entry.id} name={name} chevron
                 meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
                 thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup} done={entryDone(entry)}
                 onTap={() => setOpenIdx(i)} />
@@ -1105,7 +1113,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const name = entry.substitutedName || entry.name;
     const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
     return (
-      <SmallExerciseRow name={name} meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
+      <SmallExerciseRow name={name} chevron meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
         thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup}
         done={entryDone(entry)} onTap={() => setOpenIdx(i)} />
     );
@@ -1152,7 +1160,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           ]}
           hideMeta
           onVisualTap={() => setSheetEntryId(entry.id)}
-          right={renderMenu(entry)}
+          right={<span style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>{renderMenu(entry)}<CollapseButton name={name} onTap={() => collapseAndNext(i)} /></span>}
         />
         <MuscleTargetRow muscle={exMeta?.muscleGroup} target={targetLine({ ...ex, name }, entry.sets.length)} extras={[ex.sets?.some((x) => x.targetLoad) ? fmtLoad([...new Set(ex.sets.map((x) => x.targetLoad).filter(Boolean))][0], ex.loadType) : null, ex.rest ? `rest ${ex.rest}` : null].filter(Boolean).map((x) => ` · ${x}`).join("")} />
         <div style={{ marginTop: 8 }}>
@@ -1257,6 +1265,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                     renderMenu={renderMenu}
                     onHistory={(entry) => openPanel(entry, "history")}
                     onAllDone={() => advanceFrom(i, session.entries)}
+                    onCollapse={() => collapseAndNext(i)}
                   />
                   {step.entries.map((e) => <div key={e.id}>{renderPanel(e)}</div>)}
                 </div>

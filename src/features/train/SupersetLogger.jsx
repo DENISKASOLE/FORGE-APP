@@ -5,7 +5,7 @@ import { isTimedExercise } from "../../lib/browser.js";
 import { resolveExerciseThumb } from "../../lib/exerciseVideos.js";
 import { lastSessionSetsFor, bestSetFor, suggestProgression, suggestPlateauBump, fmtLoggedSetTotal, fmtHistoryDate } from "../../lib/trainingLogs.js";
 import { entryDone, targetLine } from "./trainRoadmap.js";
-import { ChipRow, NextPill, MuscleTargetRow } from "./trainCards.jsx";
+import { ChipRow, NextPill, MuscleTargetRow, CollapseButton } from "./trainCards.jsx";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { getExerciseMeta } from "../../lib/exerciseMeta.js";
 import { SetLogRows } from "./SetLogRows.jsx";
@@ -20,7 +20,7 @@ import { TRAIN } from "./trainTheme.js";
 // exercise (see groupSessionSteps in lib/trainingLogs.js) - this component
 // only changes which entry is currently visible, and that choice is local,
 // unsaved screen state.
-export function SupersetLogger({ isCoach = false, group, exById, logsBefore, taxonomyMap = {}, customExercises = [], rpePickerFor, setRpePickerFor, patchSet, patchEntry, addSet, toggleDone, renderMenu = null, onHistory = null, onAllDone = null }) {
+export function SupersetLogger({ isCoach = false, group, exById, logsBefore, taxonomyMap = {}, customExercises = [], rpePickerFor, setRpePickerFor, patchSet, patchEntry, addSet, toggleDone, renderMenu = null, onHistory = null, onAllDone = null, onCollapse = null }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [justCompleted, setJustCompleted] = useState(false);
   const [subFor, setSubFor] = useState(null);
@@ -101,7 +101,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
           No third repeated header for the picked exercise; straight to
           its prescription, chips, cues and sets like other exercises. */}
       <div>
-        <MuscleTargetRow muscle={exMeta?.muscleGroup} target={targetLine({ ...ex, name: effectiveName }, entry.sets.length)} rightSlot={renderMenu ? renderMenu(entry) : null} />
+        <MuscleTargetRow muscle={exMeta?.muscleGroup} target={targetLine({ ...ex, name: effectiveName }, entry.sets.length)} rightSlot={<span style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>{renderMenu ? renderMenu(entry) : null}{onCollapse && <CollapseButton name={`superset ${group.map((g) => g.substitutedName || g.name).join(" + ")}`} onTap={onCollapse} />}</span>} />
         <ChipRow chips={[
           ex.tempo ? `Tempo ${ex.tempo}` : null,
           entry.substitutedName ? `Swapped for ${entry.name}` : null,

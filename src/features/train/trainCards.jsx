@@ -64,6 +64,27 @@ export function NextPill({ label = "Next" }) {
   return <span style={trainNextPill}>{label}</span>;
 }
 
+// HubFit-inspired collapse chevron (shape only, Forge colours,
+// Denis 2026-12-16): collapsed logger rows show › on the right,
+// the open exercise shows ⌄; tapping it collapses that exercise
+// and opens the next one.
+export function ChevronIcon({ down = false }) {
+  return (
+    <svg data-chevron={down ? "down" : "right"} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, transform: down ? "rotate(90deg)" : "none", transition: "transform .18s ease" }}>
+      <path d="m9 5 7 7-7 7" />
+    </svg>
+  );
+}
+
+export function CollapseButton({ name, onTap }) {
+  return (
+    <button type="button" data-collapse-chevron="true" aria-label={`Collapse ${name}`} aria-expanded="true" onClick={onTap}
+      style={{ background: "transparent", border: "none", color: TRAIN.muted, cursor: "pointer", minWidth: 44, minHeight: 44, display: "grid", placeItems: "center", padding: 0, flexShrink: 0, fontFamily: BRAND.sans }}>
+      <ChevronIcon down />
+    </button>
+  );
+}
+
 // Card header shared by home, logger, superset, day detail and finish:
 // image left at Fuel plate size, title + NEXT pill, coloured meta,
 // sand chips, state mark / menu on the right.
@@ -137,9 +158,9 @@ export function LoggedLayers({ rows = [] }) {
 // TARGET prescription on the right, same row size. Logger adds one
 // small grey meta line under the name instead. Done greys the name
 // and shows ONE plain tick on the right, clear of the target.
-export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, meta = "", muscle = null, target = null, onTap, ariaLabel = null }) {
+export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, meta = "", muscle = null, target = null, onTap, ariaLabel = null, chevron = false }) {
   return (
-    <button type="button" data-small-exercise-row="true" onClick={onTap} aria-label={ariaLabel || `Open ${name}`}
+    <button type="button" data-small-exercise-row="true" onClick={onTap} aria-label={ariaLabel || (chevron ? `Expand ${name}` : `Open ${name}`)} aria-expanded={chevron ? "false" : undefined}
       style={{ ...trainCard, position: "relative", width: "100%", height: 56, minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "6px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
       <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={36} radius={10} hidePlayBadge />
       <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 2 }}>
@@ -156,6 +177,7 @@ export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, meta 
         </span>
       )}
       {done && <span aria-label="Done" style={{ color: TRAIN.deep, fontWeight: 900, fontSize: 14, flexShrink: 0 }}>✓</span>}
+      {chevron && <span data-expand-chevron="true" style={{ color: TRAIN.muted, display: "grid", placeItems: "center", flexShrink: 0 }}><ChevronIcon /></span>}
     </button>
   );
 }
