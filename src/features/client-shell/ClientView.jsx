@@ -257,12 +257,12 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               <SettingsRow icon="bell" color={BRAND.green} title="Notifications" sub="Check-ins, sessions, payments" onClick={() => setTab("notifications")} last
                 right={<span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>{unreadNotifications > 0 && <span data-notification-badge="true" style={{ background: "var(--red)", color: "#fff", borderRadius: 999, fontSize: 11, fontWeight: 800, padding: "3px 8px" }}>{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}<span style={{ color: BRAND.dim, fontSize: 17, lineHeight: 1 }}>›</span></span>} />
             </SettingsGroup>
+            {/* One Account group (Denis, 2026-12-16): Payments,
+                Appearance, Privacy & security. No separate App group. */}
             <SettingsGroup label="Account">
-              <SettingsRow icon="card" color={BRAND.yellow} title="Payments" value={paymentStatus(client).label} onClick={() => setTab("payments")} last />
-            </SettingsGroup>
-            <SettingsGroup label="App">
+              <SettingsRow icon="card" color={BRAND.yellow} title="Payments" value={paymentStatus(client).label} onClick={() => setTab("payments")} />
               <SettingsRow icon="moon" color={BRAND.gold} title="Appearance" right={<ThemeToggle />} />
-              <SettingsRow icon="key" color={BRAND.muted} title="Account" sub="Password & security" onClick={() => setShowSettings(true)} last />
+              <SettingsRow icon="key" color={BRAND.muted} title="Privacy & security" sub="Password & security" onClick={() => setShowSettings(true)} last />
             </SettingsGroup>
             {/* Coaching policies live in Settings (Denis, 2026-12-16),
                 not in the profile Health screening section. */}

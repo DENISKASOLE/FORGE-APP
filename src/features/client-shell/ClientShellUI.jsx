@@ -233,10 +233,10 @@ function ForgeTile({ size = 42 }) {
 }
 
 export function AboutForgeSheet({ onClose }) {
-  // Stack ABOVE the Account sheet: modalBackdrop() is zIndex 1000, so
+  // Stack ABOVE the Privacy & security sheet: modalBackdrop() is zIndex 1000, so
   // About must sit higher (1100) and portal to <body> to escape any
   // transformed ancestor's stacking context. Closing About only
-  // unmounts this sheet, returning to Account underneath.
+  // unmounts this sheet, returning to Privacy & security underneath.
   const sheet = (
     <div data-about-forge-sheet="true" style={{ ...modalBackdrop(), zIndex: 1100 }}>
       <Card style={{ width: "100%", maxWidth: 460, padding: 0, overflow: "hidden" }}>
@@ -279,11 +279,11 @@ export function ClientSettingsModal({ client, onClose }) {
     <div data-account-sheet="true" style={modalBackdrop()}>
       <Card style={{ width: "100%", maxWidth: 460, padding: 0, overflow: "hidden" }}>
         <div style={{ padding: "16px 18px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, letterSpacing: "-0.4px", color: BRAND.text }}>Account</div>
+          <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, letterSpacing: "-0.4px", color: BRAND.text }}>Privacy & security</div>
           <CloseButton onClick={onClose} />
         </div>
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-          <SettingsGroup label="Password & security">
+          <SettingsGroup>
             <div style={{ padding: "14px 16px" }}>
               <div style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: 700, color: BRAND.text, marginBottom: 10 }}>Change password</div>
               <div style={{ display: "flex", gap: 8 }}>
