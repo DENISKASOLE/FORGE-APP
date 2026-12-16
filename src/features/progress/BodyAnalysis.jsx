@@ -70,7 +70,7 @@ function ReportDetail({ report, onClose }) {
     const signed = url || await getSignedPhotoUrl(report.storagePath);
     if (!signed) { showToast("Couldn't open that file.", "error"); return; }
     setUrl(signed);
-    window.open(signed, "_blank");
+    window.open(signed, "_blank", "noopener,noreferrer");
   }
 
   return (

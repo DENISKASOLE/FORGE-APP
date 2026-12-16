@@ -25,11 +25,12 @@ describe("client main tabs have no Back button", () => {
     expect(html).toContain("Check-ins, sessions, payments");
   });
 
-  it("sub-screen opened from Me still goes back to Me", () => {
+  it("sub-screen shows symbol-only Back (previous screen, fallback Me)", () => {
     const html = renderToString(
       <ClientView client={client} updateClient={() => {}} back={() => {}} refresh={() => {}} isCoach={false} tab="payments" setTab={() => {}} />,
     );
     expect(html).toContain("data-back-bubble");
-    expect(html).toContain("Back to");
+    expect(html).toContain('aria-label="Back"');
+    expect(html).not.toContain("Back to");
   });
 });

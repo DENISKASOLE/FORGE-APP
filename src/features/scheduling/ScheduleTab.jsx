@@ -9,6 +9,7 @@ import { DAYS } from "../../lib/dateUtils.js";
 import { DEFAULT_TIME_SLOTS } from "../../lib/constants.js";
 import { timeLabel, upsertSection, makeInviteCode } from "../../lib/clientData.js";
 import { updateClientRow } from "../../lib/cache.js";
+import { openWhatsApp } from "../../lib/externalLinks.js";
 
 export function ScheduleTab({ client, updateClient }) {
   const isMobile = useIsMobile(520);
@@ -37,11 +38,6 @@ export function ScheduleTab({ client, updateClient }) {
     </Card>
   );
 }
-// WhatsApp share link to the client's number (or a plain share sheet).
-function waLink(phone, text) {
-  const digits = String(phone || "").replace(/[^\d]/g, "");
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
-}
 // Reset codes are 8 characters (invite codes are 6) - the server only
 // accepts an 8-character code for a password reset (forge-auth).
 function makeResetCode() {
@@ -68,7 +64,7 @@ export function InviteTab({ client, updateClient }) {
   const inviteMsg = `Hi ${first}! Here's your Forge app invite: ${link}\nOpen it, choose a password and you're in.`;
   const resetMsg = `Hi ${first}, here's your Forge password reset code: ${resetCode}\nOpen ${origin}, tap "Forgot Password?", then "I have a code from my coach", and enter your email (${client.email || "your email"}), this code and a new password.`;
   const label = { fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, lineHeight: 1.6, marginBottom: 12 };
-  const wa = { display: "block", textAlign: "center", marginTop: 10, padding: "12px 16px", borderRadius: 999, background: "#25D366", color: "#fff", fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, textDecoration: "none" };
+  const wa = { display: "block", width: "100%", border: "none", cursor: "pointer", boxSizing: "border-box", textAlign: "center", marginTop: 10, padding: "12px 16px", borderRadius: 999, background: "#25D366", color: "#fff", fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, textDecoration: "none" };
   if (client.client_user_id) {
     return (
       <Card>
@@ -79,7 +75,7 @@ export function InviteTab({ client, updateClient }) {
           <>
             <div style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 700, letterSpacing: ".18em", textAlign: "center", color: BRAND.text, margin: "16px 0 4px" }}>{resetCode}</div>
             <div style={{ ...label, textAlign: "center", marginBottom: 0 }}>They enter it under Forgot Password? → I have a code from my coach.</div>
-            {client.phone ? <a href={waLink(client.phone, resetMsg)} target="_blank" rel="noreferrer" style={wa}>Send on WhatsApp</a> : null}
+            {client.phone ? <button type="button" onClick={() => openWhatsApp(client.phone, { text: resetMsg })} style={wa}>Send on WhatsApp</button> : null}
           </>
         )}
       </Card>
@@ -92,7 +88,7 @@ export function InviteTab({ client, updateClient }) {
       <Field label="Invite Code" value={code} onChange={(v) => setCode(v.toUpperCase())} />
       <Button onClick={saveInvite} style={{ marginTop: 10 }}>Save Invite</Button>
       <div style={{ fontFamily: BRAND.sans, marginTop: 12, color: BRAND.green, fontSize: 13, wordBreak: "break-all" }}>{link}</div>
-      {client.phone ? <a href={waLink(client.phone, inviteMsg)} target="_blank" rel="noreferrer" onClick={saveInvite} style={wa}>Send on WhatsApp</a> : null}
+      {client.phone ? <button type="button" onClick={() => { saveInvite(); openWhatsApp(client.phone, { text: inviteMsg }); }} style={wa}>Send on WhatsApp</button> : null}
     </Card>
   );
 }

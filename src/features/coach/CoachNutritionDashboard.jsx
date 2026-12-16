@@ -353,7 +353,7 @@ export function CoachNutritionDashboard({ clients, selectClient, updateClient, o
 
   return (
     <div style={{ background: FUEL.bg, color: FUEL.text, fontFamily: "inherit", padding: 4, display: "flex", flexDirection: "column", gap: 18 }}>
-      <BackButton onClick={onBack} style={{ alignSelf: "flex-start" }}>‹ Tools</BackButton>
+      <BackButton onClick={onBack} style={{ alignSelf: "flex-start" }} />
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: 14 }}>
         <div>
           <div style={fuelLbl}>Coach · Tools</div>

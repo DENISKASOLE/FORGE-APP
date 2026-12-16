@@ -122,7 +122,7 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <BackButton onClick={onBack}>‹ Back</BackButton>
+        <BackButton onClick={onBack} />
       </div>
       <div>
         <div style={{ fontSize: 26, fontWeight: 500 }}>Exercise Library</div>
@@ -1876,7 +1876,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
 // ProgramTab reports immersive training screens (preview, logger,
 // finish, report) up to the shell via onImmersiveChange so it can
 // hide the bottom nav; the Train days home keeps it.
-export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = null, deepLink = null }) {
+export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = null, deepLink = null, onBackToOrigin = null }) {
   const isMobile = useIsMobile(520);
   const [program, setProgram] = useState(client.program?.version === 2 ? client.program : null);
   const [logs, setLogs] = useState(client.trainingLogs || emptyTrainingLogs());
@@ -2011,8 +2011,8 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
       {!program && <div style={{ borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 16 }}><div style={{ ...trainTitle, fontSize: 20 }}>{isCoach ? "No program assigned" : "No program yet"}</div><div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>{isCoach ? "Click Build Program to design one." : "Your coach hasn't assigned a program yet. It will appear here as soon as they do."}</div></div>}
       {program && openDay && (
         openDay.state === "completed" && openDay.dateISO <= isoDate(new Date())
-          ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => setOpenKey(null)} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
-          : <DayDetail isCoach={isCoach} day={openDay} onBack={() => setOpenKey(null)} onStart={startOrContinue} canStart={canStartOpenDay} trainerId={client?.trainer_id} logs={logs} startLabel={openDay.session?.status === "in_progress" ? "Resume workout" : timing.phase === "ended" && openDay.weekNum === finalWeekNum && openDay.dateISO < isoDate(new Date()) ? "Catch up workout" : "Start workout"} />
+          ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => (onBackToOrigin && deepLink?.dayKey === openDay.key ? onBackToOrigin() : setOpenKey(null))} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
+          : <DayDetail isCoach={isCoach} day={openDay} onBack={() => (onBackToOrigin && deepLink?.dayKey === openDay.key ? onBackToOrigin() : setOpenKey(null))} onStart={startOrContinue} canStart={canStartOpenDay} trainerId={client?.trainer_id} logs={logs} startLabel={openDay.session?.status === "in_progress" ? "Resume workout" : timing.phase === "ended" && openDay.weekNum === finalWeekNum && openDay.dateISO < isoDate(new Date()) ? "Catch up workout" : "Start workout"} />
       )}
       {program && !openDay && (
         <>
