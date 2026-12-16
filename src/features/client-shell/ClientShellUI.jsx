@@ -5,7 +5,7 @@ import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
-import { SettingsGroup, SettingsRow } from "../../components/ui/SettingsList.jsx";
+import { SettingsGroup } from "../../components/ui/SettingsList.jsx";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { useIsMobile } from "../../lib/browser.js";
@@ -223,11 +223,40 @@ export function ClientAvatar({ client, size = 54 }) {
   const photoUrl = usePhotoUrl(client.photo);
   return <div style={{ fontFamily: BRAND.display, width: size, height: size, borderRadius: "50%", display: "grid", placeItems: "center", background: photoUrl ? BRAND.card2 : client.color, color: inkOn(client.color), fontWeight: 500, fontSize: size * 0.4, overflow: "hidden", flexShrink: 0, border: `2px solid ${client.color}` }}>{photoUrl ? <img src={photoUrl} alt={client.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (client.avatar || (client.name ? client.name[0] : "?"))}</div>;
 }
+const ABOUT_FORGE_DESCRIPTION = "Forge is a private coaching app built for Coach Denis and his clients. Training, nutrition, check-ins and progress, all in one place, designed around your program and your week.";
+
+function ForgeTile({ size = 42 }) {
+  return (
+    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: Math.round(size * 0.34), background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", fontFamily: BRAND.display, fontWeight: 800, fontSize: Math.round(size * 0.46), flexShrink: 0 }}>F</span>
+  );
+}
+
+export function AboutForgeSheet({ onClose }) {
+  return (
+    <div style={{ ...modalBackdrop(), zIndex: 130 }}>
+      <Card style={{ width: "100%", maxWidth: 460, padding: 0, overflow: "hidden" }}>
+        <div style={{ padding: "16px 18px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, letterSpacing: "-0.4px", color: BRAND.text }}>About Forge</div>
+          <CloseButton onClick={onClose} />
+        </div>
+        <div style={{ padding: 18 }}>
+          <ForgeTile size={56} />
+          <div style={{ fontFamily: BRAND.display, fontSize: 16, fontWeight: 800, color: BRAND.text, marginTop: 14 }}>
+            Forge <span style={{ color: BRAND.muted, fontWeight: 600 }}>v1.0.0</span>
+          </div>
+          <p style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, lineHeight: 1.6, margin: "10px 0 2px" }}>{ABOUT_FORGE_DESCRIPTION}</p>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 export function ClientSettingsModal({ client, onClose }) {
   const [changing, setChanging] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
   async function updatePassword() {
     if (!newPassword || newPassword.length < 6) { setMessage("Password must be at least 6 characters."); return; }
     setChanging(true); setMessage("");
@@ -238,27 +267,44 @@ export function ClientSettingsModal({ client, onClose }) {
   }
   if (deleting) return <DeleteAccountScreen client={client} onClose={() => setDeleting(false)} />;
   return (
+    <>
     <div style={modalBackdrop()}>
       <Card style={{ width: "100%", maxWidth: 460, padding: 0, overflow: "hidden" }}>
         <div style={{ padding: "16px 18px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 800, letterSpacing: "-0.4px", color: BRAND.text }}>Settings</div>
+          <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, letterSpacing: "-0.4px", color: BRAND.text }}>Account</div>
           <CloseButton onClick={onClose} />
         </div>
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-          <SettingsGroup label="Account">
-            <div style={{ padding: "12px 14px", borderBottom: `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: 600, color: BRAND.text, marginBottom: 8 }}>Change password</div>
+          <SettingsGroup label="Password & security">
+            <div style={{ padding: "14px 16px" }}>
+              <div style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: 700, color: BRAND.text, marginBottom: 10 }}>Change password</div>
               <div style={{ display: "flex", gap: 8 }}>
-                <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 6 characters" style={{ flex: 1, minWidth: 0, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "10px 12px", color: BRAND.text, fontFamily: BRAND.sans, fontSize: 13, outline: "none" }} />
+                <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 6 characters" style={{ flex: 1, minWidth: 0, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "11px 12px", color: BRAND.text, fontFamily: BRAND.sans, fontSize: 16, outline: "none" }} />
                 <Button disabled={changing} onClick={updatePassword} style={{ flexShrink: 0 }}>{changing ? "..." : "Update"}</Button>
               </div>
               {message && <div style={{ fontFamily: BRAND.sans, color: message.includes("updated") ? BRAND.green : BRAND.red, fontWeight: 500, marginTop: 8, fontSize: 12 }}>{message}</div>}
             </div>
-            <SettingsRow title="About Forge" sub={client.name} value="v1.0.0" last />
           </SettingsGroup>
-          <button onClick={() => setDeleting(true)} style={{ background: "none", border: "none", padding: "6px 0 2px", color: BRAND.red, fontFamily: BRAND.sans, fontSize: 13, fontWeight: 500, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3 }}>Delete my account</button>
+          <button type="button" onClick={() => setShowAbout(true)} style={{ fontFamily: BRAND.sans, width: "100%", textAlign: "left", cursor: "pointer", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 18, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12, color: BRAND.text }}>
+            <ForgeTile />
+            <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>About Forge</span>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: BRAND.muted }}>v1.0.0</span>
+            <span aria-hidden="true" style={{ color: BRAND.dim, fontSize: 17, lineHeight: 1 }}>›</span>
+          </button>
+          <button type="button" onClick={() => setDeleting(true)} style={{ fontFamily: BRAND.sans, width: "100%", textAlign: "left", cursor: "pointer", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 18, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12, color: BRAND.text }}>
+            <span aria-hidden="true" style={{ width: 42, height: 42, borderRadius: 14, flexShrink: 0, display: "grid", placeItems: "center", background: "color-mix(in srgb, var(--red) 14%, transparent)" }}>
+              <NavIcon name="trash" size={20} color="var(--red)" />
+            </span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: BRAND.red }}>Delete my account</span>
+              <span style={{ display: "block", fontSize: 11.5, fontWeight: 500, color: BRAND.muted, marginTop: 1 }}>Permanently delete your account</span>
+            </span>
+            <span aria-hidden="true" style={{ color: BRAND.dim, fontSize: 17, lineHeight: 1 }}>›</span>
+          </button>
         </div>
       </Card>
     </div>
+    {showAbout && <AboutForgeSheet onClose={() => setShowAbout(false)} />}
+    </>
   );
 }

@@ -254,8 +254,8 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               <SettingsRow icon="card" color={BRAND.yellow} title="Payments" value={paymentStatus(client).label} onClick={() => setTab("payments")} last />
             </SettingsGroup>
             <SettingsGroup label="App">
-              <SettingsRow icon="moon" color={BRAND.gold} title="Theme" right={<ThemeToggle />} />
-              <SettingsRow icon="gear" color={BRAND.dim} title="Settings" sub="Password & account" onClick={() => setShowSettings(true)} last />
+              <SettingsRow icon="moon" color={BRAND.gold} title="Appearance" right={<ThemeToggle />} />
+              <SettingsRow icon="key" color={BRAND.muted} title="Account" sub="Password & security" onClick={() => setShowSettings(true)} last />
             </SettingsGroup>
             <SettingsLogout onClick={() => supabase.auth.signOut()} />
           </div>
