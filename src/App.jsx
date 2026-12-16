@@ -8,6 +8,7 @@ import { ConfirmHost } from "./components/ui/ConfirmDialog.jsx";
 import { saveForgeCache, readForgeCache, flushSyncQueue } from "./lib/cache.js";
 import { useSyncStatus, pendingClientSections, pendingClientPatch } from "./lib/sync.js";
 import { SyncPill } from "./components/ui/SyncPill.jsx";
+import { UpdatePill } from "./components/ui/UpdatePill.jsx";
 import { DENIS_EMAIL } from "./lib/constants.js";
 import { ensureMobileViewport, useIsMobile } from "./lib/browser.js";
 import { mapClient, paymentLockout } from "./lib/clientData.js";
@@ -296,6 +297,7 @@ export default function App() {
       bootScreen
     )}
     {session && !loading && <SyncPill />}
+    <UpdatePill />
     <ToastHost />
     <ConfirmHost />
   </>;
