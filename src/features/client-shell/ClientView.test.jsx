@@ -1,0 +1,28 @@
+// Denis, 2026-12-16: main tabs (Home/Train/Fuel/Progress/Me) have the
+// bottom bar, so no Back button on them. Me showed "‹ Back to Home";
+// sub-screens opened from Me still go back to Me.
+import { describe, it, expect } from "vitest";
+import { renderToString } from "react-dom/server";
+import { ClientView } from "./ClientView.jsx";
+
+const client = { name: "DENIS", goals: ["General Fitness"], clientType: "In-person", messages: [] };
+
+describe("client main tabs have no Back button", () => {
+  it("Me tab shows no Back to Home, bottom bar present", () => {
+    const html = renderToString(
+      <ClientView client={client} updateClient={() => {}} back={() => {}} refresh={() => {}} isCoach={false} tab="me_hub" setTab={() => {}} />,
+    );
+    expect(html).not.toContain("Back to Home");
+    expect(html).not.toContain("data-back-bubble");
+    expect(html).toContain("Me");
+    expect(html).toContain("Your coaching");
+  });
+
+  it("sub-screen opened from Me still goes back to Me", () => {
+    const html = renderToString(
+      <ClientView client={client} updateClient={() => {}} back={() => {}} refresh={() => {}} isCoach={false} tab="payments" setTab={() => {}} />,
+    );
+    expect(html).toContain("data-back-bubble");
+    expect(html).toContain("Back to");
+  });
+});
