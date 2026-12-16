@@ -5,6 +5,7 @@
 // sessions simply don't have them and fall back to the defaults below.
 import { estimateOneRepMax, fmtLoad } from "../../lib/trainingLogs.js";
 import { isTimedExercise } from "../../lib/browser.js";
+import { totalLoadKg, fmtKg } from "../../lib/loadType.js";
 
 // "3 sets · 60kg · 12, 10, 12 reps" - the whole job in one line.
 export function prescriptionLine(ex = {}) {
@@ -22,6 +23,28 @@ export function prescriptionLine(ex = {}) {
   return parts.join(" · ");
 }
 
+
+// Preview-row prescription, right side (Denis, 2026-12-16):
+// "3 × 12, 12, 12" from the program; reps unknown -> "3 sets".
+export function previewTarget(ex = {}) {
+  const sets = ex.sets || [];
+  if (!sets.length) return "";
+  const reps = sets.map((s) => String(s.targetReps || "").trim());
+  if (reps.some(Boolean)) return `${sets.length} × ${reps.map((r) => r || "?").join(", ")}`;
+  return `${sets.length} set${sets.length === 1 ? "" : "s"}`;
+}
+// Logger target line (Denis, 2026-12-16): "Target 3 sets · 12, 12, 12
+// reps". Falls back to the entry's set count for ad-hoc exercises.
+export function targetLine(ex = {}, fallbackSets = 0) {
+  const sets = ex.sets?.length ? ex.sets : Array.from({ length: fallbackSets }, () => ({}));
+  if (!sets.length) return "";
+  const timed = isTimedExercise(ex.name);
+  const head = `Target ${sets.length} set${sets.length === 1 ? "" : "s"}`;
+  const reps = sets.map((s) => String(s.targetReps || "").trim());
+  if (!reps.some(Boolean)) return head;
+  const list = reps.map((r) => r || "?").join(", ");
+  return timed || reps.some((r) => /[a-z]/i.test(r)) ? `${head} · ${list}` : `${head} · ${list} reps`;
+}
 
 // Coloured prescription metrics for the Fuel-style meta line:
 // sets in deep teal, load in ink, reps in blue, rest in amber - the
@@ -217,7 +240,8 @@ function actualSetText(set, entry, ex) {
   }
   if (timed || duration) return duration || cleanTarget(set.reps, true) || "-";
   const reps = String(set.reps || "").trim() || "-";
-  if (set.load) return ex?.loadType === "BW" ? `BW +${set.load}kg x ${reps}` : `${set.load}kg x ${reps}`;
+  // Done rows show the real total, converting the one-side entry.
+  if (set.load) return ex?.loadType === "BW" ? `BW +${set.load}kg x ${reps}` : `${fmtKg(totalLoadKg(set.load, entry))} x ${reps}`;
   if (ex?.loadType === "BW") return `BW x ${reps}`;
   return `${reps} reps`;
 }
@@ -258,10 +282,21 @@ export function plateMath(load, barKg = 20) {
   if (perSide > 0.01) return null; // not loadable with standard plates
   return plates;
 }
-export function plateMathLine(load) {
-  const plates = plateMath(load);
+export function plateMathLine(load, barKg = 20) {
+  const plates = plateMath(load, barKg);
   if (!plates?.length) return "";
-  return `Plates per side: ${plates.join(" + ")} (20kg bar)`;
+  return `Plates per side: ${plates.join(" + ")} (${barKg}kg bar)`;
+}
+// Plates for an entered one-side barbell value: the entered number IS
+// the plates on one side, so break that down directly.
+export function platesForSide(enteredSide) {
+  let perSide = parseFloat(enteredSide) || 0;
+  if (perSide <= 0) return null;
+  const plates = [];
+  for (const p of PLATES) {
+    while (perSide >= p - 1e-9) { plates.push(p); perSide = Math.round((perSide - p) * 100) / 100; }
+  }
+  return perSide > 0.01 ? null : plates;
 }
 
 // Tracking fields (HubFit copy): the client picks up to 4 columns.
@@ -296,7 +331,8 @@ export function sessionSummary(session) {
     let subtotal = 0;
     (e.sets || []).forEach((s, i) => {
       if (!(s.done || s.reps || s.load || s.duration)) return;
-      const load = parseFloat(s.load) || 0;
+      // Real total: entered one-side value converted (pair/barbell).
+      const load = totalLoadKg(s.load, e);
       const reps = parseFloat(s.reps) || 0;
       const vol = Math.round(load * reps);
       subtotal += vol;
@@ -306,7 +342,7 @@ export function sessionSummary(session) {
       const oneRm = timed ? null : estimateOneRepMax(load, reps);
       rows.push({
         set: i + 1,
-        weight: s.duration ? s.duration : load ? `${s.load} kg` : "-",
+        weight: s.duration ? s.duration : load ? `${fmtKg(load).replace("kg", " kg")}` : "-",
         reps: timed || s.duration ? "-" : s.reps || "-",
         oneRm: oneRm ? Math.round(oneRm) : "-",
         vol: vol || "-",

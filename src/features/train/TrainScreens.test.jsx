@@ -278,11 +278,15 @@ describe("train redesign smoke", () => {
     expect(html).toContain("width:36px;height:36px");
     expect(html).not.toContain("yt-play-badge");
     expect(html).toContain("Finisher");
-    expect(html).toContain("3 sets");
+    expect(html).toContain("Target 3 sets · 8, 8, 8 reps");
     expect(html).toContain("60kg");
-    expect(html).toContain("8, 8, 8 reps");
     expect(html).toContain("Next");
     expect(html).toContain("Technique cues");
+    expect(html).toContain("›");
+    // No C1/B1-style code labels in the client logger (2026-12-16);
+    // the muscle chip shows instead. Coach keeps the code.
+    expect(html).not.toContain(">B1<");
+    expect(html).toContain("Chest");
     // No rest timer in the logger (Denis, 2026-12-15): no pinned bar,
     // no countdown controls, no next-set line. The elapsed whole-session
     // clock up top stays, and rest stays as prescription info only.
@@ -337,6 +341,7 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("border-bottom:1px solid var(--line)");
     expect(html).toContain("‹ Exit");
     const coachHtml = renderToString(<WorkoutSession isCoach client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
+    expect(coachHtml).toContain(">B1<");
     expect(coachHtml).not.toContain('data-fixed-top-bar="true"');
     expect(coachHtml).toContain("‹ Exit");
     const done = { ...session, status: "completed", completedAt: new Date(Date.now() + 3600e3).toISOString(), startedAt: new Date().toISOString() };
@@ -394,7 +399,7 @@ describe("train redesign smoke", () => {
     const noVideo = renderToString(<ExerciseVisual name="Plank" size={80} />);
     expect(noVideo).not.toContain("yt-play-badge");
   });
-  it("renders workout preview with tiny name-only rows, no play badge, centred start", () => {
+  it("renders workout preview with tiny muscle+target rows, no play badge, centred start", () => {
     const program = sampleProgram();
     const days = buildProgramDays(program, emptyTrainingLogs());
     const today = days.find((d) => !d.isRest && d.weekNum === 1);
@@ -410,11 +415,16 @@ describe("train redesign smoke", () => {
     expect(html).toContain('data-roadmap-thread="true"');
     expect(html).toContain("A · Incline Dumbbell Press");
     expect(html).toContain('aria-label="Barbell Bench Press details"');
-    // Even smaller cards: 36px thumbnail, name only, no sets meta line
-    // (sets/load/reps live in the exercise sheet and logger).
+    // Same 56px rows, now with muscle pill under the name and the
+    // TARGET prescription right (Denis, 2026-12-16). No load shown.
     expect(html).toContain("width:36px;height:36px");
-    expect(html).toContain("min-height:56px");
-    expect(html).not.toContain("3 sets");
+    expect(html).toContain("height:56px");
+    expect(html).toContain('data-muscle-pill="true"');
+    expect(html).toContain("Chest");
+    expect(html).toContain('data-preview-target="true"');
+    expect(html).toContain("TARGET");
+    expect(html).toContain("3 × 8, 8, 8");
+    expect(html).toContain("3 × 12, 12, 12");
     expect(html).not.toContain("60kg");
     expect(html).not.toContain('data-small-row-meta="true"');
     // Small preview rows carry no play badge, even with a video.
@@ -523,7 +533,8 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Press through the palms.");
     expect(html).toContain("Ribs down.");
     expect(html).toContain("Best");
-    expect(html).toContain("52kg x 8 reps");
+    expect(html).toContain("104kg x 8 reps"); // Best shows real total: 52 per dumbbell x2
+    expect(html).toContain("1 December 2026");
     // Sheet grab/title/close sticks inside the sheet's own scroller.
     expect(html).toContain("position:sticky;top:-10px");
     expect(html).toContain('aria-label="Close"');
@@ -553,11 +564,14 @@ describe("calendar Home visual + week/month (Denis final, 2026-12-16)", () => {
     expect(html).not.toContain("Your program");
     expect(html).toContain('data-testid="calendar-strip"');
   });
-  it("month view: plain numbers + weeks selector lives there", () => {
+  it("month view: week selector on top of the calendar, plain numbers", () => {
     const program = sampleProgram();
     const days = buildProgramDays(program, emptyTrainingLogs());
     const html = renderToString(<ProgramMonthView days={days} cursor={new Date()} setCursor={() => {}} onOpen={() => {}} program={program} weekNum={1} setWeekNum={() => {}} onPickWeek={() => {}} />);
     expect(html).toContain("Your program");
+    expect(html).toContain('data-month-week-selector="true"');
+    // Selector sits ABOVE the month calendar (Denis, 2026-12-16).
+    expect(html.indexOf('data-month-week-selector="true"')).toBeLessThan(html.indexOf("Previous month"));
     expect(html).toMatch(/Week.*1/);
     expect(html).toContain('data-today="true"');
     expect(html).not.toContain("data-day-state=");

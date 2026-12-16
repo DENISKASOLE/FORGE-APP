@@ -3,9 +3,9 @@ import { SwapExercise } from "./SwapExercise.jsx";
 import { BRAND } from "../../theme/tokens.js";
 import { isTimedExercise } from "../../lib/browser.js";
 import { resolveExerciseThumb } from "../../lib/exerciseVideos.js";
-import { lastSessionSetsFor, bestSetFor, suggestProgression, suggestPlateauBump } from "../../lib/trainingLogs.js";
-import { entryDone } from "./trainRoadmap.js";
-import { ChipRow, NextPill, PrescriptionMeta } from "./trainCards.jsx";
+import { lastSessionSetsFor, bestSetFor, suggestProgression, suggestPlateauBump, fmtLoggedSetTotal, fmtHistoryDate } from "../../lib/trainingLogs.js";
+import { entryDone, targetLine } from "./trainRoadmap.js";
+import { ChipRow, NextPill } from "./trainCards.jsx";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { getExerciseMeta } from "../../lib/exerciseMeta.js";
 import { SetLogRows } from "./SetLogRows.jsx";
@@ -104,8 +104,8 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
           its prescription, chips, cues and sets like other exercises. */}
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <PrescriptionMeta ex={ex} fallback={`${entry.sets.length} sets`} style={{ marginTop: 0, fontSize: 14 }} />
+          <div data-target-line="true" style={{ flex: 1, minWidth: 0, fontFamily: BRAND.sans, fontSize: 14, fontWeight: 600, color: TRAIN.blue, fontVariantNumeric: "tabular-nums" }}>
+            {targetLine({ ...ex, name: effectiveName }, entry.sets.length)}
           </div>
           {renderMenu ? renderMenu(entry) : null}
         </div>
@@ -116,9 +116,11 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
         ]} />
       </div>
 
-      <CueList note={ex.note} cues={exMeta?.cues} />
+      <CueList note={ex.note} cues={exMeta?.cues} rightSlot={best ? (
+        <span style={{ fontFamily: BRAND.sans, fontSize: 12.5, color: TRAIN.muted, whiteSpace: "nowrap", flexShrink: 0 }}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSetTotal(best.set, timed, best.entry || entry)}</b>{best.date ? ` · ${fmtHistoryDate(best.date, { short: true })}` : ""}</span>
+      ) : null} />
 
-      <SetLogRows side={side} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={displayProg} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={handleToggleDone} onHistory={onHistory ? () => onHistory(entry) : null} onSwap={() => setSubFor(subbing ? null : entry.id)} swapOpen={subbing} />
+      <SetLogRows hideBest side={side} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={displayProg} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={handleToggleDone} onHistory={onHistory ? () => onHistory(entry) : null} onSwap={() => setSubFor(subbing ? null : entry.id)} swapOpen={subbing} />
 
       {subbing && <SwapExercise key={entry.id} hideButton entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(subbing ? null : entry.id)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />}
 

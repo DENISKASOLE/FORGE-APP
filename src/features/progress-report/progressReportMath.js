@@ -13,6 +13,7 @@ import { addDaysISO } from "../nutrition-v2/nutritionV2Math.js";
 import { planForDate, mealStatus, loggedDayTotals, mergeLegacyMacroLog } from "../nutrition-v2/nutritionV2Math.js";
 import { buildProgramDays } from "../../lib/programModel.js";
 import { sessionStatsV2, estimateOneRepMax, pbsInDateRange } from "../../lib/trainingLogs.js";
+import { totalLoadKg } from "../../lib/loadType.js";
 import { habitLogFor } from "../../lib/nutrition.js";
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
 import { EXERCISE_TAXONOMY } from "../train/exerciseTaxonomy.js";
@@ -121,7 +122,7 @@ export function strengthProgressionFor(logs, exerciseNames, fromISO, toISO) {
         if (String(e.substitutedName || e.name || "").toLowerCase() !== lower) return;
         let best = null;
         (e.sets || []).forEach((set) => {
-          const load = parseFloat(set.load) || 0, reps = parseFloat(set.reps) || 0;
+          const load = totalLoadKg(set.load, e), reps = parseFloat(set.reps) || 0;
           if (!load || !reps) return;
           if (!best || load * reps > best.load * best.reps) best = { load, reps };
         });
@@ -143,7 +144,7 @@ export function categoryVolumeFor(sessions, taxonomy = EXERCISE_TAXONOMY) {
       const name = e.substitutedName || e.name;
       const cat = categoryForExercise(name, taxonomy);
       (e.sets || []).forEach((s) => {
-        const load = parseFloat(s.load) || 0, reps = parseFloat(s.reps) || 0;
+        const load = totalLoadKg(s.load, e), reps = parseFloat(s.reps) || 0;
         if (load && reps) totals[cat] = (totals[cat] || 0) + load * reps;
       });
     });

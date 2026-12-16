@@ -1,5 +1,6 @@
 import { BRAND } from "../../theme/tokens.js";
-import { fmtLoggedSet } from "../../lib/trainingLogs.js";
+import { fmtLoggedSetTotal, fmtHistoryDate } from "../../lib/trainingLogs.js";
+import { weightModeFor, totalLoadLabel } from "../../lib/loadType.js";
 import { TRAIN, trainChip } from "./trainTheme.js";
 import { TRACKING_FIELDS, trackingFieldsFor } from "./trainRoadmap.js";
 
@@ -19,7 +20,7 @@ const FIELD_META = {
 };
 const setKeyOf = (key) => TRACKING_FIELDS.find((f) => f.key === key)?.setKey || key;
 
-export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, setRpePickerFor, patchSet, addSet, toggleDone, side = null, onHistory = null, onSwap = null, swapOpen = false }) {
+export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, setRpePickerFor, patchSet, addSet, toggleDone, side = null, onHistory = null, onSwap = null, swapOpen = false, hideBest = false }) {
   // Denis: ticking completes a set, and 3 sets are always displayed
   // with an Add set option below. Prescribed counts above 3 show in
   // full; below 3, ghost rows pad the display and only become real
@@ -27,6 +28,8 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
   const displaySets = entry.sets.length >= 3 ? entry.sets : [...entry.sets, ...Array.from({ length: 3 - entry.sets.length }, () => ({ reps: "", load: "", duration: "", rpe: "", done: false }))];
   const currentIdx = displaySets.findIndex((s) => !s.done);
   const fields = trackingFieldsFor(entry);
+  const weightMode = weightModeFor(entry);
+  const weightLabel = side ? `Kg/${side}` : weightMode === "pair" ? "Kg each" : weightMode === "barbell" ? "Kg/side" : "Kg";
   const columns = `26px ${fields.map((f) => (f === "rpe" ? "0.72fr" : "1fr")).join(" ")} 46px`;
   const numInput = {
     fontFamily: BRAND.display, width: "100%", minWidth: 0, minHeight: 48,
@@ -40,16 +43,16 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
       {side && <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13, fontWeight: 500, paddingBottom: 8 }}>Single-side: log load and reps per {side}</div>}
       {/* No "Last" chip: last session already shows as the grey
           placeholder values inside the set inputs below (Denis). */}
-      {best && (
+      {best && !hideBest && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 5, paddingBottom: 10 }}>
-          <span style={trainChip}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSet(best.set, timed, side)}</b>{best.date ? ` · ${best.date}` : ""}</span>
+          <span style={trainChip}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSetTotal(best.set, timed, best.entry || entry)}</b>{best.date ? ` · ${fmtHistoryDate(best.date)}` : ""}</span>
         </div>
       )}
       <div style={{ display: "grid", gridTemplateColumns: columns, gap: 6, paddingBottom: 4 }}>
         <div style={{ fontFamily: BRAND.sans, color: TRAIN.faint, fontSize: 12, fontWeight: 600 }}>Set</div>
         {fields.map((f) => (
           <div key={f} style={{ fontFamily: BRAND.sans, color: TRAIN.faint, fontSize: 12, fontWeight: 600, textAlign: "center" }}>
-            {f === "rpe" ? "RPE" : FIELD_META[f].label(side)}
+            {f === "rpe" ? "RPE" : f === "weight" ? weightLabel : FIELD_META[f].label(side)}
           </div>
         ))}
         <div />
@@ -81,11 +84,15 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
                 );
               }
               const setKey = setKeyOf(f);
+              const totalLabel = f === "weight" ? totalLoadLabel(s.load, entry) : "";
               return (
-                <input key={f} className="set-input" inputMode={FIELD_META[f].inputMode} aria-label={`${FIELD_META[f].label(side)} set ${si + 1}`}
-                  placeholder={FIELD_META[f].placeholder(prev)} value={s[setKey] || ""}
-                  onChange={(e) => patchSet(entry.id, si, { [setKey]: e.target.value })}
-                  style={{ ...numInput, color: s.done ? TRAIN.muted : TRAIN.ink }} />
+                <div key={f} style={{ minWidth: 0 }}>
+                  <input className="set-input" inputMode={FIELD_META[f].inputMode} aria-label={`${f === "weight" ? weightLabel : FIELD_META[f].label(side)} set ${si + 1}`}
+                    placeholder={FIELD_META[f].placeholder(prev)} value={s[setKey] || ""}
+                    onChange={(e) => patchSet(entry.id, si, { [setKey]: e.target.value })}
+                    style={{ ...numInput, color: s.done ? TRAIN.muted : TRAIN.ink }} />
+                  {totalLabel && <div data-total-load="true" style={{ fontFamily: BRAND.sans, fontSize: 10.5, fontWeight: 650, color: TRAIN.deep, textAlign: "center", marginTop: 3, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{totalLabel}</div>}
+                </div>
               );
             })}
             <div style={{ display: "grid", placeItems: "center" }}>

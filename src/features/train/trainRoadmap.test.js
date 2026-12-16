@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { prescriptionLine, blockSectionLabel, roadmapBlockInfo, mergeRoadmapSections, firstOpenStep, loggedLine, smallRowMeta, plateMath, trackingFieldsFor, sessionSummary } from "./trainRoadmap.js";
+import { prescriptionLine, blockSectionLabel, roadmapBlockInfo, mergeRoadmapSections, firstOpenStep, loggedLine, smallRowMeta, plateMath, platesForSide, previewTarget, targetLine, trackingFieldsFor, sessionSummary } from "./trainRoadmap.js";
 import { groupSessionSteps, blockTitle } from "../../lib/trainingLogs.js";
 
 describe("train roadmap helpers", () => {
@@ -128,5 +128,34 @@ describe("train roadmap helpers", () => {
     expect(sum.exercises[0].rows[0]).toMatchObject({ weight: "65 kg", reps: "12", vol: 780 });
     expect(sum.exercises[0].rows[0].oneRm).toBe("-"); // >10 reps, Epley capped
     expect(sum.exercises[1].rows[0].weight).toBe("45s");
+  });
+});
+
+describe("preview target + logger target line (Denis, 2026-12-16)", () => {
+  it("preview target from program sets/reps", () => {
+    expect(previewTarget({ sets: [{ targetReps: "12" }, { targetReps: "12" }, { targetReps: "12" }] })).toBe("3 × 12, 12, 12");
+    expect(previewTarget({ sets: [{}, {}, {}] })).toBe("3 sets");
+    expect(previewTarget({ name: "Plank", sets: [{ targetReps: "45s" }] })).toBe("1 × 45s");
+    expect(previewTarget({ sets: [] })).toBe("");
+  });
+  it("logger target line", () => {
+    expect(targetLine({ name: "Calf Raise", sets: [{ targetReps: "12" }, { targetReps: "12" }, { targetReps: "12" }] })).toBe("Target 3 sets · 12, 12, 12 reps");
+    expect(targetLine({ name: "Deadbug", sets: [{}, {}, {}] })).toBe("Target 3 sets");
+    expect(targetLine({}, 3)).toBe("Target 3 sets");
+  });
+  it("plates for an entered one-side barbell value", () => {
+    expect(platesForSide("20")).toEqual([20]);
+    expect(platesForSide("31.25")).toEqual([25, 5, 1.25]);
+    expect(platesForSide("")).toBeNull();
+  });
+  it("finish summary volume and weight use real totals", () => {
+    const session = { entries: [
+      { id: "1", name: "DB Press", sets: [{ load: "20", reps: "10", done: true }] },
+      { id: "2", name: "Barbell Squat", barKg: 15, sets: [{ load: "20", reps: "5", done: true }] },
+    ] };
+    const sum = sessionSummary(session);
+    expect(sum.totalVolume).toBe(40 * 10 + 55 * 5);
+    expect(sum.exercises[0].rows[0].weight).toBe("40 kg");
+    expect(sum.exercises[1].rows[0].weight).toBe("55 kg");
   });
 });
