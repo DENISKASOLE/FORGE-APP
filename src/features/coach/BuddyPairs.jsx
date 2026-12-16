@@ -205,7 +205,7 @@ export function BuddyPairsScreen({ user, clients, updateClient, onBack }) {
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Buddy Pairs</div>
@@ -280,7 +280,7 @@ export function BuddyPairSlotView({ pair, clients, updateClient, onBack }) {
   const label = pair.name || members.map((m) => m.name).join(" & ");
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back to Buddy Pairs</BackButton>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div>
         <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>{label}</div>
         {pair.slot_label && <div style={{ color: BRAND.gold, fontSize: 13, fontWeight: 500, marginTop: 2 }}>{pair.slot_label}</div>}

@@ -433,16 +433,17 @@ describe("train redesign smoke", () => {
     expect(html).toContain('data-fixed-top-bar="true"');
     expect(html).toContain("position:fixed;left:0;right:0;top:0");
     expect(html).not.toContain("position:sticky;top:0");
-    expect(html).toContain("‹ Back");
-    // Back is a bubble pill, readable over scrolling content.
+    expect(html).toContain('aria-label="Back"');
+    expect(html).not.toContain("‹ Back");
+    // Back is a circular glass chevron, readable over scrolling content.
     expect(html).toContain('data-back-bubble="true"');
-    expect(html).toContain("border-radius:999px");
+    expect(html).toContain("border-radius:50%");
     // Content starts below the fixed header, not underneath it.
     expect(html).toContain("padding:116px 0 132px");
     // Coach keeps the in-flow header under the coach shell header.
     const coachHtml = renderToString(<DayDetail isCoach day={today} onBack={() => {}} onStart={() => {}} canStart />);
     expect(coachHtml).not.toContain('data-fixed-top-bar="true"');
-    expect(coachHtml).toContain("‹ Back");
+    expect(coachHtml).toContain('aria-label="Back"');
   });
   it("legacy FUNCTIONAL blocks named Main / Circuit x3 / Main show Main once in preview and logger", () => {
     // Denis's live shape: straight blocks, sections named by hand.

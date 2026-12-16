@@ -871,7 +871,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
 
   return (
     <div style={{ display: "grid", gap: 12, paddingBottom: 84 }}>
-      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>Finances</div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>

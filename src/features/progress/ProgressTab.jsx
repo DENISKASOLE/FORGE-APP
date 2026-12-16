@@ -278,7 +278,7 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
   // from the button next to Measurements and Progress Report.
   if (isCoach && showHabits) {
     return <div style={{ display: "grid", gap: 12 }}>
-      <div><BackButton onClick={() => setShowHabits(false)}>‹ Back to progress</BackButton></div>
+      <div><BackButton onClick={() => setShowHabits(false)} /></div>
       <HabitsTab client={client} updateClient={updateClient} isCoach />
     </div>;
   }

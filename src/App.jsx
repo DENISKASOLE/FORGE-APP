@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Routes, Route, Navigate, useParams, useNavigate } from "react-router-dom";
+import { Routes, Route, Navigate, useParams, useNavigate, useLocation } from "react-router-dom";
 import { loadCoachRows, legacyPhotoRows, moveLegacyProfilePhotos } from "./lib/coachRows.js";
 import { supabase } from "./supabaseClient.js";
 import { BRAND } from "./theme/tokens.js";
@@ -315,15 +315,16 @@ function CoachDashboardRoute(props) {
   const { tab } = useParams();
   const navigate = useNavigate();
   return <CoachDashboard {...props} tab={tab || "home"} setTab={(t) => navigate(t === "home" ? "/coach" : `/coach/${t}`)}
-    selectClient={(c) => navigate(`/coach/clients/${c.id}`)} />;
+    selectClient={(c) => navigate(`/coach/clients/${c.id}`, { state: { from: tab === "home" ? "/coach" : `/coach/${tab}` } })} />;
 }
 function CoachClientRoute({ clients, updateClient, refresh }) {
   const { clientId, tab } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const client = clients.find((c) => c.id === clientId);
   if (!client) return <Navigate to="/coach/clients" replace />;
   return <ClientView client={client} updateClient={updateClient} isCoach refresh={refresh}
-    back={() => navigate("/coach/clients")}
+    back={() => navigate(location.state?.from || "/coach/clients")}
     tab={tab || "profile"} setTab={(t) => navigate(`/coach/clients/${clientId}/${t}`)} />;
 }
 

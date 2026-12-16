@@ -81,7 +81,7 @@ function ScanEditor({ scan, onClose, onSave, onDelete }) {
     <div className="fx-push" style={{ position: "fixed", inset: 0, zIndex: 1300, background: "var(--page)", overflowY: "auto", padding: "calc(env(safe-area-inset-top) + 12px) 22px calc(env(safe-area-inset-bottom) + 28px)", boxSizing: "border-box", fontFamily: BRAND.sans, color: BRAND.text }}>
       <div style={{ maxWidth: 460, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <BackButton onClick={onClose} disabled={busy}>Cancel</BackButton>
+          <BackButton onClick={onClose} disabled={busy} />
           {scan && onDelete && <button onClick={onDelete} style={{ background: "none", border: "none", color: BRAND.red, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Delete</button>}
         </div>
         <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" }}>{scan ? "Edit scan" : "Add body composition scan"}</div>
@@ -144,7 +144,7 @@ export function BodyCompositionCard({ client, updateClient, isCoach }) {
   }
   async function openFile(s) {
     const url = await getSignedPhotoUrl(s.storagePath);
-    if (url) window.open(url, "_blank"); else showToast("Couldn't open that file.", "error");
+    if (url) window.open(url, "_blank", "noopener,noreferrer"); else showToast("Couldn't open that file.", "error");
   }
 
   return (

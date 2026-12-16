@@ -46,6 +46,7 @@ import { COACH_NAV, TOOLS } from "./coachNav.js";
 import { inkOn } from "../../lib/colorUtils.js";
 import { usePrivateUnlocked, setPrivateUnlocked, isPrivateUnlocked, visibleClients, makeSecretTap } from "../../lib/privateMode.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
+import { pushHistory, popHistory } from "../../lib/navHistory.js";
 
 async function loadExerciseLibraryData(trainerId) {
   if (!trainerId) return [];
@@ -324,7 +325,7 @@ export function CoachPaymentsScreen({ clients, selectClient, onBack }) {
   const paid = withDue.filter((c) => c.paymentPaid).length;
   const needsChase = overdue + dueSoon;
   return <div style={{ display: "grid", gap: 12 }}>
-    <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+    <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
     <HeroCard
       eyebrow="Payments"
       value={needsChase ? `${needsChase} to chase` : "All paid up"}
@@ -375,7 +376,7 @@ export function CoachBroadcastScreen({ clients, refresh, onBack }) {
     setSentCount(clients.length); setMsg(""); setSending(false);
   }
   return <div style={{ display: "grid", gap: 14 }}>
-    <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+    <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
     <div><div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Broadcast</div><div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>Send one message to every client. Each one receives it in their Messages.</div></div>
     {sentCount != null && <Card style={{ borderColor: BRAND.green }}><div style={{ color: BRAND.green, fontWeight: 500 }}>Sent to {sentCount} client{sentCount === 1 ? "" : "s"}.</div></Card>}
     <Card style={{ display: "grid", gap: 10 }}>
@@ -418,7 +419,7 @@ export function CoachIntakeFormsScreen({ user, clients, selectClient, onBack }) 
   const submitted = clients.filter((c) => c.intake?.answers?.length);
   const pending = clients.filter((c) => !c.intake?.answers?.length);
   return <div style={{ display: "grid", gap: 14 }}>
-    <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+    <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
     <div><div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Intake form</div><div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>The application every new client completes in-app. Tap a client below to see their answers.</div></div>
 
     {clients.length > 0 && (
@@ -448,13 +449,13 @@ export function CoachAutomationsScreen({ user, onBack }) {
     supabase.from("trainer_data").select("data").eq("trainer_id", user.id).eq("section", "automations").maybeSingle().then(({ data }) => setRules({ ...DEFAULTS, ...(data?.data?.rules || {}) }));
   }, [user.id]);
   async function persist(next) { setRules(next); await upsertTrainerData(user.id, "automations", { rules: next }); }
-  if (rules === null) return <div style={{ display: "grid", gap: 14 }}><BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton><Card><div style={{ color: BRAND.muted }}>Loading...</div></Card></div>;
+  if (rules === null) return <div style={{ display: "grid", gap: 14 }}><BackButton onClick={onBack} style={{ justifySelf: "start" }} /><Card><div style={{ color: BRAND.muted }}>Loading...</div></Card></div>;
   const Row = ({ k, title, desc }) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, paddingTop: 12, marginTop: 12 }}>
     <div><div style={{ fontWeight: 500, fontSize: 14 }}>{title}</div><div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 2 }}>{desc}</div></div>
     <button onClick={() => persist({ ...rules, [k]: !rules[k] })} style={{ width: 46, height: 26, borderRadius: 999, border: "none", cursor: "pointer", background: rules[k] ? BRAND.green : BRAND.card2, position: "relative", flexShrink: 0 }}><span style={{ position: "absolute", top: 3, left: rules[k] ? 23 : 3, width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "left .2s" }} /></button>
   </div>;
   return <div style={{ display: "grid", gap: 14 }}>
-    <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+    <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
     <div><div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Automations</div><div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>Rules that keep clients on track in the background.</div></div>
     <Card style={{ paddingTop: 4 }}>
       <Row k="staleWorkout" title="Inactivity nudge" desc={`Remind clients who have not logged a workout in ${rules.staleWorkoutDays} days`} />
@@ -666,7 +667,7 @@ export function CoachTemplates({ user, clients, refresh, onBack }) {
   }
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div>
         <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Templates</div>
         <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>{templates.length} saved program{templates.length === 1 ? "" : "s"}</div>
@@ -749,7 +750,7 @@ export function CoachAnalytics({ clients, selectClient, onBack }) {
     .sort((a, b) => (a.adherence.pct || 0) - (b.adherence.pct || 0));
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <HeroCard
         eyebrow="Analytics · last 8 weeks"
         value={`${total} sessions`}
@@ -865,6 +866,12 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   const screen = screenProp !== undefined ? screenProp : screenState;
   const setScreen = setScreenProp || setScreenState;
   const [toolOrigin, setToolOrigin] = useState("tools");
+  const [navStack, setNavStack] = useState([]);
+  function openTool(k, origin) {
+    setToolOrigin(origin);
+    setNavStack((stack) => pushHistory(stack, origin, `tool:${k}`));
+    setScreen(k);
+  }
   const [query, setQuery] = useState("");
   const [templatesCount, setTemplatesCount] = useState(0);
   const [trialsCount, setTrialsCount] = useState(0);
@@ -932,12 +939,18 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
     await refresh();
     return data.id;
   }
-  function goHome() { setScreen(null); setTab(toolOrigin); }
+  // Back = previous screen (origin tab), fallback Tools on deep link.
+  function goHome() {
+    const { target, stack } = popHistory(navStack, toolOrigin || "tools");
+    setNavStack(stack);
+    setScreen(null);
+    setTab(target);
+  }
   let body;
   if (screen === "templates") body = <CoachTemplates user={user} clients={clients} refresh={refresh} onBack={goHome} />;
-  else if (screen === "calendar") body = <><BackButton onClick={goHome} style={{ marginBottom: 12 }}>‹ Back</BackButton><Calendar clients={clients} refresh={refresh} user={user} /></>;
+  else if (screen === "calendar") body = <><BackButton onClick={goHome} style={{ marginBottom: 12 }} /><Calendar clients={clients} refresh={refresh} user={user} /></>;
   else if (screen === "analytics") body = <CoachAnalytics clients={clients} selectClient={selectClient} onBack={goHome} />;
-  else if (screen === "trials") body = <><BackButton onClick={goHome} style={{ marginBottom: 12 }}>‹ Back</BackButton><Trials user={user} onConvert={convertTrialToClient} /></>;
+  else if (screen === "trials") body = <><BackButton onClick={goHome} style={{ marginBottom: 12 }} /><Trials user={user} onConvert={convertTrialToClient} /></>;
   else if (screen === "exercise_library") body = <ExerciseLibraryScreen trainerId={user.id} onBack={goHome} />;
   else if (screen === "content") body = <CoachContentScreen user={user} onBack={goHome} />;
   else if (screen === "payments") body = <CoachPaymentsScreen clients={clients} selectClient={selectClient} onBack={goHome} />;
@@ -956,7 +969,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       updateClient={updateClientLocal}
       trainer={trainer} user={user} clients={clients} notifications={notifications}
       templatesCount={templatesCount} trialsCount={trialsCount}
-      onTile={(k) => { setToolOrigin("home"); setScreen(k); }} onOpenClients={() => setTab("clients")}
+      onTile={(k) => openTool(k, "home")} onOpenClients={() => setTab("clients")}
       selectClient={selectClient}
     />
   );
@@ -1007,9 +1020,9 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       {filtered.length === 0 && <SectionCard title={`No ${typeFilter === "1:1" ? "in-person" : "online"} clients`} sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
     </div>
   );
-  else if (tab === "tools") body = <CoachToolsTab onOpen={(k) => { setToolOrigin("tools"); setScreen(k); }} />;
+  else if (tab === "tools") body = <CoachToolsTab onOpen={(k) => openTool(k, "tools")} />;
   else if (tab === "alerts") body = <NotificationsTab notifications={notifications} selectClient={selectClient} />;
-  else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => { setToolOrigin("settings"); setScreen(k); }} />;
+  else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => openTool(k, "settings")} />;
   return (
     <CoachSidebarShell>
     <div data-app="coach" style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: isDesktop ? 0 : 96 }}>
@@ -1030,7 +1043,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       <main style={{ width: "100%", maxWidth: isMobile ? 480 : isTablet ? 960 : 1180, margin: "0 auto", padding: isMobile ? 12 : 16, boxSizing: "border-box", overflowX: "clip" }}>
         <div key={screen || tab} className={screen ? "fx-push" : "fx-screen"}>{body}</div>
       </main>
-      {!isDesktop && <CoachBottomNav tab={screen ? toolOrigin : tab} setTab={(t) => { setScreen(null); setTab(t); }} unread={notifications.length} />}
+      {!isDesktop && <CoachBottomNav tab={screen ? toolOrigin : tab} setTab={(t) => { setScreen(null); setNavStack([]); setTab(t); }} unread={notifications.length} />}
       {showAdd && <AddClientModal onClose={() => setShowAdd(false)} onCreate={createClient} />}
       {showSettings && <CoachSettingsModal user={user} trainer={trainer} onClose={() => setShowSettings(false)} onSaved={(next) => { setTrainer?.(next); setShowSettings(false); refresh(); }} />}
     </div>

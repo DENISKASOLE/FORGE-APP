@@ -37,12 +37,15 @@ import { useEdgeSwipeBack, useTabScrollMemory } from "../../lib/gestures.js";
 import { CoachSidebarShell } from "../coach/CoachSidebarShell.jsx";
 import { HeroCard } from "../../components/ui/DesignSystem.jsx";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
+import { pushHistory, popHistory } from "../../lib/navHistory.js";
+import { openWhatsApp } from "../../lib/externalLinks.js";
 
 // `tab`/`setTab` are optionally controlled: pass them (e.g. from a router
 // route) to drive navigation externally, or omit them to fall back to
 // this component's own internal state - unchanged from how it always
 // worked before routes existed.
-const MAIN_TABS = ["home", "program", "train_hub", "nutrition", "progress_hub"];
+const MAIN_TABS = ["home", "program", "train_hub", "nutrition", "progress_hub", "me_hub"];
+const FALLBACK_PARENT = { payments: "me_hub", profile: "me_hub", ai_coach: "me_hub", sessions: "me_hub", notifications: "me_hub", photos: "home", progress: "home", checkins: "home", messages: "home", learn: "home", intake: "home", challenge: "home" };
 
 function sessionsSub(client) {
   const p = activePackage(client);
@@ -54,7 +57,22 @@ function sessionsSub(client) {
 export function ClientView({ client, updateClient, back, refresh, isCoach = true, tab: tabProp, setTab: setTabProp }) {
   const [tabState, setTabState] = useState(isCoach ? "profile" : "home");
   const tab = tabProp !== undefined ? tabProp : tabState;
-  const setTab = setTabProp || setTabState;
+  const setTabRaw = setTabProp || setTabState;
+  // Previous-screen stack (Denis, 2026-12-16): Back returns where you
+  // came from - Me > Notifications > Payments backs to Notifications,
+  // a notification tapped on Home backs to Home. Deep links with no
+  // history fall back to the sensible parent hub.
+  const [navStack, setNavStack] = useState([]);
+  function setTab(next) {
+    if (next && next !== tab) setNavStack((stack) => pushHistory(stack, tab, next));
+    setTabRaw(next);
+  }
+  function goBack() {
+    const { target, stack } = popHistory(navStack, FALLBACK_PARENT[tab] || "home");
+    setNavStack(stack);
+    setDeepLink(null);
+    if (target) setTabRaw(target);
+  }
   const [showSettings, setShowSettings] = useState(false);
   // Training screens (workout preview, logger, finish, report) slide
   // the bottom nav away; ProgramTab reports when one is open. Train
@@ -71,13 +89,13 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const { unread: unreadNotifications } = useClientNotifications(client);
   function openNotification(n) {
     const link = n?.link || { tab: n?.target || "home" };
-    setDeepLink({ ...link, nonce: Date.now() });
+    setDeepLink({ ...link, origin: tab, nonce: Date.now() });
     setTab(link.tab);
   }
   // Native navigation feel (client side): swipe from the left edge to go
   // back from a sub-screen, and each tab remembers where you scrolled to.
-  const backTarget = isCoach ? null : ["payments", "profile", "ai_coach", "sessions", "notifications"].includes(tab) ? "me_hub" : null;
-  const swipeRef = useEdgeSwipeBack(() => backTarget && setTab(backTarget), !!backTarget);
+  const backTarget = isCoach ? null : FALLBACK_PARENT[tab] || null;
+  const swipeRef = useEdgeSwipeBack(() => backTarget && goBack(), !!backTarget);
   useTabScrollMemory(tab, MAIN_TABS);
   const isMobile = useIsMobile(520);
   // Matches CoachSidebarShell's own breakpoint exactly (DESKTOP_SIDEBAR_MIN).
@@ -107,7 +125,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     {tab === "home" && !isCoach && <InstallPrompt color={client.color} />}
     {tab === "home" && <HomeDaily client={client} updateClient={updateClient} goTo={!isCoach ? setTab : undefined} onOpenNotification={!isCoach ? openNotification : undefined} unread={(client.messages || []).filter((m) => m.from === "coach" && !m.read).length} openLog={!isCoach ? setQuickView : undefined} />}
     {tab === "profile" && <ProfileTab client={client} updateClient={updateClient} isCoach={isCoach} />}
-    {tab === "program" && <ProgramTab key={deepLink?.nonce || "program"} client={client} updateClient={updateClient} isCoach={isCoach} onImmersiveChange={!isCoach ? setTrainImmersive : null} deepLink={deepLink} />}
+    {tab === "program" && <ProgramTab key={deepLink?.nonce || "program"} client={client} updateClient={updateClient} isCoach={isCoach} onImmersiveChange={!isCoach ? setTrainImmersive : null} deepLink={deepLink} onBackToOrigin={!isCoach && deepLink?.origin && deepLink.origin !== "program" ? goBack : null} />}
     {tab === "nutrition" && <NutritionFlow key={deepLink?.nonce || "nutrition"} client={client} updateClient={updateClient} isCoach={isCoach} initialView={deepLink?.fuelView || "log"} />}
     {tab === "progress" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "progress_hub" && <ProgressHub key={deepLink?.nonce || "progress"} client={client} updateClient={updateClient} isCoach={isCoach} initialSub={deepLink?.sub || "trends"} />}
@@ -116,7 +134,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     {tab === "schedule" && <ScheduleTab client={client} updateClient={updateClient} />}
     {tab === "packages" && <PackagesTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "sessions" && <SessionsScreen client={client} updateClient={updateClient} isCoach={isCoach} />}
-    {tab === "challenge" && <ChallengeScreen client={client} updateClient={updateClient} isCoach={isCoach} onBack={() => setTab("home")} />}
+    {tab === "challenge" && <ChallengeScreen client={client} updateClient={updateClient} isCoach={isCoach} onBack={goBack} />}
     {tab === "checkins" && <CheckInsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "learn" && <LearnTab client={client} />}
     {tab === "intake" && <IntakeForm client={client} updateClient={updateClient} goTo={setTab} />}
@@ -135,7 +153,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
       <CoachSidebarShell>
       <div data-app="coach" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans }}>
         <header style={{ borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "8px 10px" : 14, display: "flex", gap: 9, alignItems: "center", position: "sticky", top: 0, background: "color-mix(in srgb, var(--page) 96%, transparent)", backdropFilter: "blur(16px)", zIndex: 80, maxWidth: "100%", overflow: "hidden" }}>
-          <BackButton onClick={back}>Back</BackButton>
+          <BackButton onClick={back} />
           <ClientAvatar client={client} size={isMobile ? 44 : 56} />
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 17 : 19, fontWeight: 700, letterSpacing: "-0.03em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div><div style={{ color: BRAND.muted, fontWeight: 600, fontSize: 11.5 }}>{client.goals?.join(" + ") || client.goal}</div></div>
           <Button variant="red" onClick={delClient} style={{ padding: isMobile ? "8px 10px" : undefined }}>Delete</Button>
@@ -193,8 +211,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   // ---- CLIENT: bottom nav (Home / Train / Fuel / Progress / Me), full-bleed
   // content, no top bar. Main tabs have no Back button (the bottom bar is
   // the navigation); only sub-screens opened from Me go back to Me.
-  const parentHub = ["payments", "profile", "ai_coach", "sessions", "notifications"].includes(tab) ? "me_hub" : null;
-  const parentHubLabel = "Me";
+  const parentHub = FALLBACK_PARENT[tab] || null;
   const unreadMessages = (client.messages || []).filter((m) => m.from === "coach" && !m.read).length;
   // Photo top-right on every main screen except Home (which has its own in
   // the greeting) and the Me screens themselves.
@@ -204,12 +221,12 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     { key: "progress", icon: "progress", color: BRAND.blue, title: "Progress", sub: "See your trends and personal bests" },
     { key: "photos", icon: "photo", color: BRAND.dim, title: "Photos", sub: client.transformPhotos?.length ? `${client.transformPhotos.length} photo${client.transformPhotos.length === 1 ? "" : "s"} saved` : "No photos yet" },
   ];
-  function handleMeOpen(key) { if (key === "settings") setShowSettings(true); else if (key === "whatsapp") window.open("https://wa.me/971567088638", "_blank"); else setTab(key); }
+  function handleMeOpen(key) { if (key === "settings") setShowSettings(true); else if (key === "whatsapp") openWhatsApp("971567088638"); else setTab(key); }
   return (
     <div data-app="client" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: trainHideNav ? "calc(10px + env(safe-area-inset-bottom, 0px))" : "calc(92px + env(safe-area-inset-bottom, 0px))" }}>
       <main style={{ width: "100%", maxWidth: isMobile ? 430 : 760, margin: "0 auto", padding: isMobile ? "calc(14px + env(safe-area-inset-top, 0px)) 10px 0" : "18px 16px 0", boxSizing: "border-box", overflowX: "clip" }}>
         {parentHub && (
-          <BackButton onClick={() => setTab(parentHub)} style={{ marginBottom: 4 }}>‹ Back to {parentHubLabel}</BackButton>
+          <BackButton onClick={goBack} style={{ marginBottom: 4 }} />
         )}
         {/* Each tab change replays a short entrance; screens opened from a
             hub (Me > Profile, Train > Photos...) slide in like a pushed page. */}

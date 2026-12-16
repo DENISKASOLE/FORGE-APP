@@ -50,7 +50,7 @@ export function CoachContentScreen({ user, onBack }) {
   async function remove(id) { if (!await confirmDialog("Delete this article?", { danger: true, confirmLabel: "Delete" })) return; await persist(articles.filter((a) => a.id !== id)); }
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div>
         <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Forge Academy</div>
         <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>{editId ? "Edit article" : "Write an article"}</div>
@@ -104,7 +104,7 @@ export function LearnTab({ client }) {
     return (
       <div style={{ display: "grid", gap: 12 }}>
         <Card>
-          <BackButton onClick={() => setOpen(null)}>‹ Back</BackButton>
+          <BackButton onClick={() => setOpen(null)} />
           <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 14 }}>{open.cat} · {open.read} read</div>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em", marginTop: 8, lineHeight: 1.25, color: BRAND.text }}>{open.title}</div>
           <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, marginTop: 6 }}>The Forge Method · {open.date}</div>

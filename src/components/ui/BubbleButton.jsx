@@ -1,11 +1,10 @@
 import { BRAND } from "../../theme/tokens.js";
 
-// Denis, 2026-12-16: every Back / Exit / Close in the app gets a bubble
-// so it is readable over scrolling content and easy to find. Same day,
-// second pass: the bubble is iPhone liquid glass (.liquid-glass in
-// theme.css - translucent, backdrop blur+saturate, bright top edge,
-// soft shadow), teal text for Back/Exit, 44px tap target, light+dark
-// through the theme tokens. Material lives in CSS so no screen drifts.
+// Denis, 2026-12-16: Back is HubFit style - a circular liquid-glass
+// button, chevron symbol only, no words ("Back to Home" is gone
+// app-wide), 44px tap target, aria-label for screen readers. It goes
+// to the previous screen (navHistory), never a fixed destination.
+// Exit in the logger stays a labelled pill for safety; Close is X.
 export const bubbleStyle = {
   display: "inline-flex",
   alignItems: "center",
@@ -24,7 +23,7 @@ export const bubbleStyle = {
   whiteSpace: "nowrap",
 };
 
-export function BackButton({ children = "‹ Back", onClick, disabled = false, style = {}, ...rest }) {
+export function BackButton({ onClick, disabled = false, style = {}, label = "Back", ...rest }) {
   return (
     <button
       type="button"
@@ -32,10 +31,22 @@ export function BackButton({ children = "‹ Back", onClick, disabled = false, s
       className="liquid-glass"
       onClick={onClick}
       disabled={disabled}
-      style={{ ...bubbleStyle, opacity: disabled ? 0.5 : 1, cursor: disabled ? "not-allowed" : "pointer", ...style }}
+      aria-label={label}
+      style={{
+        ...bubbleStyle,
+        width: 44,
+        height: 44,
+        minWidth: 44,
+        padding: 0,
+        borderRadius: "50%",
+        color: "var(--ink)",
+        opacity: disabled ? 0.5 : 1,
+        cursor: disabled ? "not-allowed" : "pointer",
+        ...style,
+      }}
       {...rest}
     >
-      {children}
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
     </button>
   );
 }

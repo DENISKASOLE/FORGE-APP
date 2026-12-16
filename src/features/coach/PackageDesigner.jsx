@@ -130,7 +130,7 @@ export function PackageDesigner({ user, clients, updateClient, onBack }) {
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <BackButton onClick={onBack} style={{ justifySelf: "start" }}>‹ Back</BackButton>
+      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Packages</div>

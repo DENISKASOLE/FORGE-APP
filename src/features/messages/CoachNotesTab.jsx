@@ -40,7 +40,7 @@ export function CoachNotesTab({ client, updateClient }) {
       <div className="fx-push" style={{ position: "fixed", inset: 0, zIndex: 1200, background: "var(--page)", display: "flex", flexDirection: "column", height: "100dvh",
         paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 16px", borderBottom: `1px solid ${BRAND.line}` }}>
-          <BackButton onClick={() => setEditor(null)}>Cancel</BackButton>
+          <BackButton onClick={() => setEditor(null)} />
           <div style={{ textAlign: "center", minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 700, color: BRAND.text }}>{editor.id ? "Edit note" : "New note"}</div>
             <div style={{ fontSize: 12, fontWeight: 500, color: BRAND.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name} · 🔒 only you</div>

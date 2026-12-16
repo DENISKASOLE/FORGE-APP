@@ -141,7 +141,7 @@ export function IntakeForm({ client, updateClient, goTo }) {
       </Card>
       <div style={{ height: 150 }} />
       <FixedActionBar label="Intake actions" offset="calc(88px + env(safe-area-inset-bottom, 0px))">
-        {step > 0 && <BackButton onClick={() => { setShowErr(false); setStep(step - 1); }} style={{ flex: 1 }}>‹ Back</BackButton>}
+        {step > 0 && <BackButton onClick={() => { setShowErr(false); setStep(step - 1); }} />}
         {!isReview ? <Button onClick={next} style={{ flex: 2 }}>Next</Button> : <Button onClick={submit} disabled={saving} style={{ flex: 2 }}>{saving ? "Submitting..." : "Submit application"}</Button>}
       </FixedActionBar>
     </div>
