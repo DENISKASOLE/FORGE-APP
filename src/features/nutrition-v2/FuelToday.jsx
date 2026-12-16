@@ -12,49 +12,52 @@ import { CalendarStrip } from "../../components/ui/CalendarStrip.jsx";
 import { useCoachName } from "../../lib/useCoachName.js";
 import { screenCard, screenLabel, tint } from "../../components/ui/screenStyles.js";
 
-// Calories + macros (Dec 2026): Eaten on the left, an open ring with "kcal
-// left" in the middle, Goal on the right, then three macro bars with their
-// names above. Ring and bars start full and count down as food is logged
-// (Denis, Nov 20 2026).
+// Calories + macros (Denis final, 2026-12-16): compact card, three thin
+// concentric rings (outer Protein in Forge teal, middle Carbs blue,
+// inner Fat brown) around kcal left, one line per macro on the right
+// with grams left and no "left" word. Rings start full and drain as
+// food is logged (countdown, Denis Nov 20 2026).
 export function CalorieGauge({ now, target }) {
   const goal = target.kcal || 0;
   const free = !(goal > 0);
   const eaten = Math.round(now.kcal || 0);
   const left = Math.max(Math.round(goal - eaten), 0);
-  const pct = free ? 1 : Math.max(0, Math.min(1, 1 - eaten / goal));
   const num = (v) => Number(v).toLocaleString();
-  const big = { fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", lineHeight: 1.1 };
-  const cap = { fontSize: 11, color: FUEL.dim, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 2 };
-  const arc = "M 26.1 93.9 A 48 48 0 1 1 93.9 93.9";
+  const macros = [
+    ["protein", "Protein", "var(--accent)", 56],
+    ["carbs", "Carbs", MACRO_COLOR.carbs, 50],
+    ["fat", "Fat", MACRO_COLOR.fat, 44],
+  ].map(([key, label, color, r]) => {
+    const t = Math.round(target[key] || 0);
+    const n = Math.round(now[key] || 0);
+    const hasTarget = t > 0;
+    const grams = hasTarget ? Math.max(t - n, 0) : n;
+    const pct = hasTarget ? Math.max(0, Math.min(1, grams / t)) : 1;
+    return { key, label, color, r, grams, pct, hasTarget };
+  });
   return (
-    <div style={{ padding: "0 6px" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 4 }}>
-        <div style={{ textAlign: "center" }}>{!free && <><div style={big}>{num(eaten)}</div><div style={cap}>Eaten</div></>}</div>
-        <div style={{ position: "relative", width: 128, height: 128 }}>
-          <svg viewBox="0 0 120 120" width="128" height="128" aria-hidden="true">
-            <path d={arc} pathLength="1" fill="none" stroke="var(--line-strong)" strokeWidth="7" strokeLinecap="round" />
-            {pct > 0 && <path d={arc} pathLength="1" fill="none" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${pct} 1`} />}
-          </svg>
-          <div style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", textAlign: "center", paddingBottom: 6 }}>
-            <div style={{ ...big, fontSize: 24 }}>{num(free ? eaten : left)}</div>
-            <div style={{ fontSize: 12, color: FUEL.dim, fontWeight: 500 }}>{free ? "kcal today" : "kcal left"}</div>
-          </div>
+    <div data-fuel-numbers="true" style={{ ...screenCard, borderRadius: 24, padding: 16, display: "flex", gap: 16, alignItems: "center", boxShadow: "0 8px 22px color-mix(in srgb, var(--ink) 6%, transparent)" }}>
+      <div style={{ position: "relative", width: 118, height: 118, flexShrink: 0 }}>
+        <svg viewBox="0 0 118 118" width="118" height="118" aria-hidden="true" style={{ display: "block", transform: "rotate(-90deg)" }}>
+          {macros.map(({ key, color, r, pct }) => (
+            <g key={key}>
+              <circle cx="59" cy="59" r={r} fill="none" stroke={`color-mix(in srgb, ${color} 16%, transparent)`} strokeWidth="6" />
+              {pct > 0 && <circle data-macro-ring={key} data-left-pct={Math.round(pct * 100)} cx="59" cy="59" r={r} fill="none" stroke={color} strokeWidth="6" pathLength="1" strokeDasharray={`${pct} 1`} />}
+            </g>
+          ))}
+        </svg>
+        <div style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", textAlign: "center" }}>
+          <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 800, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{num(free ? eaten : left)}</div>
+          <div style={{ fontSize: 9, color: FUEL.dim, fontWeight: 500, marginTop: 3 }}>{free ? "kcal today" : "kcal left"}</div>
         </div>
-        <div style={{ textAlign: "center" }}><div style={big}>{free ? "—" : num(Math.round(goal))}</div><div style={cap}>{free ? "No goal yet" : "Goal"}</div></div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, marginTop: 8 }}>
-        {[["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"]].map(([key, label]) => {
-          const t = Math.round(target[key] || 0);
-          const n = Math.round(now[key] || 0);
-          const w = t > 0 ? Math.max(0, 100 - Math.min(100, (n / t) * 100)) : 100;
-          return (
-            <div key={key} style={{ minWidth: 0 }}>
-              <div style={{ ...cap, marginTop: 0 }}>{label}</div>
-              <div style={{ fontSize: 15, fontVariantNumeric: "tabular-nums", margin: "2px 0 6px" }}><b>{n}</b><span style={{ color: FUEL.dim }}>{t > 0 ? ` / ${t}g` : " g"}</span></div>
-              <div style={{ height: 7, borderRadius: 9, background: `color-mix(in srgb, ${MACRO_COLOR[key]} 16%, transparent)`, overflow: "hidden" }}><div style={{ width: `${w}%`, height: "100%", borderRadius: 9, background: MACRO_COLOR[key] }} /></div>
-            </div>
-          );
-        })}
+      <div style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 2.3, whiteSpace: "nowrap" }}>
+        {macros.map(({ key, label, color, grams, hasTarget }) => (
+          <div key={key} aria-label={`${label} ${grams} grams ${hasTarget ? "left" : "eaten"}`}>
+            <span aria-hidden="true" style={{ color }}>●</span>{` ${label} `}<b style={{ fontVariantNumeric: "tabular-nums" }}>{`${grams}g`}</b>
+          </div>
+        ))}
+        <div style={{ color: FUEL.dim, fontSize: 12, lineHeight: 1.6, fontVariantNumeric: "tabular-nums" }}>{`${num(eaten)} eaten${free ? "" : ` of ${num(Math.round(goal))}`}`}</div>
       </div>
     </div>
   );
@@ -227,9 +230,7 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
           {/* Home-style calendar, no card (Denis final, 2026-12-16);
               calories + macros in their own card under it. */}
           <CalendarStrip days={fuelStripDays(plans, logs, marks, dateISO, todayISO)} value={dateISO} todayISO={todayISO} onSelect={(d) => setDateISO(d.iso)} />
-          <div style={{ ...screenCard, padding: "14px 10px" }}>
-            <CalorieGauge now={totals} target={target} />
-          </div>
+          <CalorieGauge now={totals} target={target} />
 
           {notes?.shared && (
             <div style={{ ...screenCard, padding: "10px 14px", display: "flex", gap: 10, alignItems: "center" }}>
