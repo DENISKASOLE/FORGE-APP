@@ -24,21 +24,34 @@ describe("client main tabs have no Back button", () => {
     // Notifications lives in Me under Your coaching (Denis, 2026-12-16).
     expect(html).toContain(">Notifications<");
     expect(html).toContain("Check-ins, sessions, payments");
-    // Denis, 2026-12-16: Appearance (not Theme), Account /
-    // Password & security (not Settings / Password & account),
-    // Log out last, About Forge lives inside Account.
+    // Denis, 2026-12-16: one Account group (Payments, Appearance,
+    // Privacy & security), no separate App group. Privacy row
+    // subtitle is exactly "Password & security". Log out last,
+    // About Forge lives inside Privacy & security.
     expect(html).toContain(">Appearance<");
     expect(html).not.toContain(">Theme<");
     expect(html).toContain(">Account<");
-    expect(html).toContain("Password &amp; security");
-    expect(html).not.toContain("Password &amp; account");
+    expect(html).not.toContain(">App<");
+    expect(html).toContain(">Privacy &amp; security<");
+    expect(html).toContain(">Password &amp; security<");
+    expect(html).not.toContain("Password, About Forge, delete account");
     expect(html).not.toContain("About Forge");
-    expect(html.indexOf(">Account<")).toBeLessThan(html.indexOf(">Log out<"));
+    expect(html.indexOf(">Payments<")).toBeLessThan(html.indexOf(">Appearance<"));
+    expect(html.indexOf(">Appearance<")).toBeLessThan(html.indexOf(">Privacy &amp; security<"));
+    expect(html.indexOf(">Privacy &amp; security<")).toBeLessThan(html.indexOf(">Log out<"));
     // Coaching policies live in Settings (Denis, 2026-12-16), own
     // group above Log out, which stays last.
     expect(html).toContain(">Coaching policies<");
     expect(html).toContain("Cancellation, expiry, payments, pauses");
     expect(html.indexOf(">Coaching policies<")).toBeLessThan(html.indexOf(">Log out<"));
+  });
+
+  it("Payments due date is human, never ISO", () => {
+    const html = renderToString(
+      <ClientView client={{ ...client, paymentDueDate: "2027-12-25", paymentPaid: false }} updateClient={() => {}} back={() => {}} refresh={() => {}} isCoach={false} tab="me_hub" setTab={() => {}} />,
+    );
+    expect(html).toContain("Due 25 Dec 2027");
+    expect(html).not.toContain("2027-12-25");
   });
 
   it("sub-screen shows labelled Back pill (previous screen, fallback Me)", () => {

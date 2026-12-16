@@ -79,7 +79,12 @@ export function paymentStatus(client) {
   if (d < 0) return { label: `Overdue by ${Math.abs(d)} day${Math.abs(d) === 1 ? "" : "s"}`, color: BRAND.red };
   if (d <= 2) return { label: d === 0 ? "Due today" : `Due in ${d} day${d === 1 ? "" : "s"}`, color: BRAND.red };
   if (d <= 5) return { label: `Due in ${d} days`, color: BRAND.gold };
-  return { label: `Due ${client.paymentDueDate}`, color: BRAND.text };
+  // Human date, never ISO (Denis, 2026-12-16): "Due 25 Dec 2026".
+  const due = new Date(`${client.paymentDueDate}T12:00:00`);
+  const dueLabel = isNaN(due.getTime())
+    ? client.paymentDueDate
+    : due.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return { label: `Due ${dueLabel}`, color: BRAND.text };
 }
 // Grace period + lockout for online clients who miss a payment: the app
 // stays open for 5 days past the due date, then locks. Scoped to Online

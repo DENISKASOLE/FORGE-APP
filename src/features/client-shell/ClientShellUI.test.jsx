@@ -1,4 +1,4 @@
-// Denis, 2026-12-16: Account sheet (Password & security), About Forge
+// Denis, 2026-12-16: Privacy & security sheet, About Forge
 // inside it, Delete as a proper danger row. No client name, no
 // "Forge Performance by Coach Denis" in About.
 import { describe, it, expect } from "vitest";
@@ -7,11 +7,12 @@ import { ClientSettingsModal, AboutForgeSheet } from "./ClientShellUI.jsx";
 
 const client = { name: "DENIS" };
 
-describe("Account sheet", () => {
-  it("Account title, Password & security, About row, danger Delete row", () => {
+describe("Privacy & security sheet", () => {
+  it("Privacy & security title, About row, danger Delete row", () => {
     const html = renderToString(<ClientSettingsModal client={client} onClose={() => {}} />);
-    expect(html).toContain(">Account<");
-    expect(html).toContain("Password &amp; security");
+    expect(html).toContain(">Privacy &amp; security<");
+    expect(html).not.toContain(">Account<");
+    expect(html).not.toContain("Password &amp; security");
     expect(html).toContain("Change password");
     expect(html).toContain(">Update<");
     expect(html).toContain("About Forge");
@@ -36,7 +37,7 @@ describe("Account sheet", () => {
     expect(html).not.toContain("Forge Performance");
   });
 
-  it("About stacks above Account (z-index), so closing it returns to Account", () => {
+  it("About stacks above Privacy & security (z-index), so closing it returns there", () => {
     const account = renderToString(<ClientSettingsModal client={client} onClose={() => {}} />);
     const about = renderToString(<AboutForgeSheet onClose={() => {}} />);
     const zOf = (html, marker) => {
@@ -46,8 +47,8 @@ describe("Account sheet", () => {
       expect(match).not.toBeNull();
       return Number(match[1]);
     };
-    // Regression PR148: About was zIndex 130 under Account's 1000
-    // backdrop, invisible until Account closed (closing both).
+    // Regression PR148: About was zIndex 130 under the sheet's 1000
+    // backdrop, invisible until it closed (closing both).
     expect(zOf(about, 'data-about-forge-sheet="true"')).toBeGreaterThan(
       zOf(account, 'data-account-sheet="true"'),
     );
