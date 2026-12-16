@@ -1,7 +1,22 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { SCREENING_TITLE, SCREENING_QUESTIONS, CLEARANCE_ADVISORY, CONSENT_ITEMS } from "./screeningText.js";
+import { SCREENING_QUESTIONS, CLEARANCE_ADVISORY, CONSENT_ITEMS } from "./screeningText.js";
 
+// Signed PAR-Q copy (Denis, 2026-12-16): a serious black-and-white
+// document. Forge header with ink F tile, client/signed tiles, the 7
+// questions with bold YES/NO, acknowledgments in black outlined
+// boxes with black ticks, signature and date.
 const PAGE = { width: 595.28, height: 841.89, margin: 50 }; // A4, points
+const INK = rgb(0.09, 0.11, 0.11);
+const GREY = rgb(0.42, 0.45, 0.44);
+const TILE = rgb(0.96, 0.95, 0.93);
+const HAIRLINE = rgb(0.88, 0.87, 0.84);
+const WHITE = rgb(1, 1, 1);
+
+function formatDate(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value || "");
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
 
 export async function buildScreeningPdf({ signedName, signaturePngBytes, screeningVersion, signedAt, answers, needsClearance, consents }) {
   const pdfDoc = await PDFDocument.create();
@@ -15,70 +30,115 @@ export async function buildScreeningPdf({ signedName, signaturePngBytes, screeni
   function ensureSpace(needed) {
     if (y - needed < margin) { page = pdfDoc.addPage([width, height]); y = height - margin; }
   }
-  function wrapLine(text, f, size) {
-    const words = String(text ?? "").split(" ");
+  function wrap(text, f, size, limit) {
     const lines = [];
     let line = "";
-    for (const w of words) {
+    for (const w of String(text ?? "").split(" ")) {
       const test = line ? `${line} ${w}` : w;
-      if (f.widthOfTextAtSize(test, size) > maxWidth && line) { lines.push(line); line = w; } else line = test;
+      if (f.widthOfTextAtSize(test, size) > limit && line) { lines.push(line); line = w; } else line = test;
     }
     if (line) lines.push(line);
     return lines.length ? lines : [""];
   }
-  function drawParagraphs(text, { size = 10, bold = false, gap = 5, indent = 0, color = rgb(0.082, 0.137, 0.129) } = {}) {
-    const f = bold ? boldFont : font;
-    for (const paragraph of String(text).split("\n")) {
-      if (!paragraph.trim()) { ensureSpace(size + gap); y -= size + gap; continue; }
-      for (const l of wrapLine(paragraph, f, size)) {
-        ensureSpace(size + gap);
-        page.drawText(l, { x: margin + indent, y, size, font: f, color });
-        y -= size + gap;
-      }
-    }
-  }
-  function rule() {
-    ensureSpace(14);
-    y -= 4;
-    page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 0.75, color: rgb(0.906, 0.882, 0.843) });
-    y -= 12;
+  // Black tick drawn as two strokes (Helvetica has no check glyph).
+  function drawTick(x, baseline, scale = 1) {
+    page.drawLine({ start: { x, y: baseline + 3 * scale }, end: { x: x + 3.5 * scale, y: baseline }, thickness: 1.4 * scale, color: INK });
+    page.drawLine({ start: { x: x + 3.5 * scale, y: baseline }, end: { x: x + 9 * scale, y: baseline + 7 * scale }, thickness: 1.4 * scale, color: INK });
   }
 
-  drawParagraphs(SCREENING_TITLE, { size: 18, bold: true, gap: 10 });
-  drawParagraphs(`Screening version: ${screeningVersion}`, { size: 9, color: rgb(0.43, 0.48, 0.47), gap: 4 });
-  drawParagraphs(`Signed at: ${signedAt}`, { size: 9, color: rgb(0.43, 0.48, 0.47), gap: 16 });
+  // Header: ink F tile, name, subtitle, outlined SIGNED badge.
+  const tile = 44;
+  page.drawRectangle({ x: margin, y: y - tile, width: tile, height: tile, color: INK });
+  page.drawText("F", { x: margin + 15, y: y - 31, size: 22, font: boldFont, color: WHITE });
+  page.drawText("Forge Performance", { x: margin + tile + 12, y: y - 18, size: 15, font: boldFont, color: INK });
+  page.drawText("Health Readiness Screening · PAR-Q", { x: margin + tile + 12, y: y - 34, size: 10, font, color: GREY });
+  const badgeW = 86;
+  page.drawRectangle({ x: width - margin - badgeW, y: y - 30, width: badgeW, height: 22, borderColor: INK, borderWidth: 1 });
+  page.drawText("SIGNED", { x: width - margin - badgeW + 10, y: y - 23, size: 10, font: boldFont, color: INK });
+  drawTick(width - margin - 24, y - 24, 0.9);
+  y -= tile + 18;
 
-  drawParagraphs("Health questions", { size: 12, bold: true, gap: 8 });
+  // Client / signed tiles.
+  const gap = 10;
+  const tileW = (maxWidth - gap) / 2;
+  const tileH = 48;
+  [["CLIENT", signedName || ""], ["SIGNED", formatDate(signedAt)]].forEach(([label, value], i) => {
+    const x = margin + i * (tileW + gap);
+    page.drawRectangle({ x, y: y - tileH, width: tileW, height: tileH, color: TILE });
+    page.drawText(label, { x: x + 12, y: y - 18, size: 8.5, font: boldFont, color: GREY });
+    page.drawText(String(value), { x: x + 12, y: y - 36, size: 12, font: boldFont, color: INK });
+  });
+  y -= tileH + 22;
+
+  // Health questions with bold answers on the right.
+  page.drawText("Health questions", { x: margin, y, size: 13, font: boldFont, color: INK });
+  y -= 8;
   SCREENING_QUESTIONS.forEach((q, i) => {
-    const answer = answers?.[q.key] === "yes" ? "YES" : answers?.[q.key] === "no" ? "NO" : "(not answered)";
-    drawParagraphs(`${i + 1}. ${q.text}`, { size: 9.5, gap: 3 });
-    drawParagraphs(`Answer: ${answer}`, { size: 9.5, bold: true, gap: 10, indent: 12, color: answer === "YES" ? rgb(0.6, 0.15, 0.15) : rgb(0.082, 0.137, 0.129) });
+    const answer = answers?.[q.key] === "yes" ? "YES" : answers?.[q.key] === "no" ? "NO" : "—";
+    const lines = wrap(`${i + 1}. ${q.text}`, font, 10, maxWidth - 52);
+    ensureSpace(lines.length * 14 + 16);
+    lines.forEach((l, li) => {
+      y -= 14;
+      page.drawText(l, { x: margin, y, size: 10, font, color: INK });
+      if (li === 0) {
+        const aw = boldFont.widthOfTextAtSize(answer, 10.5);
+        page.drawText(answer, { x: width - margin - aw, y, size: 10.5, font: boldFont, color: INK });
+      }
+    });
+    y -= 9;
+    page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 0.75, color: HAIRLINE });
+    y -= 3;
   });
 
   if (needsClearance) {
-    rule();
-    drawParagraphs("Medical clearance recommended", { size: 11, bold: true, gap: 6, color: rgb(0.55, 0.4, 0.05) });
-    drawParagraphs(CLEARANCE_ADVISORY, { size: 9.5, gap: 5 });
+    const lines = wrap(CLEARANCE_ADVISORY, font, 10, maxWidth - 24);
+    ensureSpace(lines.length * 14 + 44);
+    y -= 12;
+    const boxH = lines.length * 14 + 34;
+    page.drawRectangle({ x: margin, y: y - boxH, width: maxWidth, height: boxH, borderColor: INK, borderWidth: 1 });
+    page.drawText("Medical clearance recommended", { x: margin + 12, y: y - 20, size: 11, font: boldFont, color: INK });
+    lines.forEach((l, li) => page.drawText(l, { x: margin + 12, y: y - 38 - li * 14, size: 10, font, color: INK }));
+    y -= boxH;
   }
 
-  rule();
-  drawParagraphs("Acknowledgments", { size: 12, bold: true, gap: 8 });
+  // Acknowledgments: black outlined box, black tick when consented.
+  ensureSpace(40);
+  y -= 20;
+  page.drawText("Acknowledgments", { x: margin, y, size: 13, font: boldFont, color: INK });
+  y -= 6;
   CONSENT_ITEMS.forEach((c) => {
-    const checked = consents?.[c.key] ? "[x]" : "[ ]";
-    drawParagraphs(`${checked} ${c.label}`, { size: 9.5, gap: 8 });
+    const lines = wrap(c.label, font, 10, maxWidth - 34);
+    ensureSpace(lines.length * 14 + 12);
+    const top = y;
+    lines.forEach((l, li) => {
+      y -= 14;
+      page.drawText(l, { x: margin + 34, y, size: 10, font, color: INK });
+      if (li === 0) {
+        page.drawRectangle({ x: margin, y: y - 2, width: 15, height: 15, borderColor: INK, borderWidth: 1.2 });
+        if (consents?.[c.key]) drawTick(margin + 3, y + 1, 1);
+      }
+    });
+    void top;
+    y -= 8;
   });
 
-  rule();
-  drawParagraphs(`Signed by: ${signedName}`, { size: 11, bold: true, gap: 8 });
-
+  // Signature block.
+  ensureSpace(120);
+  y -= 14;
+  page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 0.75, color: HAIRLINE });
+  y -= 22;
+  page.drawText(`Signed by ${signedName || ""}`, { x: margin, y, size: 11, font: boldFont, color: INK });
+  page.drawText(formatDate(signedAt), { x: margin + boldFont.widthOfTextAtSize(`Signed by ${signedName || ""}`, 11) + 10, y, size: 10, font, color: GREY });
+  y -= 10;
   if (signaturePngBytes) {
     const sigImage = await pdfDoc.embedPng(signaturePngBytes);
-    const sigWidth = 220;
-    const sigHeight = (sigImage.height / sigImage.width) * sigWidth;
-    ensureSpace(sigHeight + 10);
+    const sigHeight = Math.min(90, (sigImage.height / sigImage.width) * 220);
+    const sigWidth = sigImage.width * (sigHeight / sigImage.height);
+    ensureSpace(sigHeight + 24);
     page.drawImage(sigImage, { x: margin, y: y - sigHeight, width: sigWidth, height: sigHeight });
-    y -= sigHeight + 10;
+    y -= sigHeight + 6;
   }
+  page.drawText(`Screening version ${screeningVersion || ""}`, { x: margin, y: y - 8, size: 8.5, font, color: GREY });
 
   const bytes = await pdfDoc.save();
   return new Blob([bytes], { type: "application/pdf" });

@@ -244,7 +244,8 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
             <SettingsProfileHeader
               onClick={() => setTab("profile")}
               name={client.name}
-              lines={[[client.goals?.join(" + ") || client.goal, client.clientType === "Online" ? "Online client" : client.clientType ? "In-person client" : ""].filter(Boolean).join(" · ")]}
+              goal={client.goals?.[0] || client.goal}
+              badge={client.clientType === "Online" ? "ONLINE" : "IN-PERSON"}
               avatar={<ClientAvatar client={client} size={54} />}
             />
             <SettingsGroup label="Your coaching">

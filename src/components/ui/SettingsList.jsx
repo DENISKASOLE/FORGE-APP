@@ -14,7 +14,10 @@ export function SettingsTitle({ children }) {
   );
 }
 
-export function SettingsProfileHeader({ avatar, name, lines = [], onClick }) {
+// Client card variant (Denis, 2026-12-16): `goal` shows one goal only,
+// green bold "Goal:" then the goal in grey; `badge` (ONLINE /
+// IN-PERSON) sits small-caps green in the top-right corner.
+export function SettingsProfileHeader({ avatar, name, lines = [], goal, badge, onClick }) {
   return (
     <button
       onClick={onClick}
@@ -22,16 +25,26 @@ export function SettingsProfileHeader({ avatar, name, lines = [], onClick }) {
         fontFamily: BRAND.sans, textAlign: "left", cursor: onClick ? "pointer" : "default",
         background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`,
         borderRadius: 20, padding: 15, display: "flex", alignItems: "center", gap: 13, width: "100%",
+        position: "relative",
       }}
     >
+      {badge && (
+        <span style={{ position: "absolute", top: 13, right: 15, color: BRAND.green, fontSize: 11, fontWeight: 800, letterSpacing: "0.08em" }}>{badge}</span>
+      )}
       {avatar}
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontWeight: 700, fontSize: 16, color: BRAND.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+        <span style={{ display: "block", fontWeight: 700, fontSize: 16, color: BRAND.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", paddingRight: badge ? 76 : 0 }}>{name}</span>
+        {goal && (
+          <span style={{ display: "block", fontSize: 12, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <span style={{ color: BRAND.green, fontWeight: 800 }}>Goal:</span>{" "}
+            <span style={{ color: BRAND.muted, fontWeight: 500 }}>{goal}</span>
+          </span>
+        )}
         {lines.filter(Boolean).map((line) => (
           <span key={line} style={{ display: "block", color: BRAND.muted, fontSize: 12, fontWeight: 500, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{line}</span>
         ))}
       </span>
-      {onClick && <span style={{ color: BRAND.dim, fontSize: 20, lineHeight: 1, flexShrink: 0 }}>›</span>}
+      {onClick && <span style={{ color: BRAND.dim, fontSize: 20, lineHeight: 1, flexShrink: 0, marginTop: badge ? 22 : 0 }}>›</span>}
     </button>
   );
 }
