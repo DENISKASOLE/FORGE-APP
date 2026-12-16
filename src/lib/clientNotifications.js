@@ -43,7 +43,9 @@ export function clientNotifications(client, now = new Date()) {
     });
   }
 
-  // Training: today, resume unfinished, missed (last 7 days).
+  // Training: today, resume unfinished, missed. Resume and missed are
+  // current week only (Mon-Sun containing today, Denis 2026-12-16): a
+  // past-week session cannot be logged, so it is never notified.
   const days = buildProgramDays(client.program, client.trainingLogs);
   const todayDay = days.find((d) => d.dateISO === today && d.workout);
   if (todayDay && todayDay.session?.status !== "completed") {
@@ -64,9 +66,8 @@ export function clientNotifications(client, now = new Date()) {
       title: `Resume ${d.workout.name || "your session"}`,
       body: `Started ${dayName(d.dateISO)} and not finished yet.`,
     }));
-  const from = isoDate(new Date(now.getTime() - 7 * 86400000));
   days
-    .filter((d) => d.state === "missed" && d.dateISO >= from && d.dateISO < today)
+    .filter((d) => d.state === "missed" && d.dateISO >= weekKey(now) && d.dateISO < today)
     .sort((a, b) => b.dateISO.localeCompare(a.dateISO))
     .forEach((d) => push({
       id: `missed:${d.dateISO}:${d.workout?.id || d.key}`, kind: "missed", target: "program", date: d.dateISO,

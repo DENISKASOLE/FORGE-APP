@@ -61,6 +61,35 @@ describe("clientNotifications", () => {
     expect(missed.link).toEqual({ tab: "program", dayKey: "w1_3" });
   });
 
+  it("missed and resume are current week only: Sunday shows, Monday drops past week", () => {
+    // Denis's exact case: Lower missed Fri 11 Dec 2026.
+    const program = { startDate: "2026-12-07", weeks: [
+      { id: "w1", weekNum: 1, workouts: [{ id: "lower", name: "LOWER STRENGTH", dayOfWeek: 5 }] },
+      { id: "w2", weekNum: 2, workouts: [{ id: "push", name: "PUSH STRENGTH", dayOfWeek: 1 }] },
+    ] };
+    const client = { id: "c", program, trainingLogs: { sessions: [] }, checkIns: [{ date: "2026-12-12", week: "2026-12-07" }] };
+    // Sunday 13 Dec: still the same Mon-Sun week, missed shows.
+    const sun = byKind(clientNotifications(client, new Date("2026-12-13T09:00:00")), "missed");
+    expect(sun.title).toBe("Session missed: LOWER STRENGTH");
+    expect(sun.link).toEqual({ tab: "program", dayKey: "w1_5" });
+    // Monday 14 Dec: past week, never notified.
+    expect(byKind(clientNotifications(client, new Date("2026-12-14T09:00:00")), "missed")).toBeUndefined();
+    // Current-week missed (Mon 14 Push) still shows on Wednesday, and
+    // the past-week Lower is not among Wednesday's missed.
+    const wedMissed = clientNotifications(client, new Date("2026-12-16T09:00:00")).filter((n) => n.kind === "missed");
+    expect(wedMissed.map((n) => n.title)).toEqual(["Session missed: PUSH STRENGTH"]);
+    const missedMon = clientNotifications(
+      { ...client, program: { startDate: "2026-12-14", weeks: [{ id: "w1", weekNum: 1, workouts: [{ id: "push", name: "PUSH STRENGTH", dayOfWeek: 1 }] }] } },
+      new Date("2026-12-16T09:00:00"),
+    ).filter((n) => n.kind === "missed");
+    expect(missedMon).toHaveLength(1);
+    expect(missedMon[0].link).toEqual({ tab: "program", dayKey: "w1_1" });
+    // Past-week unfinished session is not resumed either (unloggable).
+    const staleResume = { ...client, trainingLogs: { sessions: [{ weekId: "w1", workoutId: "lower", status: "in_progress", date: "2026-12-11" }] } };
+    expect(byKind(clientNotifications(staleResume, new Date("2026-12-16T09:00:00")), "resume")).toBeUndefined();
+    expect(byKind(clientNotifications(staleResume, new Date("2026-12-13T09:00:00")), "resume")).toBeDefined();
+  });
+
   it("fuel: unlogged meal and protein left link to Nutrition Log; new plan links to Plan", () => {
     const client = {
       id: "c", checkIns: [{ date: "2026-12-16", week: "2026-12-14" }],
