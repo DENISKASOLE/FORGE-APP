@@ -3,7 +3,7 @@ import { SwapExercise } from "./SwapExercise.jsx";
 import { BRAND } from "../../theme/tokens.js";
 import { isTimedExercise } from "../../lib/browser.js";
 import { resolveExerciseThumb } from "../../lib/exerciseVideos.js";
-import { lastSessionSetsFor, bestSetFor, suggestProgression, suggestPlateauBump, fmtLoggedSetTotal, fmtHistoryDate } from "../../lib/trainingLogs.js";
+import { lastSessionSetsFor, bestSetFor, fmtLoggedSetTotal, fmtHistoryDate } from "../../lib/trainingLogs.js";
 import { entryDone, targetLine } from "./trainRoadmap.js";
 import { ChipRow, NextPill, MuscleTargetRow, CollapseButton } from "./trainCards.jsx";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
@@ -11,7 +11,6 @@ import { getExerciseMeta } from "../../lib/exerciseMeta.js";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { CueList } from "./CueList.jsx";
 import { sideUnit } from "../../lib/unilateral.js";
-import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
 import { TRAIN } from "./trainTheme.js";
 
 
@@ -33,10 +32,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
   const side = sideUnit(ex, effectiveName);
   const lastSets = lastSessionSetsFor(logsBefore, effectiveName);
   const best = bestSetFor(logsBefore, effectiveName);
-  const prog = suggestPlateauBump(logsBefore, effectiveName) || suggestProgression(lastSets);
   const exMeta = getExerciseMeta(effectiveName, { dbMetaByName: taxonomyMap, customItems: customExercises });
-  const aiProg = useProgressionSuggestion(effectiveName, prog, exMeta, lastSets, timed);
-  const displayProg = aiProg ? { ...prog, ai: aiProg } : prog;
   const subbing = subFor === entry.id;
 
   function selectTab(i) { setActiveIdx(i); setJustCompleted(false); setSubFor(null); }
@@ -112,7 +108,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
         <span style={{ fontFamily: BRAND.sans, fontSize: 12.5, color: TRAIN.muted, whiteSpace: "nowrap", flexShrink: 0 }}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSetTotal(best.set, timed, best.entry || entry)}</b>{best.date ? ` · ${fmtHistoryDate(best.date, { short: true })}` : ""}</span>
       ) : null} />
 
-      <SetLogRows hideBest side={side} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={displayProg} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={handleToggleDone} onHistory={onHistory ? () => onHistory(entry) : null} onSwap={() => setSubFor(subbing ? null : entry.id)} swapOpen={subbing} />
+      <SetLogRows hideBest side={side} entry={entry} timed={timed} lastSets={lastSets} best={best} rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={handleToggleDone} onHistory={onHistory ? () => onHistory(entry) : null} onSwap={() => setSubFor(subbing ? null : entry.id)} swapOpen={subbing} />
 
       {subbing && <SwapExercise key={entry.id} hideButton entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(subbing ? null : entry.id)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />}
 

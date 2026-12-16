@@ -375,7 +375,7 @@ describe("train redesign smoke", () => {
       { load: "45", reps: "6", done: true },
     ];
     const best = { set: { load: "50", reps: "10" }, date: "2026-11-11" };
-    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={best} prog={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} onSwap={() => {}} />);
+    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={best} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} onSwap={() => {}} />);
     expect(html).toContain("Best");
     expect(html).toContain("50kg x 10 reps");
     expect(html).not.toContain("Last");
@@ -398,15 +398,19 @@ describe("train redesign smoke", () => {
       { load: "50", reps: "10", done: true },
       { load: "45", reps: "6", done: true },
     ];
-    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={null} prog={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} onSwap={() => {}} />);
+    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} onSwap={() => {}} />);
     // Ticked set 1: bold ink numbers, marked logged.
     expect((html.match(/data-set-number="logged"/g) || []).length).toBe(3);
     expect(html).toContain("font-weight:850");
     // Unticked previous values (set 2 = last session) stay grey 500.
     expect(html).toContain("font-weight:500");
-    // Edited unticked value (52 vs previous 45) reads normal ink 650.
-    expect(html).toContain("font-weight:650");
+    // Edited unticked (52 vs previous 45) and active next set stay
+    // grey too - only ticking bolds. No 650/700 anywhere.
+    expect(html).not.toContain("font-weight:650");
+    expect(html).not.toContain("font-weight:700");
     expect((html.match(/data-set-number="pending"/g) || []).length).toBe(6);
+    expect(html).not.toContain("Same weight");
+    expect(html).not.toContain("Progressive overload");
   });
   it("superset selected exercise has the same Swap | Add set | History row", () => {
     const program = sampleProgram();

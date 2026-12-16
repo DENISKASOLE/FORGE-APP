@@ -5,8 +5,9 @@ import { MAIN_TAB_TITLE_HEIGHT } from "./mainTabTitle.js";
 // Nutrition / Progress / Settings all read the same way - one word,
 // Sora, same size, left - and the title STAYS at the top while the
 // screen scrolls under it. The backing is a page-colour gradient
-// (glass blur behind it) so content melts under the title instead of
-// colliding with it. Subtitles and submenus live OUTSIDE this bar:
+// so content melts under the title instead of colliding with it.
+// No mask/backdrop-filter here: Safari renders that combination as
+// a black bar with the title invisible (seen live 2026-12-16). Subtitles and submenus live OUTSIDE this bar:
 // subtitles scroll away under it, submenus stick below it at
 // MAIN_TAB_TITLE_HEIGHT (ProgressMenu, Fuel Log|Plan).
 //
@@ -30,10 +31,6 @@ export function MainTabTitle({ title, left, center, right }) {
         padding: "8px 2px 10px",
         margin: "0 -2px",
         background: "linear-gradient(to bottom, var(--page) 86%, transparent)",
-        backdropFilter: "blur(14px) saturate(1.4)",
-        WebkitBackdropFilter: "blur(14px) saturate(1.4)",
-        maskImage: "linear-gradient(to bottom, black 86%, transparent)",
-        WebkitMaskImage: "linear-gradient(to bottom, black 86%, transparent)",
       }}
     >
       {left || null}
