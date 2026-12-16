@@ -13,6 +13,7 @@ import { useCoachName } from "../../lib/useCoachName.js";
 import { screenCard, screenLabel, tint } from "../../components/ui/screenStyles.js";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { mainTabSubmenuTop } from "../../components/ui/mainTabTitle.js";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 // Calories + macros (Denis final, 2026-12-16): compact card, three thin
 // concentric rings (outer Protein in Forge teal, middle Carbs blue,
@@ -209,6 +210,12 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
     <div style={{ width: "100%", minWidth: 0, maxWidth: "100%", color: FUEL.text, fontFamily: BRAND.sans, display: "flex", flexDirection: "column", gap: 12, paddingBottom: 12 }}>
       {/* Unified sticky title (Denis, 2026-12-16); plan subtitle
           scrolls under it, Log|Plan + Progress stick below it. */}
+      {view === "plan" ? (
+        // Plan is its own screen (Denis, 2026-12-16): Log|Plan and
+        // Progress disappear, circle chevron Back returns to Log.
+        <MainTabTitle title="Nutrition" left={<BackButton onClick={() => setView("log")} />} />
+      ) : (
+        <>
       <MainTabTitle title="Nutrition" />
       <div style={{ fontSize: 14, color: BRAND.muted, marginTop: -8 }}>{sub}</div>
       <div data-fuel-controls="true" style={{ position: "sticky", top: mainTabSubmenuTop, zIndex: 65, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, margin: "0 -2px", padding: "6px 2px 10px", background: "linear-gradient(to bottom, var(--page) 86%, transparent)" }}>
@@ -222,6 +229,8 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
         <button type="button" onClick={onOpenWeek} className="liquid-glass"
           style={{ padding: "10px 16px", minHeight: 44, borderRadius: 999, color: BRAND.muted, cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".12em" }}>Progress</button>
       </div>
+        </>
+      )}
 
       {view === "plan" ? (
         <FuelPlanView plans={plans} dateISO={dateISO} todayISO={todayISO} clientName={client?.name || ""} />
