@@ -115,7 +115,7 @@ describe("weeklyVolumeFor", () => {
     const sessions = [{ date: "2026-09-28", session: logs.sessions[0] }];
     const weeks = weeklyVolumeFor(sessions, "2026-09-28", "2026-10-04");
     expect(weeks).toHaveLength(1);
-    expect(weeks[0].volume).toBe(300); // 60kg x 5 reps
+    expect(weeks[0].volume).toBe(700); // one-side entry: 60/side barbell = 140kg total x 5 reps
   });
 });
 
@@ -131,7 +131,7 @@ describe("strengthProgressionFor", () => {
     logs.sessions.push(second);
     const [row] = strengthProgressionFor(logs, ["Barbell Bench Press"], "2026-09-28", "2026-10-11");
     expect(row.hasData).toBe(true);
-    expect(row.change).toBe(5);
+    expect(row.change).toBe(10); // +5/side = +10kg total
     expect(row.e1rmLast).toBeGreaterThan(row.e1rmFirst);
   });
 });
@@ -140,7 +140,7 @@ describe("categoryVolumeFor", () => {
   it("buckets volume by movement-pattern category", () => {
     const { logs } = fakeProgramAndLogs();
     const totals = categoryVolumeFor([{ session: logs.sessions[0] }]);
-    expect(totals.Push).toBe(300); // Barbell Bench Press -> Horizontal push -> Push
+    expect(totals.Push).toBe(700); // Barbell Bench Press -> Push, real total volume
   });
 });
 

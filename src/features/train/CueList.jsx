@@ -1,13 +1,17 @@
+import { useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { TRAIN, trainChip } from "./trainTheme.js";
 
 // Coach note + technique cues while logging, at Fuel quality: the coach
 // cue is one elegant sand line (Denis's voice, always visible), and the
 // numbered technique cues collapse behind a small pill instead of
-// cluttering the card. The detail sheet passes expanded to show all.
-export function CueList({ note, cues = [], expanded = false }) {
+// cluttering the card. The pill carries a › so it reads as tappable,
+// and Best sits on the same row at the right (Denis, 2026-12-16) to
+// squeeze vertical space. The detail sheet passes expanded.
+export function CueList({ note, cues = [], expanded = false, rightSlot = null }) {
+  const [open, setOpen] = useState(false);
   const list = (cues || []).filter(Boolean);
-  if (!note && !list.length) return null;
+  if (!note && !list.length && !rightSlot) return null;
   const cueRows = (
     <div style={{ display: "grid", gap: 0, marginTop: expanded ? 0 : 8 }}>
       {list.map((c, i) => (
@@ -28,14 +32,20 @@ export function CueList({ note, cues = [], expanded = false }) {
           </span>
         </div>
       )}
-      {list.length > 0 && (expanded ? cueRows : (
-        <details>
-          <summary style={{ ...trainChip, cursor: "pointer", listStyle: "none", minHeight: 30, boxSizing: "border-box" }}>
-            Technique cues · {list.length}
-          </summary>
-          {cueRows}
-        </details>
-      ))}
+      {list.length > 0 && expanded ? cueRows : (list.length > 0 || rightSlot) && (
+        <div>
+          <div data-cues-best-row="true" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
+            {list.length > 0 ? (
+              <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+                style={{ ...trainChip, cursor: "pointer", minHeight: 32, boxSizing: "border-box", fontFamily: BRAND.sans, whiteSpace: "nowrap" }}>
+                Technique cues · {list.length} <span aria-hidden="true" style={{ color: TRAIN.deep, fontWeight: 800 }}>{open ? "⌄" : "›"}</span>
+              </button>
+            ) : <span />}
+            {rightSlot}
+          </div>
+          {open && list.length > 0 && cueRows}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { uid } from "./uid.js";
 import { isoDate } from "./dateUtils.js";
 import { isTimedExercise } from "./browser.js";
+import { totalLoadKg, fmtKg } from "./loadType.js";
 
 export function fmtLoad(load, loadType = "kg") {
   if (loadType === "BW") return load ? `BW +${load}kg` : "BW";
@@ -116,9 +117,11 @@ export function upsertSessionInLogs(logs, session) {
   const sessions = idx >= 0 ? base.sessions.map((s, i) => (i === idx ? session : s)) : [...base.sessions, session];
   return { ...base, sessions };
 }
-export function setScoreV2(set, timed) {
+export function setScoreV2(set, timed, entry = null) {
   if (timed) return parseSeconds(set.duration || set.reps || "");
-  const load = parseFloat(set.load) || 0;
+  // Rank on the real total (one-side entry converted), so a barbell
+  // set is scored with the bar included.
+  const load = entry ? totalLoadKg(set.load, entry) : parseFloat(set.load) || 0;
   const reps = parseFloat(set.reps) || 0;
   if (!load && !reps) return 0;
   if (!load) return reps * 0.001;
@@ -131,6 +134,23 @@ export function fmtLoggedSet(set, timed, side = null) {
   const reps = set.reps ? `${set.reps} reps` : "";
   const out = [load, reps].filter(Boolean).join(" x ");
   return out ? `${out}${per}` : "-";
+}
+// Best/History display: the REAL total, converting the one-side value
+// the client typed (pair x2, barbell bar + both sides). Stored data
+// is never rewritten.
+export function fmtLoggedSetTotal(set, timed, entryOrName = null) {
+  if (timed) return fmtLoggedSet(set, timed);
+  const total = totalLoadKg(set?.load, entryOrName);
+  const load = total ? fmtKg(total) : "";
+  const reps = set?.reps ? `${set.reps} reps` : "";
+  const out = [load, reps].filter(Boolean).join(" x ");
+  return out || "-";
+}
+export function fmtHistoryDate(dateISO, { short = false } = {}) {
+  if (!dateISO) return "Previous session";
+  const d = new Date(`${dateISO}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "Previous session";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: short ? "short" : "long", year: "numeric" });
 }
 export function suggestProgression(lastSets) {
   if (!lastSets || lastSets.length === 0) return null;
@@ -155,16 +175,21 @@ export function lastSessionSetsFor(logs, exerciseName) {
   }
   return [];
 }
-// Sets logged for an exercise across its last n completed sessions, oldest first.
-export function lastNSessionSetsFor(logs, exerciseName, n = 2) {
+// Last n completed sessions for an exercise, oldest first, WITH the
+// session date and entry (History shows real dates, and the entry
+// carries the weight mode for one-side total conversion).
+export function lastNSessionsFor(logs, exerciseName, n = 2) {
   const name = String(exerciseName || "").toLowerCase();
   const sessions = [...(logs?.sessions || [])].filter((s) => s.status === "completed" && s.date).sort((a, b) => a.date.localeCompare(b.date));
   const out = [];
   for (let i = sessions.length - 1; i >= 0 && out.length < n; i--) {
     const entry = (sessions[i].entries || []).find((e) => String(e.substitutedName || e.name || "").toLowerCase() === name);
-    if (entry && entry.sets?.length) out.unshift(entry.sets);
+    if (entry && entry.sets?.length) out.unshift({ date: sessions[i].date, sets: entry.sets, entry });
   }
   return out;
+}
+export function lastNSessionSetsFor(logs, exerciseName, n = 2) {
+  return lastNSessionsFor(logs, exerciseName, n).map((s) => s.sets);
 }
 function workingWeight(sets) {
   const loads = (sets || []).filter((s) => s.done).map((s) => Number(s.load)).filter((n) => !isNaN(n) && n > 0);
@@ -197,8 +222,8 @@ export function bestSetFor(logs, exerciseName) {
       const effective = String(e.substitutedName || e.name || "").toLowerCase();
       if (effective !== name) continue;
       for (const set of e.sets || []) {
-        const score = setScoreV2(set, timed);
-        if (score > 0 && (!best || score > best.score)) best = { set, date: s.date, score };
+        const score = setScoreV2(set, timed, e);
+        if (score > 0 && (!best || score > best.score)) best = { set, date: s.date, score, entry: e };
       }
     }
   }
@@ -214,8 +239,8 @@ export function exerciseHistoryV2(logs, exerciseName) {
       const effective = String(e.substitutedName || e.name || "").toLowerCase();
       if (effective !== name) continue;
       for (const set of e.sets || []) {
-        const score = setScoreV2(set, timed);
-        if (score > 0) rows.push({ score, set, date: s.date });
+        const score = setScoreV2(set, timed, e);
+        if (score > 0) rows.push({ score, set, date: s.date, entry: e });
       }
     }
   }
@@ -223,16 +248,16 @@ export function exerciseHistoryV2(logs, exerciseName) {
   const recent = rows.length ? rows[rows.length - 1] : null;
   return {
     hasData: rows.length > 0,
-    best: best ? `${fmtLoggedSet(best.set, timed)} · ${best.date || ""}` : "No PB yet",
+    best: best ? `${fmtLoggedSetTotal(best.set, timed, best.entry)} · ${best.date || ""}` : "No PB yet",
     bestScore: best ? best.score : 0,
-    recent: recent ? `${fmtLoggedSet(recent.set, timed)} · ${recent.date || ""}` : "No recent log",
+    recent: recent ? `${fmtLoggedSetTotal(recent.set, timed, recent.entry)} · ${recent.date || ""}` : "No recent log",
   };
 }
 export function sessionStatsV2(session) {
   let volume = 0, setsDone = 0, setsTotal = 0;
   for (const e of session?.entries || []) for (const s of e.sets || []) {
     setsTotal += 1;
-    if (s.done || s.reps || s.load || s.duration) { setsDone += 1; volume += (parseFloat(s.load) || 0) * (parseFloat(s.reps) || 0); }
+    if (s.done || s.reps || s.load || s.duration) { setsDone += 1; volume += totalLoadKg(s.load, e) * (parseFloat(s.reps) || 0); }
   }
   const dur = session?.startedAt && session?.completedAt ? Math.round((new Date(session.completedAt) - new Date(session.startedAt)) / 1000) : 0;
   return { volume: Math.round(volume), setsDone, setsTotal, durationSec: dur };
@@ -254,7 +279,7 @@ export function sessionEntriesV2(logs) {
       const name = e.substitutedName || e.name;
       const timed = isTimedExercise(name);
       (e.sets || []).forEach((set, si) => {
-        const value = timed ? parseNumberFromText(set.duration || set.reps) : Number(set.load || 0);
+        const value = timed ? parseNumberFromText(set.duration || set.reps) : totalLoadKg(set.load, e);
         if (!value) return;
         entries.push({ week: s.weekNum, date: s.date || "", exercise: name, timed, value, weight: set.load, reps: set.reps, duration: set.duration, rpe: set.rpe, set: si + 1 });
       });
@@ -295,8 +320,8 @@ export function detectSessionPBs(session, logsBefore) {
     const timed = isTimedExercise(name);
     const prior = exerciseHistoryV2(logsBefore, name).bestScore;
     let bestNow = 0, bestSet = null;
-    for (const s of e.sets || []) { const sc = setScoreV2(s, timed); if (sc > bestNow) { bestNow = sc; bestSet = s; } }
-    if (bestSet && bestNow > 0 && (bestNow > prior || prior === 0)) pbs.push({ name, detail: fmtLoggedSet(bestSet, timed) + (prior === 0 ? " (first log)" : "") });
+    for (const s of e.sets || []) { const sc = setScoreV2(s, timed, e); if (sc > bestNow) { bestNow = sc; bestSet = s; } }
+    if (bestSet && bestNow > 0 && (bestNow > prior || prior === 0)) pbs.push({ name, detail: fmtLoggedSetTotal(bestSet, timed, e) + (prior === 0 ? " (first log)" : "") });
   }
   return pbs;
 }

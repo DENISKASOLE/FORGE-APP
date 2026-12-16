@@ -69,7 +69,7 @@ export function NextPill({ label = "Next" }) {
 // sand chips, state mark / menu on the right.
 export function ExerciseCardHeader({
   name, ex = {}, muscleGroup, thumb, state = null, next = false, nextLabel = "Next",
-  chips = [], metaFallback = "", onVisualTap = null, right = null, visualSize = 80,
+  chips = [], metaFallback = "", metaText = null, onVisualTap = null, right = null, visualSize = 80,
   visualWidth = null, visualHeight = null,
   titleSize = 17, dimTitle = false, priority = false,
 }) {
@@ -81,7 +81,9 @@ export function ExerciseCardHeader({
           <span style={{ fontFamily: BRAND.sans, fontSize: titleSize, fontWeight: 650, letterSpacing: "-0.01em", lineHeight: 1.22, color: dimTitle ? TRAIN.muted : TRAIN.ink, minWidth: 0 }}>{name}</span>
           {next && <NextPill label={nextLabel} />}
         </div>
-        <PrescriptionMeta ex={ex} fallback={metaFallback} />
+        {metaText
+          ? <div data-target-line="true" style={{ fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: 600, color: TRAIN.blue, marginTop: 2, lineHeight: 1.4, fontVariantNumeric: "tabular-nums" }}>{metaText}</div>
+          : <PrescriptionMeta ex={ex} fallback={metaFallback} />}
         <ChipRow chips={chips} />
       </div>
       {right || <StateMark state={state} />}
@@ -107,20 +109,29 @@ export function LoggedLayers({ rows = [] }) {
 
 
 // The one small exercise row (Denis, 2026-12-15): preview and logger
-// share it - 56px tall, 36px thumbnail, no chips, no +, no NEXT, no
-// play badge. Preview is name-only; the logger adds one small grey
-// meta line under the name (prescribed upcoming, actual when done,
-// Denis 2026-12-16). Done greys the name and shows ONE plain tick
-// on the right; nothing on the thumbnail.
-export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, letter = null, meta = "", onTap, ariaLabel = null }) {
+// share it - exactly 56px tall, 36px thumbnail, no +, no NEXT, no
+// play badge. Preview (2026-12-16): muscle pill under the name and
+// TARGET prescription on the right, same row size. Logger adds one
+// small grey meta line under the name instead. Done greys the name
+// and shows ONE plain tick on the right, clear of the target.
+export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, letter = null, meta = "", muscle = null, target = null, onTap, ariaLabel = null }) {
   return (
     <button type="button" data-small-exercise-row="true" onClick={onTap} aria-label={ariaLabel || `Open ${name}`}
-      style={{ ...trainCard, position: "relative", width: "100%", minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "8px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
+      style={{ ...trainCard, position: "relative", width: "100%", height: 56, minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "6px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
       <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={36} radius={10} hidePlayBadge />
-      <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 1 }}>
-        <span style={{ fontWeight: 600, fontSize: 15, lineHeight: 1.25, color: done ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{letter ? `${letter} · ${name}` : name}</span>
+      <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 2 }}>
+        <span style={{ fontWeight: 600, fontSize: 15, lineHeight: 1.2, color: done ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{letter ? `${letter} · ${name}` : name}</span>
         {meta && <span data-small-row-meta="true" style={{ fontWeight: 500, fontSize: 12, lineHeight: 1.3, color: TRAIN.muted, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta}</span>}
+        {muscle && !meta && (
+          <span data-muscle-pill="true" style={{ justifySelf: "start", fontSize: 10, fontWeight: 600, lineHeight: 1.3, color: TRAIN.muted, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, padding: "1px 7px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", boxSizing: "border-box" }}>{muscle}</span>
+        )}
       </span>
+      {target && (
+        <span data-preview-target="true" style={{ flexShrink: 0, textAlign: "right", display: "grid", gap: 0 }}>
+          <span style={{ fontSize: 8.5, fontWeight: 800, letterSpacing: ".1em", color: TRAIN.faint }}>TARGET</span>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: TRAIN.blue, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{target}</span>
+        </span>
+      )}
       {done && <span aria-label="Done" style={{ color: TRAIN.deep, fontWeight: 900, fontSize: 14, flexShrink: 0 }}>✓</span>}
     </button>
   );

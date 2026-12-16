@@ -32,8 +32,9 @@ import { useCustomExerciseLibrary } from "./useCustomExerciseLibrary.js";
 import { GOAL_OPTIONS } from "../../lib/constants.js";
 import {
   fmtLoad, fmtSetTarget, fmtExerciseSummary, blockTitle, exerciseTag, fmtClock,
-  emptyTrainingLogs, startSession, sessionForWorkout, upsertSessionInLogs, setScoreV2, fmtLoggedSet,
-  suggestProgression, suggestPlateauBump, lastSessionSetsFor, lastNSessionSetsFor, bestSetFor, exerciseHistoryV2, sessionStatsV2, detectSessionPBs, groupSessionSteps,
+  emptyTrainingLogs, startSession, sessionForWorkout, upsertSessionInLogs, setScoreV2,
+  suggestProgression, suggestPlateauBump, lastSessionSetsFor, lastNSessionsFor, bestSetFor, exerciseHistoryV2, sessionStatsV2, detectSessionPBs, groupSessionSteps,
+  fmtLoggedSetTotal, fmtHistoryDate,
 } from "../../lib/trainingLogs.js";
 import {
   newSet, newExercise, newBlock, newWorkout, newProgWeek, newProgram, cloneWithNewIds,
@@ -53,7 +54,8 @@ import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, 
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
 import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
-import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
+import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
+import { WEIGHT_MODES, BAR_OPTIONS, weightModeFor, barKgFor, totalLoadKg, fmtKg, weightModeHint } from "../../lib/loadType.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 
@@ -602,7 +604,13 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const exerciseLibrary = useMemo(() => customExercises.map((it) => it.name).filter(Boolean).sort((a, b) => a.localeCompare(b)), [customExercises]);
   const [subFor, setSubFor] = useState(null);
   const [addingExercise, setAddingExercise] = useState(false);
+  const [addMode, setAddMode] = useState(null); // null | single | superset (choose first, Denis 2026-12-16)
+  const [addQueue, setAddQueue] = useState([]); // superset picks, 2+
   const [addQuery, setAddQuery] = useState("");
+  const addPanelRef = useRef(null);
+  useEffect(() => {
+    if (addingExercise) addPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [addingExercise]);
   const [swappingWorkout, setSwappingWorkout] = useState(false);
   const [swapName, setSwapName] = useState("");
   const [swapQuery, setSwapQuery] = useState("");
@@ -675,17 +683,37 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     }
   }
   function finish() { const completed = { ...session, status: "completed", completedAt: new Date().toISOString() }; setFinished(completed); onUpdate(completed); }
+  function newAdHocEntry(name, supersetGroupId = null) {
+    return {
+      id: uid(), exerciseId: null, blockId: null, tag: "", name, substitutedName: "",
+      ...(supersetGroupId ? { supersetGroupId } : {}),
+      sets: [0, 1, 2].map(() => ({ setId: null, reps: "", load: "", duration: "", rpe: "", done: false })),
+    };
+  }
+  function closeAddExercise() { setAddingExercise(false); setAddMode(null); setAddQueue([]); setAddQuery(""); }
   function addAdHocExercise(name) {
     const trimmed = name.trim();
     if (!trimmed) return;
-    const entry = {
-      id: uid(), exerciseId: null, blockId: null, tag: "", name: trimmed, substitutedName: "",
-      sets: [0, 1, 2].map(() => ({ setId: null, reps: "", load: "", duration: "", rpe: "", done: false })),
-    };
-    onUpdate({ ...session, entries: [...session.entries, entry] });
+    onUpdate({ ...session, entries: [...session.entries, newAdHocEntry(trimmed)] });
     setOpenIdx(total);
-    setAddingExercise(false);
+    closeAddExercise();
+  }
+  // Superset from Add exercise (Denis, 2026-12-16): pick 2+, they land
+  // as one session-only superset group via the existing engine
+  // (groupSessionSteps keys off the shared supersetGroupId).
+  function queueSupersetExercise(name) {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setAddQueue((q) => (q.some((n) => n.toLowerCase() === trimmed.toLowerCase()) ? q : [...q, trimmed]));
     setAddQuery("");
+  }
+  function confirmAddSuperset() {
+    if (addQueue.length < 2) return;
+    const gid = uid();
+    onUpdate({ ...session, entries: [...session.entries, ...addQueue.map((n) => newAdHocEntry(n, gid))] });
+    setOpenIdx(total);
+    closeAddExercise();
+    showToast(`Superset added: ${addQueue.join(" + ")}`);
   }
   function openSwapWorkout() { setSwapName(session.workoutName || workout?.name || ""); setSwapQuery(""); setSwapQueue([]); setSwappingWorkout(true); }
   function addToSwapQueue(name) {
@@ -712,15 +740,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     if (logged && !(await confirmDialog(`Remove ${entry.substitutedName || entry.name} from today's session? Logged sets for it will be gone. The program is not changed.`, { confirmLabel: "Remove", danger: true }))) return;
     onUpdate({ ...session, entries: session.entries.filter((e) => e.id !== entry.id) });
     setMenuFor(null); setPanel(null);
-  }
-  function pairSuperset(entry) {
-    const idx = session.entries.findIndex((e) => e.id === entry.id);
-    const next = session.entries[idx + 1];
-    if (!next) { showToast("No exercise after this one to pair with.", "warn"); return; }
-    const gid = uid();
-    onUpdate({ ...session, entries: session.entries.map((e) => (e.id === entry.id || e.id === next.id ? { ...e, supersetGroupId: gid } : e)) });
-    setMenuFor(null);
-    showToast(`Superset: ${entry.substitutedName || entry.name} + ${next.substitutedName || next.name}`);
   }
   function unpairSuperset(entry) {
     onUpdate({ ...session, entries: session.entries.map((e) => (e.supersetGroupId === entry.supersetGroupId ? { ...e, supersetGroupId: null } : e)) });
@@ -772,9 +791,9 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         {menuFor === entry.id && (
           <div style={{ position: "absolute", top: "calc(100% + 2px)", right: 0, zIndex: 40, width: 230, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, padding: "2px 14px", boxShadow: "0 16px 40px -18px rgba(0,0,0,.35)" }}>
             <button style={item} onClick={() => openPanel(entry, "comment")}>Leave comment</button>
-            {!inProgramSuperset && (entry.supersetGroupId
-              ? <button style={item} onClick={() => unpairSuperset(entry)}>Remove superset</button>
-              : <button style={item} onClick={() => pairSuperset(entry)}>Add superset</button>)}
+            {!inProgramSuperset && entry.supersetGroupId && (
+              <button style={item} onClick={() => unpairSuperset(entry)}>Remove superset</button>
+            )}
             <button style={item} onClick={() => openPanel(entry, "fields")}>Tracking fields</button>
             <button style={item} onClick={() => openPanel(entry, "history")}>History</button>
             <button style={item} onClick={() => openPanel(entry, "plate")}>Plate math</button>
@@ -803,6 +822,19 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         <div style={wrap}>
           <div style={trainSectionTitle}>Tracking fields</div>
           <div style={{ color: TRAIN.muted, fontSize: 13, marginBottom: 8 }}>Choose up to 4 columns for this exercise.</div>
+          <div style={{ ...trainSectionTitle, marginTop: 16 }}>Weight logging</div>
+          <div style={{ color: TRAIN.muted, fontSize: 13, marginBottom: 8 }}>Log one side only. Volume and Best count the real total.</div>
+          {WEIGHT_MODES.map((m) => {
+            const on = weightModeFor(entry) === m.key;
+            return (
+              <button key={m.key} aria-pressed={on} onClick={() => patchEntry(entry.id, { weightMode: m.key })}
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, width: "100%", background: "transparent", border: "none", borderTop: `1px solid ${TRAIN.hairline}`, padding: "12px 2px", fontSize: 14.5, color: TRAIN.ink, cursor: "pointer", fontFamily: BRAND.sans, minHeight: 44, textAlign: "left" }}>
+                <span>{m.label}<span style={{ display: "block", color: TRAIN.muted, fontSize: 12.5, marginTop: 2 }}>{m.hint}</span></span>
+                {on && <span style={{ color: TRAIN.deep, fontWeight: 800 }}>✓</span>}
+              </button>
+            );
+          })}
+          <div style={{ ...trainSectionTitle, marginTop: 16 }}>Columns</div>
           {TRACKING_FIELDS.map((f) => {
             const on = chosen.includes(f.key);
             return (
@@ -819,34 +851,54 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       );
     }
     if (panel.kind === "history") {
-      const sessions = lastNSessionSetsFor(logsBefore, name, 4);
+      const sessions = lastNSessionsFor(logsBefore, name, 4);
       const timed = isTimedExercise(name);
       return (
         <div style={wrap}>
           <div style={trainSectionTitle}>History</div>
           {sessions.length === 0
             ? <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>No previous sessions logged for {name} yet.</div>
-            : sessions.map((sets, i) => (
-              <div key={i} style={{ display: "flex", gap: 12, padding: "7px 0", borderTop: i ? `1px solid ${TRAIN.hairline}` : "none", fontSize: 13.5 }}>
-                <span style={{ color: TRAIN.faint, flexShrink: 0 }}>{i === sessions.length - 1 ? "Last" : `${sessions.length - i} ago`}</span>
-                <span style={{ color: TRAIN.ink }}>{sets.filter((s) => s.done || s.load || s.reps || s.duration).map((s) => fmtLoggedSet(s, timed)).join(" · ") || "-"}</span>
+            : sessions.map(({ date, sets, entry: histEntry }, i) => (
+              <div key={i} style={{ display: "grid", gap: 2, padding: "8px 0", borderTop: i ? `1px solid ${TRAIN.hairline}` : "none", fontSize: 13.5 }}>
+                <span style={{ color: TRAIN.faint, fontWeight: 650, fontSize: 12.5 }}>{fmtHistoryDate(date)}</span>
+                <span style={{ color: TRAIN.ink }}>{sets.filter((x) => x.done || x.load || x.reps || x.duration).map((x) => fmtLoggedSetTotal(x, timed, histEntry)).join(" · ") || "-"}</span>
               </div>
             ))}
         </div>
       );
     }
     if (panel.kind === "plate") {
-      const meta = exById[entry.exerciseId];
-      const loads = [...new Set([...(meta?.ex?.sets || []).map((s) => s.targetLoad), ...entry.sets.map((s) => s.load)].filter(Boolean))];
-      const lines = loads.map((l) => ({ load: l, line: plateMathLine(l) })).filter((x) => x.line);
+      const mode = weightModeFor(entry);
+      const entered = [...new Set(entry.sets.map((x) => x.load).filter(Boolean))];
       return (
         <div style={wrap}>
           <div style={trainSectionTitle}>Plate math</div>
-          {lines.length === 0
-            ? <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>No barbell load set for this exercise yet.</div>
-            : lines.map(({ load, line }) => (
-              <div key={load} style={{ fontSize: 13.5, padding: "4px 0", color: TRAIN.ink }}><span style={{ fontWeight: 700 }}>{load}kg</span> <span style={{ color: TRAIN.muted }}>· {line}</span></div>
-            ))}
+          <div style={{ color: TRAIN.muted, fontSize: 13.5, lineHeight: 1.55 }}>{weightModeHint(entry)}</div>
+          {mode === "barbell" && (
+            <div style={{ display: "flex", gap: 6, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <span style={{ color: TRAIN.muted, fontSize: 13, fontWeight: 600 }}>Bar</span>
+              {BAR_OPTIONS.map((bar) => {
+                const on = barKgFor(entry) === bar;
+                return (
+                  <button key={bar} aria-pressed={on} onClick={() => patchEntry(entry.id, { barKg: bar })}
+                    style={{ fontFamily: BRAND.sans, fontSize: 13, fontWeight: 650, borderRadius: 999, padding: "7px 13px", minHeight: 36, cursor: "pointer", background: on ? TRAIN.deep : TRAIN.chip, color: on ? TRAIN.deepInk : TRAIN.ink, border: `1px solid ${on ? TRAIN.deep : TRAIN.hairline}` }}>{bar}kg</button>
+                );
+              })}
+            </div>
+          )}
+          <div style={{ marginTop: 10 }}>
+            {entered.length === 0
+              ? <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>Type a weight in a set and the total shows here.</div>
+              : entered.map((load) => {
+                const plates = mode === "barbell" ? platesForSide(load) : null;
+                return (
+                  <div key={load} style={{ fontSize: 13.5, padding: "4px 0", color: TRAIN.ink }}>
+                    <span style={{ fontWeight: 700 }}>{load}kg{mode === "pair" ? " per dumbbell" : mode === "barbell" ? " per side" : ""}</span>
+                    <span style={{ color: TRAIN.muted }}> · Total {fmtKg(totalLoadKg(load, entry))}{plates?.length ? ` · plates per side: ${plates.join(" + ")}` : ""}</span>
+                  </div>
+                );
+              })}
+          </div>
         </div>
       );
     }
@@ -1090,21 +1142,27 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           visualWidth={100}
           visualHeight={88}
           chips={[
-            entry.tag || null,
+            // C1/C2/A1 codes are coach-only (Denis, 2026-12-16):
+            // clients see the muscle, never the code.
+            isCoach ? entry.tag || null : null,
             exMeta?.muscleGroup,
             ex.tempo ? `Tempo ${ex.tempo}` : null,
             week?.targetRpe ? `Target RPE ${week.targetRpe}` : null,
             entry.substitutedName ? `Swapped for ${entry.name}` : null,
           ]}
-          metaFallback={`${entry.sets.length} sets`}
+          metaText={[targetLine({ ...ex, name }, entry.sets.length),
+            ex.sets?.some((x) => x.targetLoad) ? fmtLoad([...new Set(ex.sets.map((x) => x.targetLoad).filter(Boolean))][0], ex.loadType) : null,
+            ex.rest ? `rest ${ex.rest}` : null].filter(Boolean).join(" · ")}
           onVisualTap={() => setSheetEntryId(entry.id)}
           right={renderMenu(entry)}
         />
-        <div style={{ marginTop: 12 }}>
-          <CueList note={ex.note} cues={exMeta?.cues} />
+        <div style={{ marginTop: 8 }}>
+          <CueList note={ex.note} cues={exMeta?.cues} rightSlot={best ? (
+            <span style={{ fontSize: 12.5, color: TRAIN.muted, whiteSpace: "nowrap", flexShrink: 0 }}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSetTotal(best.set, timed, best.entry || entry)}</b>{best.date ? ` · ${fmtHistoryDate(best.date, { short: true })}` : ""}</span>
+          ) : null} />
         </div>
-        <div style={{ marginTop: 14 }}>
-          <SetLogRows side={sideUnit(ex, name)} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={i === open ? displayProg : null}
+        <div style={{ marginTop: 8 }}>
+          <SetLogRows hideBest side={sideUnit(ex, name)} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={i === open ? displayProg : null}
             rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone}
             onHistory={() => openPanel(entry, "history")} onSwap={() => setSubFor(subbing ? null : entry.id)} swapOpen={subbing} />
         </div>
@@ -1218,21 +1276,53 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             content was unreadable. Add exercise + sets count share
             one opaque Forge chip pill; Finish pill unchanged. */}
         <span data-add-exercise-bubble="true" className="liquid-glass" style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 999, padding: "0 11px", minHeight: 44, boxSizing: "border-box" }}>
-          <button onClick={() => setAddingExercise(!addingExercise)} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 13.5, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0, whiteSpace: "nowrap" }}>+ Add exercise</button>
+          <button onClick={() => (addingExercise ? closeAddExercise() : setAddingExercise(true))} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 13.5, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0, whiteSpace: "nowrap" }}>+ Add exercise</button>
           <span aria-hidden="true" style={{ width: 1, height: 18, background: TRAIN.lineStrong, flexShrink: 0 }} />
           <span style={{ color: TRAIN.muted, fontSize: 13, fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{setsDoneCount}/{setsTotalCount} sets</span>
         </span>
       </FixedActionBar>
       {addingExercise && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
-          <input className="liquid-search" placeholder="Search exercises..." value={addQuery} onChange={(e) => setAddQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} autoFocus />
-          {addQuery && (
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {exerciseLibrary.filter((n) => n.toLowerCase().includes(addQuery.toLowerCase())).slice(0, 10).map((n) => (
-                <button key={n} onClick={() => addAdHocExercise(n)} style={{ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans }}>{n}</button>
-              ))}
-              <button onClick={() => addAdHocExercise(addQuery)} style={{ background: TRAIN.ink, color: "#FFFFFF", border: `1px solid ${TRAIN.ink}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans }}>+ Add: {addQuery.trim()}</button>
-            </div>
+        <div ref={addPanelRef} data-add-exercise-panel="true" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "stretch" }}>
+          <div style={{ ...trainTitle, fontSize: 17 }}>Add exercise</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            {[["single", "Single exercise", "One exercise"], ["superset", "Superset", "2+ exercises together"]].map(([mode, label, hint]) => {
+              const on = addMode === mode;
+              return (
+                <button key={mode} aria-pressed={on} onClick={() => { setAddMode(mode); setAddQueue([]); setAddQuery(""); }}
+                  style={{ fontFamily: BRAND.sans, textAlign: "center", cursor: "pointer", borderRadius: 16, padding: "13px 10px", minHeight: 58, background: on ? "color-mix(in srgb, var(--accent) 12%, var(--card))" : TRAIN.surface, border: `1.5px solid ${on ? TRAIN.deep : TRAIN.hairline}`, color: TRAIN.ink }}>
+                  <span style={{ display: "block", fontWeight: 750, fontSize: 14.5 }}>{label}</span>
+                  <span style={{ display: "block", color: TRAIN.muted, fontSize: 12, marginTop: 2 }}>{hint}</span>
+                </button>
+              );
+            })}
+          </div>
+          {addMode && (
+            <>
+              <input className="liquid-search" placeholder={addMode === "superset" ? "Search exercises for the superset..." : "Search exercises..."} value={addQuery} onChange={(e) => setAddQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} autoFocus />
+              {addMode === "superset" && addQueue.length > 0 && (
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  {addQueue.map((n, i) => (
+                    <button key={n} onClick={() => setAddQueue(addQueue.filter((x) => x !== n))} aria-label={`Remove ${n} from superset`}
+                      style={{ background: "color-mix(in srgb, var(--accent) 12%, var(--card))", color: TRAIN.ink, border: `1px solid ${TRAIN.deep}`, borderRadius: 999, padding: "8px 13px", minHeight: 40, fontWeight: 650, cursor: "pointer", fontSize: 13.5, fontFamily: BRAND.sans }}>
+                      {String.fromCharCode(65 + i)} · {n} ×
+                    </button>
+                  ))}
+                </div>
+              )}
+              {addQuery && (
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {exerciseLibrary.filter((n) => n.toLowerCase().includes(addQuery.toLowerCase())).slice(0, 10).map((n) => (
+                    <button key={n} onClick={() => (addMode === "superset" ? queueSupersetExercise(n) : addAdHocExercise(n))} style={{ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans }}>{n}</button>
+                  ))}
+                  <button onClick={() => (addMode === "superset" ? queueSupersetExercise(addQuery) : addAdHocExercise(addQuery))} style={{ background: TRAIN.ink, color: "#FFFFFF", border: `1px solid ${TRAIN.ink}`, borderRadius: 999, padding: "9px 15px", minHeight: 42, fontWeight: 600, cursor: "pointer", fontSize: 14, fontFamily: BRAND.sans }}>+ Add: {addQuery.trim()}</button>
+                </div>
+              )}
+              {addMode === "superset" && (
+                <TrainPrimary onClick={confirmAddSuperset} disabled={addQueue.length < 2} style={{ padding: "13px 20px", fontSize: 15, justifySelf: "start" }}>
+                  {addQueue.length < 2 ? `Pick ${2 - addQueue.length} more exercise${addQueue.length === 1 ? "" : "s"}` : `Add superset (${addQueue.length})`}
+                </TrainPrimary>
+              )}
+            </>
           )}
         </div>
       )}
@@ -1253,7 +1343,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                 <div style={{ ...trainTitle, fontSize: 21, flex: 1, minWidth: 0 }}>{name}</div>
                 <CloseButton onClick={() => setSheetEntryId(null)} />
               </div>
-              <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || `${sheetEntry.sets.length} sets`}{best ? ` · best ${fmtLoggedSet(best.set, isTimedExercise(name))}` : ""}</div>
+              <div style={{ color: TRAIN.muted, fontSize: 13.5, marginTop: 4 }}>{prescriptionLine(ex) || `${sheetEntry.sets.length} sets`}{best ? ` · best ${fmtLoggedSetTotal(best.set, isTimedExercise(name), best.entry || sheetEntry)}` : ""}</div>
             </div>
             {thumb && (
               <button onClick={() => setPlayingVideo({ videoId: thumb.videoId, title: name })} aria-label={`Watch ${name} video`}
@@ -1551,6 +1641,18 @@ export function DaySection({ title, days, onOpen, catchUp = false, customExercis
   );
 }
 export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = null, weekNum = null, setWeekNum = null, onPickWeek = null }) {
+  const weekRowRef = useRef(null);
+  const selectedWeekRef = useRef(null);
+  // Current/selected week always sits in the middle when Month opens
+  // (Denis, 2026-12-16) - no scrolling hunt through Week 1, 2, 3...
+  useEffect(() => {
+    const row = weekRowRef.current;
+    const chip = selectedWeekRef.current;
+    if (row && chip) {
+      const chipLeft = chip.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+      row.scrollLeft = Math.max(0, chipLeft - row.clientWidth / 2 + chip.clientWidth / 2);
+    }
+  }, [weekNum]);
   const byDate = new Map(days.map((d) => [d.dateISO, d]));
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7;
@@ -1564,6 +1666,24 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = nu
   const todayISO = isoDate(new Date());
   return (
     <div style={{ display: "grid", gap: 12, minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
+      {program && setWeekNum && (
+        <div>
+          <div style={{ ...trainLabel, marginBottom: 10 }}>Your program</div>
+          <div ref={weekRowRef} data-month-week-selector="true" style={{ ...trainCard, padding: "4px 16px", display: "flex", gap: 18, overflowX: "auto", WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none" }}>
+            {program.weeks.map((w) => {
+              const wd = days.filter((d) => d.weekNum === w.weekNum && !d.isRest);
+              const allDone = wd.length > 0 && wd.every((d) => d.state === "completed");
+              const isSelected = w.weekNum === weekNum;
+              return (
+                <button key={w.id} ref={isSelected ? selectedWeekRef : null} onClick={() => { setWeekNum(w.weekNum); onPickWeek && onPickWeek(w.weekNum); }}
+                  style={{ flexShrink: 0, fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 44, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.deep : "transparent"}` }}>
+                  Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.deep }}> ✓</span> : ""}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <button onClick={() => shift(-1)} aria-label="Previous month" style={{ background: "transparent", border: "none", color: TRAIN.ink, fontSize: 22, cursor: "pointer", padding: "6px 10px", minHeight: 44, fontFamily: BRAND.sans }}>‹</button>
         <div style={{ ...trainTitle, fontSize: 19 }}>{cursor.toLocaleString("en-GB", { month: "long", year: "numeric" })}</div>
@@ -1584,24 +1704,6 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = nu
             );
         })}
       </div>
-      {program && setWeekNum && (
-        <div>
-          <div style={{ ...trainLabel, marginBottom: 10 }}>Your program</div>
-          <div style={{ ...trainCard, padding: "4px 16px", display: "flex", gap: 18, overflowX: "auto", WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", scrollbarWidth: "none" }}>
-            {program.weeks.map((w) => {
-              const wd = days.filter((d) => d.weekNum === w.weekNum && !d.isRest);
-              const allDone = wd.length > 0 && wd.every((d) => d.state === "completed");
-              const isSelected = w.weekNum === weekNum;
-              return (
-                <button key={w.id} onClick={() => { setWeekNum(w.weekNum); onPickWeek && onPickWeek(w.weekNum); }}
-                  style={{ flexShrink: 0, fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 44, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.deep : "transparent"}` }}>
-                  Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.deep }}> ✓</span> : ""}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -1652,7 +1754,6 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
           const name = e.substitutedName || e.name;
           const timed = isTimedExercise(name);
           const prescribed = findPrescribedExercise(day.workout, e);
-          const side = sideUnit(prescribed, name);
           const loggedSets = (e.sets || []).filter((s) => s.done || s.reps || s.load || s.duration);
           const isPb = pbNames.has(String(name).toLowerCase());
           const short = prescribed && loggedSets.length > 0 && loggedSets.length < (prescribed.sets?.length || 0);
@@ -1666,7 +1767,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
                     <span style={{ fontWeight: 650, fontSize: 16, color: TRAIN.ink }}>{name}</span>
                     {isPb && <NextPill label="PB" />}
                   </div>
-                  <ChipRow chips={[e.tag || null, short ? `${loggedSets.length} of ${prescribed.sets.length} sets` : null]} style={{ marginTop: 6 }} />
+                  <ChipRow chips={[isCoach ? e.tag || null : null, short ? `${loggedSets.length} of ${prescribed.sets.length} sets` : null]} style={{ marginTop: 6 }} />
                 </div>
                 <StateMark state="done" />
               </div>
@@ -1674,13 +1775,13 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
               <div style={{ marginTop: 8 }}>
                 {loggedSets.map((s, i) => {
                   const prev = loggedSets[i - 1];
-                  const up = !timed && prev && (parseFloat(s.load) || 0) > (parseFloat(prev.load) || 0) ? (parseFloat(s.load) || 0) - (parseFloat(prev.load) || 0) : 0;
+                  const up = !timed && prev && totalLoadKg(s.load, e) > totalLoadKg(prev.load, e) ? totalLoadKg(s.load, e) - totalLoadKg(prev.load, e) : 0;
                   const target = prescribed?.sets?.[i];
                   return (
                     <div key={i} style={{ display: "grid", gridTemplateColumns: "20px 1fr auto", alignItems: "center", gap: 8, padding: "6px 0", borderTop: i === 0 ? "none" : `1px solid ${TRAIN.hairline}`, fontSize: 14, color: TRAIN.ink }}>
                       <span style={{ color: TRAIN.faint, fontSize: 12, fontWeight: 500 }}>{i + 1}</span>
                       <span style={{ fontWeight: 500 }}>
-                        {fmtLoggedSet(s, timed, side)}
+                        {fmtLoggedSetTotal(s, timed, e)}
                         {up > 0 && <span style={{ color: TRAIN.muted, fontSize: 12, marginLeft: 6 }}>↑ +{up}</span>}
                         {target && <span style={{ color: TRAIN.faint, fontWeight: 400, fontSize: 12.5, marginLeft: 8 }}>target {fmtSetTarget(target, prescribed)}</span>}
                       </span>
@@ -1749,8 +1850,8 @@ export function ExercisePreviewSheet({ ex, thumb, meta, best, onClose, inline = 
           {!ex.note && !cues.length && <div style={{ color: TRAIN.muted, fontSize: 13.5, lineHeight: 1.55 }}>No coach notes for this exercise yet.</div>}
           {best && (
             <div style={{ marginTop: 12, fontSize: 13.5, color: TRAIN.muted }}>
-              Best <span style={{ color: TRAIN.deep, fontWeight: 700 }}>{fmtLoggedSet(best.set, isTimedExercise(ex.name))}</span>
-              {best.date ? ` · ${best.date}` : ""}
+              Best <span style={{ color: TRAIN.deep, fontWeight: 700 }}>{fmtLoggedSetTotal(best.set, isTimedExercise(ex.name), best.entry || ex.name)}</span>
+              {best.date ? ` · ${fmtHistoryDate(best.date, { short: true })}` : ""}
             </div>
           )}
         </div>
@@ -1838,7 +1939,8 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
                     return (
                       <SmallExerciseRow key={ex.id} name={ex.name} letter={letter} done={isDone}
                         thumb={resolveExerciseThumb({ exercise: ex, library: customExercises, meta: exMeta })}
-                        muscleGroup={exMeta?.muscleGroup} onTap={() => setSheetEx(ex)} ariaLabel={`${ex.name} details`} />
+                        muscleGroup={exMeta?.muscleGroup} muscle={exMeta?.muscleGroup || null} target={previewTarget(ex)}
+                        onTap={() => setSheetEx(ex)} ariaLabel={`${ex.name} details`} />
                     );
                   })}
                 </div>
