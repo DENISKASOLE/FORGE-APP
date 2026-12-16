@@ -55,6 +55,7 @@ import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, Roa
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
 import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, plateMathLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
+import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
 // so every Train surface resolves library video thumbnails from one fetch.
@@ -1970,21 +1971,20 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
     </div>
   ) : null;
   return (
-    <div style={!isCoach && !openDay ? { ...trainPage, display: "grid", gap: 18, padding: "20px 0 24px" } : { display: "grid", gap: isMobile ? 14 : 16 }}>
+    <div style={!isCoach && !openDay ? { ...trainPage, display: "flex", flexDirection: "column", gap: 18, padding: "6px 0 24px" } : { display: "grid", gap: isMobile ? 14 : 16 }}>
       {/* Program info belongs on Train home, never on the workout
           preview/report (Denis, 2026-12-16): with a day open the
           header card is gone entirely, coach included - coach Share /
           Ask AI / Edit Program stay on the coach program home. */}
       {openDay ? null : !isCoach && program ? (
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ ...trainTitle, fontSize: 32 }}>Train</div>
-            <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: 4 }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>
-          </div>
-          {weekMonthBubble}
-        </div>
+        <>
+          {/* Unified sticky title; Week|Month rides in the bar, the
+              program subtitle scrolls away under it. */}
+          <MainTabTitle title="Train" right={weekMonthBubble} />
+          <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: -14 }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>
+        </>
       ) : !isCoach && !program ? (
-        <div style={{ ...trainTitle, fontSize: 30 }}>Train</div>
+        <MainTabTitle title="Train" />
       ) : (
       <Card style={{ padding: isMobile ? 12 : 16, borderRadius: 20 }}>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto", gap: 10, alignItems: "center" }}>

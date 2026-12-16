@@ -16,6 +16,8 @@ import { HabitsTab } from "./HabitsTab.jsx";
 import { HeroCard, KpiRow, SectionCard, ListRow, PaceChart, InsightCard } from "../../components/ui/DesignSystem.jsx";
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
+import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
+import { mainTabSubmenuTop } from "../../components/ui/mainTabTitle.js";
 
 function AITrainingInsightCard({ client }) {
   const [insight, setInsight] = useState(null);
@@ -281,8 +283,9 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
     </div>;
   }
 
-  return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, maxWidth: "100%", overflowX: "clip" }}>
-    {!hideTitle && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
+  return <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: "100%", overflowX: "clip" }}>
+    {!hideTitle && !isCoach && <MainTabTitle title="Progress" />}
+    {!hideTitle && isCoach && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
       <div>
         <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 400, color: BRAND.muted, letterSpacing: "0.1em", marginBottom: 4 }}>PROGRESS</div>
         <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text }}>Progress</div>
@@ -404,7 +407,7 @@ const PROGRESS_TABS = [["trends", "Trends"], ["photos", "Photos"], ["checkins", 
 export function ProgressMenu({ sub, setSub }) {
   const activeIndex = Math.max(0, PROGRESS_TABS.findIndex(([k]) => k === sub));
   return (
-    <div data-progress-menu="true" style={{ position: "sticky", top: "calc(6px + env(safe-area-inset-top, 0px))", zIndex: 60, margin: "0 -2px", padding: "6px 2px 10px", background: "linear-gradient(to bottom, var(--page) 72%, transparent)", fontFamily: BRAND.sans }}>
+    <div data-progress-menu="true" style={{ position: "sticky", top: mainTabSubmenuTop, zIndex: 65, margin: "0 -2px", padding: "6px 2px 10px", background: "linear-gradient(to bottom, var(--page) 86%, transparent)", fontFamily: BRAND.sans }}>
       <nav aria-label="Progress" role="tablist" className="liquid-seg" style={{ height: 48, boxSizing: "border-box", alignItems: "stretch" }}>
         <div aria-hidden="true" data-menu-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": PROGRESS_TABS.length, transform: `translateX(${activeIndex * 100}%)` }} />
         {PROGRESS_TABS.map(([k, l]) => {
@@ -423,7 +426,6 @@ export function ProgressMenu({ sub, setSub }) {
 
 export function ProgressHub({ client, updateClient, isCoach }) {
   const [sub, setSub] = useState("trends");
-  const isMobile = useIsMobile(520);
   // Coach keeps the old top pills (ProgressHub is a client screen in
   // practice; coach reaches Progress through the client tab bar).
   if (isCoach) {
@@ -435,14 +437,12 @@ export function ProgressHub({ client, updateClient, isCoach }) {
       {sub === "habits" && <HabitsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     </div>;
   }
-  return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
     {/* No Back button in Progress (Denis, 2026-12-16): that space
         belongs to the sticky options menu, and the persistent main
-        bottom bar is the way out. */}
-    <div style={{ minWidth: 0 }}>
-      <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 400, color: BRAND.muted, letterSpacing: "0.1em", marginBottom: 2 }}>PROGRESS</div>
-      <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 800, letterSpacing: "-0.5px", color: BRAND.text, lineHeight: 1.1 }}>Progress</div>
-    </div>
+        bottom bar is the way out. One word, unified sticky title -
+        no small PROGRESS eyebrow above it. */}
+    <MainTabTitle title="Progress" />
     <ProgressMenu sub={sub} setSub={setSub} />
     {sub === "trends" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} hideTitle />}
     {sub === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}

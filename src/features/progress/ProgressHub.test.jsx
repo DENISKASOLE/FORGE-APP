@@ -40,13 +40,18 @@ describe("progress sticky menu", () => {
   it("client hub: no Back button, sticky menu under title, no dock", () => {
     const html = renderToString(<ProgressHub client={client} updateClient={() => {}} isCoach={false} />);
     expect(html).not.toContain("‹ Back");
-    expect(html).toContain(">Progress</div>");
+    // Unified sticky title, one word, no small PROGRESS eyebrow.
+    expect(html).toContain('data-main-tab-title="Progress"');
+    expect(html).toContain(">Progress</h1>");
+    expect(html).not.toContain(">PROGRESS<");
     expect(html).toContain('data-progress-menu="true"');
     expect(html).not.toContain("data-progress-dock");
     // Options appear once (in the sticky menu).
     expect((html.match(/>Trends<\/button>/g) || []).length).toBe(1);
     expect((html.match(/>Habits<\/button>/g) || []).length).toBe(1);
-    expect((html.match(/>Progress<\/div>/g) || []).length).toBe(1);
+    expect((html.match(/>Progress<\/h1>/g) || []).length).toBe(1);
+    // Menu sticks below the title bar.
+    expect(html).toContain("top:calc(54px + env(safe-area-inset-top, 0px))");
     // Menu comes before the trends content.
     expect(html.indexOf("data-progress-menu")).toBeLessThan(html.indexOf("Body composition"));
   });
