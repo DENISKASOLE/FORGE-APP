@@ -104,6 +104,13 @@ export function emptyProfile() {
     paymentPaid: false,
     goals: [],
     birthday: "",
+    sex: "",
+    heightCm: "",
+    trainingExperience: "",
+    injuryAreas: [],
+    injuriesNone: false,
+    allergyItems: [],
+    allergiesNone: false,
     injuries: "",
     medicalIssues: "",
     barriers: "",
@@ -174,6 +181,12 @@ export function mapClient(row, dataRows = [], index = 0) {
     // Body composition scans entered by the coach (Nov 2026; replaces AI-read reports).
     bodyComposition: sections.body_composition?.scans || [],
     intake: sections.intake || null,
+    // Signed PAR-Q (Denis, 2026-12-16): answers, consents, signature
+    // image, date and version live in this client_data section - no
+    // storage bucket, the signed PDF is generated on the phone from it.
+    // Older screenings signed through the storage flow are read from
+    // the health_screenings table instead (features/screening/data.js).
+    healthScreening: sections.health_screening?.signed_at ? sections.health_screening : null,
     trainingLogs: sections.training_logs || null,
     // "prescribed plan" nutrition mode (NUTRITION_SPEC.md) - a third
     // tracking_mode alongside food_log/macros in sections.nutrition.

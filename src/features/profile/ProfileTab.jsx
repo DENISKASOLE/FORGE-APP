@@ -3,12 +3,14 @@ import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
-import { Field, inputStyle } from "../../components/ui/Field.jsx";
+import { Field } from "../../components/ui/Field.jsx";
 import { Mini } from "../../components/ui/Mini.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
-import { useIsMobile } from "../../lib/browser.js";
+import { Sheet, SHEET_ABOVE_DOCK } from "../../components/ui/Sheet.jsx";
+import { SettingsGroup, SettingsRow } from "../../components/ui/SettingsList.jsx";
 import { GOAL_OPTIONS, CLIENT_COLORS } from "../../lib/constants.js";
 import { ageFromBirthday, initials, emptyProfile, upsertSection } from "../../lib/clientData.js";
+import { SEX_OPTIONS, EXPERIENCE_OPTIONS, INJURY_AREAS, ALLERGY_ITEMS, injuriesSummary, allergiesSummary, emergencySummary, dobLabel } from "../../lib/profileFields.js";
 import { updateClientRow } from "../../lib/cache.js";
 import { compressImage } from "../../lib/compressImage.js";
 import { uploadClientPhoto, deleteClientPhoto, usePhotoUrl, isStoragePath } from "../../lib/storage.js";
@@ -17,8 +19,13 @@ import { HealthScreeningSection } from "../screening/HealthScreeningSection.jsx"
 import { inkOn } from "../../lib/colorUtils.js";
 import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
-const labelStyle = { fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, fontWeight: 500, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.14em" };
-const sectionHeadStyle = { fontFamily: BRAND.sans, color: BRAND.dim, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 20, marginBottom: 10, borderTop: `${BRAND.hairline} solid ${BRAND.line}`, paddingTop: 16 };
+// Client profile (Denis, 2026-12-16): photo and name on top, no goal
+// chips up there - the goal lives in Coaching and can be changed any
+// time, and the coach side reads the same profile, so a changed goal
+// is what the coach sees. Grouped rows, tap to edit in a sheet:
+// Profile (name, sex, height, date of birth), Coaching (goal,
+// training experience, injuries, food allergies), Contact (phone,
+// emergency contact), then Health screening with the signed PAR-Q.
 
 function TrialLinkModal({ client, onClose, onLinked }) {
   const [trials, setTrials] = useState([]);
@@ -53,190 +60,315 @@ function TrialLinkModal({ client, onClose, onLinked }) {
     </div>
   );
 }
-const MOTIVATION_STYLES = ["", "Encouraging cheerleader", "Direct and tough-love", "Data and numbers focused", "Quiet accountability, no fuss"];
-const CELEBRATION_STYLES = ["", "A public shoutout", "A quiet high-five", "A message from you", "Just mark it in session"];
+
+const saveBtnStyle = { width: "100%", background: BRAND.btnBg, border: "none", borderRadius: 999, padding: 13, fontFamily: BRAND.sans, fontSize: 14, fontWeight: 700, color: BRAND.btnInk, cursor: "pointer", marginTop: 16 };
+const subStyle = { fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: -6, marginBottom: 14, lineHeight: 1.5 };
+
+function Chip({ label, active, onClick }) {
+  return (
+    <button onClick={onClick} style={{ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : BRAND.card2, color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 14px", minHeight: 40, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
+      {label}{active ? " ✓" : ""}
+    </button>
+  );
+}
+
+function NoneOrSome({ none, onChange }) {
+  return (
+    <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+      {[["None", true], ["I have some", false]].map(([label, value]) => {
+        const active = none === value;
+        return (
+          <button key={label} onClick={() => onChange(value)} style={{ flex: 1, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : BRAND.card2, color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: 11, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>{label}</button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function ProfileTab({ client, updateClient, isCoach = true }) {
-  const isMobile = useIsMobile(520);
   const [profile, setProfile] = useState({ ...emptyProfile(), ...(client.profile || {}) });
   const [name, setName] = useState(client.name || "");
+  const [phone, setPhone] = useState(client.phone || "");
   const [weight, setWeight] = useState(client.weight || "");
+  const [editing, setEditing] = useState(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showTrialLink, setShowTrialLink] = useState(false);
   const [trialData, setTrialData] = useState(client.trialData || null);
   const fileRef = useRef(null);
-  const skipNextAutoSave = useRef(true);
   const currentColor = profile.color || client.color || BRAND.dim;
-  const computedAge = ageFromBirthday(profile.birthday);
-  const set = (k, v) => setProfile((p) => ({ ...p, [k]: v }));
-  const toggleGoal = (g) => set("goals", (profile.goals || []).includes(g) ? (profile.goals || []).filter((x) => x !== g) : [...(profile.goals || []), g]);
+  const age = ageFromBirthday(profile.birthday);
   const photoUrl = usePhotoUrl(profile.photo || client.photo);
+
+  async function persist(nextProfile, { nextName = name, nextPhone = phone, nextWeight = weight } = {}) {
+    const cleanName = nextName.trim() || client.name;
+    setProfile(nextProfile); setName(cleanName); setPhone(nextPhone); setWeight(nextWeight);
+    const r1 = await upsertSection(client.id, "profile", nextProfile);
+    const r2 = await updateClientRow(client.id, { name: cleanName, phone: nextPhone, weight_kg: Number(nextWeight || 0) });
+    if (r1?.error || r2?.error) showToast((r1?.error || r2?.error)?.message || "Couldn't save - check your connection. It'll keep this on the device and retry.", "error");
+    updateClient({
+      ...client, profile: nextProfile, name: cleanName, phone: nextPhone,
+      weight: Number(nextWeight || 0), age: ageFromBirthday(nextProfile.birthday) ?? client.age,
+      photo: nextProfile.photo || client.photo, color: nextProfile.color || client.color,
+      goals: nextProfile.goals, goal: nextProfile.goals?.[0] || client.goal,
+      clientType: nextProfile.clientType || client.clientType, notes: nextProfile.notes,
+    });
+  }
+  const setAndSave = (patch) => persist({ ...profile, ...patch });
+
   async function pickPhoto(file) {
     if (!file) return;
     try {
       const blob = await compressImage(file);
       const previousPhoto = profile.photo;
       const path = await uploadClientPhoto(client.id, "profile", blob);
-      set("photo", path);
+      await setAndSave({ photo: path });
       if (isStoragePath(previousPhoto)) await deleteClientPhoto(previousPhoto);
     } catch (error) {
       showToast(error.message || "Couldn't upload that photo. Check your connection and try again.", "error");
     }
   }
-  async function save() {
-    const nextProfile = { ...emptyProfile(), ...profile };
-    const cleanName = name.trim() || client.name;
-    const cleanWeight = Number(weight || 0);
-    const r1 = await upsertSection(client.id, "profile", nextProfile);
-    const r2 = await updateClientRow(client.id, { name: cleanName, weight_kg: cleanWeight });
-    if (r1?.error || r2?.error) {
-      showToast((r1?.error || r2?.error)?.message || "Couldn't save - check your connection. It'll keep this on the device and retry.", "error");
-    }
-    const nextAge = ageFromBirthday(nextProfile.birthday) ?? client.age;
-    updateClient({ ...client, profile: nextProfile, name: cleanName, weight: cleanWeight, age: nextAge, photo: nextProfile.photo || client.photo, color: nextProfile.color || client.color, goals: nextProfile.goals, goal: nextProfile.goals?.[0] || client.goal, notes: nextProfile.notes });
-  }
 
-  // Autosaves shortly after the coach stops typing/toggling anything below -
-  // most people never hit an explicit save button, so there isn't one.
-  // Skips the save that would otherwise fire the instant this tab mounts
-  // (profile/name/weight are seeded from the client prop at that point,
-  // there's nothing new to persist yet).
-  useEffect(() => {
-    if (skipNextAutoSave.current) { skipNextAutoSave.current = false; return; }
-    const t = setTimeout(() => { save(); }, 900);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile, name, weight]);
+  const rowValue = (v) => v || "Add";
+  // Long values (goal, injuries, allergies, emergency) truncate on one
+  // line instead of squeezing the row title into a column.
+  const rowRight = (v) => (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, maxWidth: "56%", flexShrink: 0 }}>
+      <span style={{ fontFamily: BRAND.sans, fontSize: 12.5, fontWeight: 600, color: BRAND.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rowValue(v)}</span>
+      <span style={{ color: BRAND.dim, fontSize: 17, lineHeight: 1 }}>›</span>
+    </span>
+  );
 
   return (
-    <Card style={{ padding: isMobile ? 14 : 18 }}>
-      <div style={{ marginBottom: 14 }}><HealthScreeningSection client={client} isCoach={isCoach} /></div>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ fontFamily: BRAND.display, fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>Client profile</div>
 
-      {isCoach ? (
-        <div style={{ marginBottom: 16, padding: 12, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard }}>
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>Coaching type</div>
-          <div style={{ display: "flex", gap: 8 }}>
-            {["1:1", "Online"].map((t) => {
-              const active = (profile.clientType || "1:1") === t;
-              return (
-                <button key={t} onClick={async () => { const np = { ...profile, clientType: t }; setProfile(np); await upsertSection(client.id, "profile", np); updateClient({ ...client, clientType: t, profile: np }); }} style={{ flex: 1, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : "transparent", color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 0", fontWeight: 500, fontSize: 13, cursor: "pointer" }}>
-                  {t === "1:1" ? "In-person (1:1)" : "Online"}
-                </button>
-              );
-            })}
-          </div>
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11, marginTop: 8, lineHeight: 1.5 }}>{(profile.clientType || "1:1") === "Online" ? "Online: gets Check-ins & Payments." : "In-person: gets Schedule & Packages."} Switches instantly.</div>
-        </div>
-      ) : null}
-
-      <div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 24 : 28, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 14, textAlign: isMobile ? "center" : "left" }}>Client profile</div>
-
-      <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
-        <button type="button" onClick={() => fileRef.current?.click()} title="Tap to change profile picture" style={{ width: 88, height: 88, borderRadius: 28, background: currentColor, overflow: "hidden", display: "grid", placeItems: "center", color: inkOn(currentColor), fontFamily: BRAND.display, fontWeight: 500, fontSize: 22, border: `${BRAND.hairline} solid ${BRAND.line}`, cursor: "pointer", padding: 0 }}>
+      <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+        <button type="button" onClick={() => fileRef.current?.click()} title="Tap to change profile picture" style={{ width: 84, height: 84, borderRadius: 28, background: currentColor, overflow: "hidden", display: "grid", placeItems: "center", color: inkOn(currentColor), fontFamily: BRAND.display, fontWeight: 700, fontSize: 24, border: `${BRAND.hairline} solid ${BRAND.line}`, cursor: "pointer", padding: 0, flexShrink: 0 }}>
           {photoUrl ? <img src={photoUrl} alt="client" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(client.name || client.avatar)}
         </button>
         <input ref={fileRef} type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} style={{ display: "none" }} />
-        <div style={{ flex: 1, minWidth: 190 }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Client name" style={{ fontFamily: BRAND.display, background: "transparent", border: "none", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, color: BRAND.text, fontWeight: 500, fontSize: 18, padding: "2px 0", outline: "none", width: "100%" }} />
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 4 }}>Tap the picture to change it. Tap the name to rename.</div>
-          {isCoach && <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <button onClick={() => setEditing("name")} style={{ fontFamily: BRAND.display, background: "none", border: "none", padding: 0, color: BRAND.text, fontWeight: 700, fontSize: 23, letterSpacing: "-0.01em", cursor: "pointer", textAlign: "left" }}>{name || client.name} <span style={{ fontSize: 15, color: BRAND.dim }}>✎</span></button>
+          <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 4 }}>Tap the photo to change it. Tap the name to edit.</div>
+        </div>
+      </div>
+
+      <SettingsGroup label="Profile">
+        <SettingsRow title="Name" value={rowValue(name)} onClick={() => setEditing("name")} />
+        <SettingsRow title="Sex" value={rowValue(profile.sex)} onClick={() => setEditing("sex")} />
+        <SettingsRow title="Height" value={profile.heightCm ? `${profile.heightCm} cm` : "Add"} onClick={() => setEditing("height")} />
+        <SettingsRow title="Date of birth" value={rowValue(dobLabel(profile.birthday, age))} onClick={() => setEditing("birthday")} last />
+      </SettingsGroup>
+
+      <SettingsGroup label="Coaching">
+        <SettingsRow title="Goal" right={rowRight((profile.goals || []).join(" + "))} onClick={() => setEditing("goal")} />
+        <SettingsRow title="Training experience" value={rowValue(profile.trainingExperience)} onClick={() => setEditing("experience")} />
+        <SettingsRow title="Injuries / limitations" right={rowRight(injuriesSummary(profile))} onClick={() => setEditing("injuries")} />
+        <SettingsRow title="Food allergies" right={rowRight(allergiesSummary(profile))} onClick={() => setEditing("allergies")} last />
+      </SettingsGroup>
+
+      <SettingsGroup label="Contact">
+        <SettingsRow title="Phone" value={rowValue(phone)} onClick={() => setEditing("phone")} />
+        <SettingsRow title="Emergency contact" right={rowRight(emergencySummary(profile))} onClick={() => setEditing("emergency")} last />
+      </SettingsGroup>
+
+      <HealthScreeningSection client={client} isCoach={isCoach} updateClient={updateClient} />
+
+      {isCoach && (
+        <Card style={{ padding: 16, display: "grid", gap: 14 }}>
+          <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.1em" }}>Coach only</div>
+          <div>
+            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>Coaching type</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {["1:1", "Online"].map((t) => {
+                const active = (profile.clientType || "1:1") === t;
+                return (
+                  <button key={t} onClick={() => setAndSave({ clientType: t })} style={{ flex: 1, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : "transparent", color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 0", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+                    {t === "1:1" ? "In-person (1:1)" : "Online"}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11.5, marginTop: 8, lineHeight: 1.5 }}>{(profile.clientType || "1:1") === "Online" ? "Online: gets Check-ins & Payments." : "In-person: gets Schedule & Packages."} Switches instantly.</div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, alignItems: "end" }}>
+            <Field label="Weight (kg)" value={weight} onChange={setWeight} type="number" />
+            <Button variant="dark" onClick={() => persist(profile)}>Save weight</Button>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Button variant="dark" onClick={() => setShowColorPicker((v) => !v)}>{showColorPicker ? "Hide client color" : "Change client color"}</Button>
             {!trialData && <Button variant="dark" onClick={() => setShowTrialLink(true)}>Link a saved trial</Button>}
-          </div>}
-        </div>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(auto-fit,minmax(150px,1fr))", gap: 12, marginBottom: 14 }}>
-        <Field label="Weight (kg)" value={weight} onChange={setWeight} type="number" />
-        <div>
-          <div style={labelStyle}>Age</div>
-          <div style={{ ...inputStyle(), display: "flex", alignItems: "center", color: computedAge != null ? BRAND.text : BRAND.muted }}>{computedAge != null ? `${computedAge} years` : "Add birthday below"}</div>
-        </div>
-      </div>
-
-      {isCoach && showColorPicker && (
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {CLIENT_COLORS.map((c) => (
-              <button key={c} onClick={() => set("color", c)} style={{ width: 34, height: 34, borderRadius: BRAND.radiusControl, border: currentColor === c ? `2px solid ${BRAND.text}` : `${BRAND.hairline} solid ${BRAND.line}`, background: c, cursor: "pointer" }} />
-            ))}
           </div>
-        </div>
+          {showColorPicker && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {CLIENT_COLORS.map((c) => (
+                <button key={c} onClick={() => setAndSave({ color: c })} style={{ width: 34, height: 34, borderRadius: BRAND.radiusControl, border: currentColor === c ? `2px solid ${BRAND.text}` : `${BRAND.hairline} solid ${BRAND.line}`, background: c, cursor: "pointer" }} />
+              ))}
+            </div>
+          )}
+          {trialData && (
+            <div style={{ background: BRAND.panel, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 14 }}>
+              <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontWeight: 600, fontSize: 13, marginBottom: 8 }}>From trial &middot; {String(trialData.savedAt || "").slice(0, 10) || "Consultation on file"}</div>
+              <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, marginBottom: 10, lineHeight: 1.6 }}>Captured before this client signed up. Only you can see this.</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 8, marginBottom: 10 }}>
+                <Mini label="Fat loss priority" value={trialData.fatLossImportance || "-"} />
+                <Mini label="Muscle gain priority" value={trialData.muscleGainImportance || "-"} />
+                <Mini label="Strength/endurance priority" value={trialData.strengthEnduranceImportance || "-"} />
+                <Mini label="Mobility priority" value={trialData.mobilityFlexibilityImportance || "-"} />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 8 }}>
+                <Mini label="Cardio assessment" value={trialData.cardiovascular || "-"} />
+                <Mini label="Squat assessment" value={trialData.squat || "-"} />
+                <Mini label="Push strength" value={trialData.pushStrength || "-"} />
+                <Mini label="Pull strength" value={trialData.pullStrength || "-"} />
+                <Mini label="Core strength" value={trialData.coreStrength || "-"} />
+                <Mini label="Flexibility" value={trialData.flexibilityFitness || "-"} />
+              </div>
+              {trialData.fitnessHistory && <div style={{ fontFamily: BRAND.sans, marginTop: 10, fontSize: 13, lineHeight: 1.6, color: BRAND.text }}><span style={{ color: BRAND.muted, fontWeight: 600 }}>Fitness history: </span>{trialData.fitnessHistory}</div>}
+              {trialData.nutrition && <div style={{ fontFamily: BRAND.sans, marginTop: 6, fontSize: 13, lineHeight: 1.6, color: BRAND.text }}><span style={{ color: BRAND.muted, fontWeight: 600 }}>Nutrition notes: </span>{trialData.nutrition}</div>}
+            </div>
+          )}
+          <NotesField value={profile.notes || ""} onSave={(notes) => setAndSave({ notes })} />
+        </Card>
       )}
 
-      {isCoach && trialData && (
-        <div style={{ background: BRAND.panel, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 14, marginBottom: 16 }}>
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontWeight: 500, fontSize: 13, marginBottom: 8 }}>From trial &middot; {String(trialData.savedAt || "").slice(0, 10) || "Consultation on file"}</div>
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, marginBottom: 10, lineHeight: 1.6 }}>Captured before this client signed up. Only you can see this.</div>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(auto-fit,minmax(120px,1fr))", gap: 8, marginBottom: 10 }}>
-            <Mini label="Fat loss priority" value={trialData.fatLossImportance || "-"} />
-            <Mini label="Muscle gain priority" value={trialData.muscleGainImportance || "-"} />
-            <Mini label="Strength/endurance priority" value={trialData.strengthEnduranceImportance || "-"} />
-            <Mini label="Mobility priority" value={trialData.mobilityFlexibilityImportance || "-"} />
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(auto-fit,minmax(120px,1fr))", gap: 8 }}>
-            <Mini label="Cardio assessment" value={trialData.cardiovascular || "-"} />
-            <Mini label="Squat assessment" value={trialData.squat || "-"} />
-            <Mini label="Push strength" value={trialData.pushStrength || "-"} />
-            <Mini label="Pull strength" value={trialData.pullStrength || "-"} />
-            <Mini label="Core strength" value={trialData.coreStrength || "-"} />
-            <Mini label="Flexibility" value={trialData.flexibilityFitness || "-"} />
-          </div>
-          {trialData.fitnessHistory && <div style={{ fontFamily: BRAND.sans, marginTop: 10, fontSize: 13, lineHeight: 1.6, color: BRAND.text }}><span style={{ color: BRAND.muted, fontWeight: 500 }}>Fitness history: </span>{trialData.fitnessHistory}</div>}
-          {trialData.nutrition && <div style={{ fontFamily: BRAND.sans, marginTop: 6, fontSize: 13, lineHeight: 1.6, color: BRAND.text }}><span style={{ color: BRAND.muted, fontWeight: 500 }}>Nutrition notes: </span>{trialData.nutrition}</div>}
-        </div>
+      {editing && (
+        <EditSheet
+          key={editing}
+          field={editing}
+          profile={profile}
+          name={name}
+          phone={phone}
+          isCoach={isCoach}
+          onClose={() => setEditing(null)}
+          onSave={async (patch, extras) => { await persist({ ...profile, ...patch }, extras); setEditing(null); }}
+        />
       )}
-
-      <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.14em" }}>What are you working toward?</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
-        {GOAL_OPTIONS.map((g) => {
-          const active = (profile.goals || []).includes(g);
-          return (
-            <button key={g} onClick={() => toggleGoal(g)} style={{ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : BRAND.card2, color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "11px 14px", minHeight: 40, fontWeight: 500, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.14em" }}>{g}</button>
-          );
-        })}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit,minmax(230px,1fr))", gap: 12, marginBottom: 12 }}>
-        <Field label="When's your birthday? We love celebrating with our clients" value={profile.birthday} onChange={(v) => set("birthday", v)} type="date" />
-      </div>
-
-      <div style={sectionHeadStyle}>Getting to know you</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12 }}>
-        <Field label="Do you have any current injuries or pain? (e.g. lower back, knee, shoulder)" value={profile.injuries} onChange={(v) => set("injuries", v)} textarea placeholder="None right now, or tell us where it hurts" />
-        <Field label="Any medical conditions we should know about? (e.g. blood pressure, asthma, diabetes)" value={profile.medicalIssues} onChange={(v) => set("medicalIssues", v)} textarea placeholder="None, or list what applies" />
-        <Field label="What usually gets in the way of sticking to a plan?" value={profile.barriers} onChange={(v) => set("barriers", v)} textarea placeholder="e.g. travel, late nights, motivation dips" />
-        <Field label="How's your sleep? Hours and quality." value={profile.sleep} onChange={(v) => set("sleep", v)} textarea placeholder="e.g. 6-7 hours, often interrupted" />
-        <Field label="Outside of training, how active is your day-to-day?" value={profile.neat} onChange={(v) => set("neat", v)} textarea placeholder="e.g. desk job, on my feet all day, active parent" />
-        <Field label="What does your work schedule look like?" value={profile.workSchedule} onChange={(v) => set("workSchedule", v)} textarea placeholder="Helps us plan session times and meal timing" />
-        <Field label="Do you follow any particular diet?" value={profile.vegetarianStatus} onChange={(v) => set("vegetarianStatus", v)} placeholder="e.g. vegetarian, vegan, no restrictions" />
-        <Field label="Any food allergies or things you avoid?" value={profile.allergies} onChange={(v) => set("allergies", v)} placeholder="e.g. nuts, shellfish, none" />
-      </div>
-
-      <div style={sectionHeadStyle}>So we can support you better</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12 }}>
-        <Field label="What would make you feel proud of yourself in 3 months?" value={profile.proudGoal} onChange={(v) => set("proudGoal", v)} textarea placeholder="A win that would mean a lot to you" />
-        <Field label="Anything going on in life right now we should know about?" value={profile.lifeContext} onChange={(v) => set("lifeContext", v)} textarea placeholder="e.g. stressful few weeks at work, upcoming travel" />
-        <label>
-          <div style={labelStyle}>How do you like to be motivated?</div>
-          <select value={profile.motivationStyle} onChange={(e) => set("motivationStyle", e.target.value)} style={inputStyle()}>{MOTIVATION_STYLES.map((m) => <option key={m} value={m}>{m || "Select..."}</option>)}</select>
-        </label>
-        <label>
-          <div style={labelStyle}>How should we celebrate your wins?</div>
-          <select value={profile.celebrationStyle} onChange={(e) => set("celebrationStyle", e.target.value)} style={inputStyle()}>{CELEBRATION_STYLES.map((m) => <option key={m} value={m}>{m || "Select..."}</option>)}</select>
-        </label>
-        <Field label="Emergency contact name" value={profile.emergencyContactName} onChange={(v) => set("emergencyContactName", v)} placeholder="In case we ever need to reach someone" />
-        <Field label="Emergency contact phone" value={profile.emergencyContactPhone} onChange={(v) => set("emergencyContactPhone", v)} />
-      </div>
-
-      {isCoach && <div style={{ marginTop: 12 }}><Field label="Private coach notes" value={profile.notes} onChange={(v) => set("notes", v)} textarea placeholder="Anything else worth remembering about this client" /></div>}
-
       {showTrialLink && <TrialLinkModal client={client} onClose={() => setShowTrialLink(false)} onLinked={(t) => { setTrialData(t); setShowTrialLink(false); updateClient({ ...client, trialData: t }); }} />}
+    </div>
+  );
+}
 
-      <div style={{ display: "flex", gap: 16, marginTop: 14, flexWrap: "wrap" }}>
-        <label style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={!!profile.lactoseIntolerant} onChange={(e) => set("lactoseIntolerant", e.target.checked)} /> Lactose intolerant</label>
-        <label style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={!!profile.glutenIntolerant} onChange={(e) => set("glutenIntolerant", e.target.checked)} /> Gluten intolerant</label>
-      </div>
-    </Card>
+function NotesField({ value, onSave }) {
+  const [draft, setDraft] = useState(value);
+  const timer = useRef(null);
+  return (
+    <Field
+      label="Private coach notes"
+      value={draft}
+      textarea
+      placeholder="Anything else worth remembering about this client"
+      onChange={(v) => {
+        setDraft(v);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => onSave(v), 900);
+      }}
+    />
+  );
+}
+
+function EditSheet({ field, profile, name, phone, isCoach, onClose, onSave }) {
+  const [draft, setDraft] = useState(() => ({
+    name, phone,
+    sex: profile.sex || "",
+    heightCm: profile.heightCm || "",
+    birthday: profile.birthday || "",
+    goals: profile.goals || [],
+    trainingExperience: profile.trainingExperience || "",
+    injuriesNone: profile.injuriesNone ?? !injuriesSummary(profile),
+    injuryAreas: profile.injuryAreas || [],
+    injuries: profile.injuries || "",
+    allergiesNone: profile.allergiesNone ?? !allergiesSummary(profile),
+    allergyItems: profile.allergyItems || [],
+    allergies: profile.allergies || "",
+    emergencyContactName: profile.emergencyContactName || "",
+    emergencyContactPhone: profile.emergencyContactPhone || "",
+  }));
+  const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
+  const toggle = (k, v) => set(k, draft[k].includes(v) ? draft[k].filter((x) => x !== v) : [...draft[k], v]);
+
+  const titles = {
+    name: "Name", sex: "Sex", height: "Height", birthday: "Date of birth",
+    goal: "Goal", experience: "Training experience", injuries: "Injuries / limitations",
+    allergies: "Food allergies", phone: "Phone", emergency: "Emergency contact",
+  };
+
+  function save() {
+    if (field === "name") return onSave({}, { nextName: draft.name });
+    if (field === "phone") return onSave({}, { nextPhone: draft.phone });
+    if (field === "sex") return onSave({ sex: draft.sex });
+    if (field === "height") return onSave({ heightCm: draft.heightCm === "" ? "" : Number(draft.heightCm) });
+    if (field === "birthday") return onSave({ birthday: draft.birthday });
+    if (field === "goal") return onSave({ goals: draft.goals });
+    if (field === "experience") return onSave({ trainingExperience: draft.trainingExperience });
+    if (field === "injuries") return onSave(draft.injuriesNone
+      ? { injuriesNone: true, injuryAreas: [], injuries: "" }
+      : { injuriesNone: false, injuryAreas: draft.injuryAreas, injuries: draft.injuries.trim() });
+    if (field === "allergies") return onSave(draft.allergiesNone
+      ? { allergiesNone: true, allergyItems: [], allergies: "" }
+      : { allergiesNone: false, allergyItems: draft.allergyItems, allergies: draft.allergies.trim() });
+    if (field === "emergency") return onSave({ emergencyContactName: draft.emergencyContactName.trim(), emergencyContactPhone: draft.emergencyContactPhone.trim() });
+  }
+
+  return (
+    <Sheet title={titles[field]} onClose={onClose} bottomOffset={isCoach ? "0px" : SHEET_ABOVE_DOCK}>
+      {field === "name" && <Field label="Name" value={draft.name} onChange={(v) => set("name", v)} placeholder="Client name" />}
+      {field === "phone" && <Field label="Phone" value={draft.phone} onChange={(v) => set("phone", v)} placeholder="+971 …" />}
+      {field === "sex" && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {SEX_OPTIONS.map((s) => <Chip key={s} label={s} active={draft.sex === s} onClick={() => set("sex", s)} />)}
+        </div>
+      )}
+      {field === "height" && <Field label="Height (cm)" value={draft.heightCm} onChange={(v) => set("heightCm", v)} type="number" placeholder="180" />}
+      {field === "birthday" && <Field label="Date of birth" value={draft.birthday} onChange={(v) => set("birthday", v)} type="date" />}
+      {field === "goal" && (
+        <>
+          <div style={subStyle}>Change anytime. Coach Denis sees your new goal.</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {GOAL_OPTIONS.map((g) => <Chip key={g} label={g} active={draft.goals.includes(g)} onClick={() => toggle("goals", g)} />)}
+          </div>
+        </>
+      )}
+      {field === "experience" && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {EXPERIENCE_OPTIONS.map((e) => <Chip key={e} label={e} active={draft.trainingExperience === e} onClick={() => set("trainingExperience", e)} />)}
+        </div>
+      )}
+      {field === "injuries" && (
+        <>
+          <div style={subStyle}>So Coach Denis can train you safely.</div>
+          <NoneOrSome none={draft.injuriesNone} onChange={(v) => set("injuriesNone", v)} />
+          {!draft.injuriesNone && (
+            <>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+                {INJURY_AREAS.map((a) => <Chip key={a} label={a} active={draft.injuryAreas.includes(a)} onClick={() => toggle("injuryAreas", a)} />)}
+              </div>
+              <Field label="Tell us more" value={draft.injuries} onChange={(v) => set("injuries", v)} textarea placeholder="e.g. Left knee pain when squatting deep. Lower back tight in mornings." />
+            </>
+          )}
+        </>
+      )}
+      {field === "allergies" && (
+        <>
+          <div style={subStyle}>So your nutrition plan stays safe.</div>
+          <NoneOrSome none={draft.allergiesNone} onChange={(v) => set("allergiesNone", v)} />
+          {!draft.allergiesNone && (
+            <>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+                {ALLERGY_ITEMS.map((a) => <Chip key={a} label={a} active={draft.allergyItems.includes(a)} onClick={() => toggle("allergyItems", a)} />)}
+              </div>
+              <Field label="Anything else" value={draft.allergies} onChange={(v) => set("allergies", v)} textarea placeholder="Anything else Coach Denis should know…" />
+            </>
+          )}
+        </>
+      )}
+      {field === "emergency" && (
+        <div style={{ display: "grid", gap: 12 }}>
+          <Field label="Emergency contact name" value={draft.emergencyContactName} onChange={(v) => set("emergencyContactName", v)} placeholder="In case we ever need to reach someone" />
+          <Field label="Emergency contact phone" value={draft.emergencyContactPhone} onChange={(v) => set("emergencyContactPhone", v)} placeholder="+971 …" />
+        </div>
+      )}
+      <button onClick={save} style={saveBtnStyle}>{field === "goal" ? "Save goal" : "Save"}</button>
+    </Sheet>
   );
 }

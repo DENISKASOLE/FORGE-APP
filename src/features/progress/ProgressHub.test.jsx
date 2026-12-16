@@ -25,17 +25,21 @@ describe("progress sticky menu", () => {
       expect(html).toContain(`>${label}</button>`);
     }
     expect((html.match(/<button/g) || []).length).toBe(4);
-    // Selected = ONE sliding liquid-teal bubble; transform is inline
-    // (a --seg-index custom property does not transition).
+    // Selected = ONE sliding liquid-teal bubble over the Measurements
+    // segment. Segments are unequal (Measurements wider) so every
+    // label is the same size - no tiny MEASUREMENTS (Denis's phone).
     expect(html).toContain('data-menu-bubble="true"');
     expect(html).toContain("liquid-seg-bubble liquid-teal");
-    expect(html).toContain("transform:translateX(200%)");
+    expect(html).toContain("left:calc(3px + (100% - 6px) * 0.394");
+    expect(html).toContain("width:calc((100% - 6px) * 0.360");
+    expect((html.match(/font-size:11px/g) || []).length).toBe(4);
+    expect(html).not.toContain("font-size:9.5px");
+    expect(html).toContain("flex:1.5");
     // Order: Trends, Photos, Measurements, Check-in last. No Habits.
     expect(html.indexOf(">Trends<")).toBeLessThan(html.indexOf(">Photos<"));
     expect(html.indexOf(">Photos<")).toBeLessThan(html.indexOf(">Measurements<"));
     expect(html.indexOf(">Measurements<")).toBeLessThan(html.indexOf(">Check-in<"));
     expect(html).not.toContain("Habits");
-    expect(html).toContain("--seg-count:4");
     expect(html).not.toContain("--seg-index");
     expect(html).toContain('aria-current="page"');
     // No bottom dock anymore.
