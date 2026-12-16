@@ -130,7 +130,8 @@ describe("train redesign smoke", () => {
       manualDay({ offset: -2, name: "PUSH STRENGTH", state: "in_progress", exercises: 9, session: doneSession(0, 9) }),
       manualDay({ offset: -1, name: "FUNCTIONAL", state: "in_progress", exercises: 8, session: doneSession(5, 8) }),
       manualDay({ offset: 0, name: "PULL STRENGTH", state: "completed", exercises: 7, session: { status: "completed", entries: [] } }),
-      manualDay({ offset: 2, name: "LOWER STRENGTH", state: "scheduled", exercises: 7 }),
+      // Live DENIS data: Friday already marked completed in the data.
+      manualDay({ offset: 2, name: "LOWER STRENGTH", state: "completed", exercises: 7, session: { status: "completed", entries: [] } }),
     ];
     const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode />);
     const order = ["Today", "Coming up", "Resume", "Missed"].map((t) => html.indexOf(`>${t}<`));
@@ -146,19 +147,32 @@ describe("train redesign smoke", () => {
       expect(html.split(`>${name}<`).length - 1).toBe(1);
     }
   });
-  it("never drops a future session already marked completed", () => {
-    // Root cause of the missing Friday: Coming up excluded completed
-    // days while Done only accepted past days, so a future completed
-    // session appeared in no section at all.
+  it("future session marked completed is Coming up, never Done", () => {
+    // Denis, 2026-12-16: Fri 18 LOWER sat in Done. A future session
+    // cannot be done; the completed flag is stale (sessions match by
+    // week/workout id, no date check, so a shifted program date or
+    // reused template ids carry an old completion forward).
     const program = sampleProgram();
     const days = [
+      manualDay({ offset: -1, name: "PAST DONE", state: "completed", exercises: 6, session: { status: "completed", entries: [] } }),
       manualDay({ offset: 0, name: "PULL STRENGTH", state: "completed", exercises: 7, session: { status: "completed", entries: [] } }),
       manualDay({ offset: 2, name: "LOWER STRENGTH", state: "completed", exercises: 7, session: { status: "completed", entries: [] } }),
+      manualDay({ offset: 3, name: "EARLY START", state: "in_progress", exercises: 6, session: doneSession(1, 6) }),
     ];
     const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode />);
+    // Friday in Coming up with Coming up pill, above Resume and Done.
     expect(html.split(">LOWER STRENGTH<").length - 1).toBe(1);
-    expect(html.indexOf(">Done<")).toBeGreaterThan(-1);
-    expect(html.indexOf(">LOWER STRENGTH<")).toBeGreaterThan(html.indexOf(">Done<"));
+    expect(html.indexOf(">LOWER STRENGTH<")).toBeGreaterThan(html.indexOf(">Coming up<"));
+    expect(html.indexOf(">LOWER STRENGTH<")).toBeLessThan(html.indexOf(">Resume<"));
+    expect(html).toContain('data-status="soon"');
+    // Genuinely started early is Resume; past completed stays Done,
+    // today completed stays in Today.
+    expect(html.indexOf(">EARLY START<")).toBeGreaterThan(html.indexOf(">Resume<"));
+    expect(html.indexOf(">EARLY START<")).toBeLessThan(html.indexOf(">Done<"));
+    expect(html.indexOf(">PAST DONE<")).toBeGreaterThan(html.indexOf(">Done<"));
+    expect(html.indexOf(">PULL STRENGTH<")).toBeLessThan(html.indexOf(">Coming up<"));
+    // Calendar label for Friday must not claim done.
+    expect(html).not.toMatch(/LOWER STRENGTH, done/);
   });
   it("day row is one tappable button; tapping opens the day", () => {
     const day = manualDay({ offset: 0, name: "FUNCTIONAL", state: "today", exercises: 8 });
@@ -523,6 +537,9 @@ describe("calendar Home visual + week/month (Denis final, 2026-12-16)", () => {
     expect(trainRingState({ state: "in_progress", dateISO: t }, t)).toBe("started");
     expect(trainRingState({ state: "missed", dateISO: "2020-01-01" }, t)).toBe("missed");
     expect(trainRingState({ state: "scheduled", dateISO: "2999-01-01" }, t)).toBe("scheduled");
+    // Future completed flag is stale: scheduled, never done.
+    expect(trainRingState({ state: "completed", dateISO: "2999-01-01" }, t)).toBe("scheduled");
+    expect(trainRingState({ state: "completed", session: { status: "in_progress" }, dateISO: "2999-01-01" }, t)).toBe("started");
   });
   it("client Train home: Week|Month bubble, no Week X of Y, no bottom weeks", () => {
     const program = sampleProgram();
