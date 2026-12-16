@@ -9,7 +9,7 @@ import { uploadClientFile, getSignedPhotoUrl, deleteClientPhoto } from "../../li
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
 import { scansFor, latestWithChange, leanFrom, saveScans } from "../../lib/bodyComposition.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
-import { ConstellationChart } from "./ConstellationChart.jsx";
+import { TrendChart } from "./TrendChart.jsx";
 
 // Progress › Body composition (Nov 19 2026). One card for body weight,
 // body fat % and lean body mass - replaces the separate "Body Weight" card
@@ -18,7 +18,7 @@ import { ConstellationChart } from "./ConstellationChart.jsx";
 // enters from an InBody/DEXA report.
 const METRICS = [
   { key: "weight", label: "Body weight", short: "Weight", unit: "kg", good: "down", color: "var(--accent)" },
-  { key: "bodyFat", label: "Body fat", short: "Body fat", unit: "%", good: "down", color: "var(--orange)" },
+  { key: "bodyFat", label: "Body fat", short: "Body fat", unit: "%", good: "down", color: "#E08A00" },
   { key: "leanMass", label: "Muscle mass", short: "Muscle", unit: "kg", good: "up", color: "var(--green)" },
 ];
 const fmtDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "2-digit" }) : "");
@@ -159,14 +159,14 @@ export function BodyCompositionCard({ client, updateClient, isCoach }) {
           const on = metric === x.key;
           return (
             <button key={x.key} type="button" onClick={() => setMetric(x.key)} aria-pressed={on}
-              style={{ border: "none", borderRadius: 999, padding: "6px 11px", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, background: on ? "var(--accent)" : BRAND.card2, color: on ? "#FFFFFF" : BRAND.muted }}>
+              style={{ border: "none", borderRadius: 999, padding: "6px 11px", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, background: on ? x.color : BRAND.card2, color: on ? "#FFFFFF" : BRAND.muted }}>
               {x.short}
             </button>
           );
         })}
       </div>
       <div style={{ marginTop: 6 }}>
-        <ConstellationChart points={chartPoints} ariaLabel={`${m.label} trend`} emptyText={`No ${m.label.toLowerCase()} readings yet.`} />
+        <TrendChart points={chartPoints} color={m.color} ariaLabel={`${m.label} trend`} emptyText={`No ${m.label.toLowerCase()} readings yet.`} />
         {series.length === 1 && <div style={{ fontFamily: BRAND.sans, fontSize: 11, color: BRAND.dim, textAlign: "center" }}>One reading so far · {fmtDate(series[0].date)} · {series[0].value}{m.unit}</div>}
         {series.length > 1 && (
           <div style={{ display: "flex", justifyContent: "space-between", fontFamily: BRAND.sans, fontSize: 10.5, color: BRAND.dim }}>
