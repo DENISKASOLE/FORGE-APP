@@ -35,4 +35,21 @@ describe("Account sheet", () => {
     expect(html).not.toContain("DENIS");
     expect(html).not.toContain("Forge Performance");
   });
+
+  it("About stacks above Account (z-index), so closing it returns to Account", () => {
+    const account = renderToString(<ClientSettingsModal client={client} onClose={() => {}} />);
+    const about = renderToString(<AboutForgeSheet onClose={() => {}} />);
+    const zOf = (html, marker) => {
+      const at = html.indexOf(marker);
+      expect(at).toBeGreaterThan(-1);
+      const match = html.slice(at).match(/z-index:(\d+)/);
+      expect(match).not.toBeNull();
+      return Number(match[1]);
+    };
+    // Regression PR148: About was zIndex 130 under Account's 1000
+    // backdrop, invisible until Account closed (closing both).
+    expect(zOf(about, 'data-about-forge-sheet="true"')).toBeGreaterThan(
+      zOf(account, 'data-account-sheet="true"'),
+    );
+  });
 });

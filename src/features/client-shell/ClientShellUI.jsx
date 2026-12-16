@@ -1,5 +1,6 @@
 import { injuriesText } from "../../lib/injuries.js";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { DeleteAccountScreen } from "./DeleteAccount.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
@@ -232,8 +233,12 @@ function ForgeTile({ size = 42 }) {
 }
 
 export function AboutForgeSheet({ onClose }) {
-  return (
-    <div style={{ ...modalBackdrop(), zIndex: 130 }}>
+  // Stack ABOVE the Account sheet: modalBackdrop() is zIndex 1000, so
+  // About must sit higher (1100) and portal to <body> to escape any
+  // transformed ancestor's stacking context. Closing About only
+  // unmounts this sheet, returning to Account underneath.
+  const sheet = (
+    <div data-about-forge-sheet="true" style={{ ...modalBackdrop(), zIndex: 1100 }}>
       <Card style={{ width: "100%", maxWidth: 460, padding: 0, overflow: "hidden" }}>
         <div style={{ padding: "16px 18px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, letterSpacing: "-0.4px", color: BRAND.text }}>About Forge</div>
@@ -249,6 +254,9 @@ export function AboutForgeSheet({ onClose }) {
       </Card>
     </div>
   );
+  // Server/test renders have no document; render inline there.
+  if (typeof document === "undefined") return sheet;
+  return createPortal(sheet, document.body);
 }
 
 export function ClientSettingsModal({ client, onClose }) {
@@ -268,7 +276,7 @@ export function ClientSettingsModal({ client, onClose }) {
   if (deleting) return <DeleteAccountScreen client={client} onClose={() => setDeleting(false)} />;
   return (
     <>
-    <div style={modalBackdrop()}>
+    <div data-account-sheet="true" style={modalBackdrop()}>
       <Card style={{ width: "100%", maxWidth: 460, padding: 0, overflow: "hidden" }}>
         <div style={{ padding: "16px 18px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, letterSpacing: "-0.4px", color: BRAND.text }}>Account</div>
