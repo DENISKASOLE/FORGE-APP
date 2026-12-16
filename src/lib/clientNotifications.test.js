@@ -1,22 +1,122 @@
-import { describe, it, expect } from "vitest";
-import { clientNotifications } from "./clientNotifications.js";
+import { describe, it, expect, beforeEach } from "vitest";
+import { clientNotifications, readSeen, markSeen } from "./clientNotifications.js";
+import { isoDate, weekKey } from "./dateUtils.js";
 
-const sat = new Date("2026-11-21T09:00:00");
+const store = {};
+beforeEach(() => {
+  Object.keys(store).forEach((k) => delete store[k]);
+  globalThis.localStorage = {
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+  };
+  globalThis.window = { dispatchEvent: () => {} };
+  globalThis.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
+});
+
+const byKind = (list, kind) => list.find((n) => n.kind === kind);
+
 describe("clientNotifications", () => {
-  it("shows payment, check-in and missed sessions", () => {
-    const program = { startDate: "2026-11-16", weeks: [{ id: "w1", weekNum: 1, workouts: [{ id: "a", name: "Upper A", dayOfWeek: 1 }, { id: "b", name: "Lower A", dayOfWeek: 3 }] }] };
-    const trainingLogs = { sessions: [{ weekId: "w1", workoutId: "a", status: "completed", date: "2026-11-16" }] };
-    const n = clientNotifications({ id: "c", paymentDueDate: "2026-11-23", paymentPaid: false, checkIns: [], program, trainingLogs }, sat);
-    expect(n.map((x) => x.kind)).toEqual(["payment", "checkin", "missed"]);
-    expect(n[0].title).toBe("Payment due in 2 days");
-    expect(n[2].title).toBe("Missed: Lower A");
+  it("check-in: Friday heads-up, Saturday open, Sunday still open, deep-links to Progress Check-in", () => {
+    const client = { id: "c", checkIns: [] };
+    const fri = byKind(clientNotifications(client, new Date("2026-12-18T09:00:00")), "checkin");
+    const sat = byKind(clientNotifications(client, new Date("2026-12-19T09:00:00")), "checkin");
+    const sun = byKind(clientNotifications(client, new Date("2026-12-20T09:00:00")), "checkin");
+    expect(fri.title).toBe("Check-in opens Saturday");
+    expect(sat.title).toBe("Check-in is open");
+    expect(sun.title).toBe("Check-in still open");
+    expect(sat.link).toEqual({ tab: "progress_hub", sub: "checkins" });
+    const done = { id: "c", checkIns: [{ date: "2026-12-19", week: "2026-12-14" }] };
+    expect(byKind(clientNotifications(done, new Date("2026-12-19T09:00:00")), "checkin")).toBeUndefined();
   });
-  it("is quiet when everything is done", () => {
-    const n = clientNotifications({ id: "c", paymentDueDate: "2026-12-20", paymentPaid: false, checkIns: [{ date: "2026-11-21", week: "2026-11-16" }] }, sat);
-    expect(n).toEqual([]);
+
+  it("training: today, resume and missed deep-link to that session", () => {
+    const now = new Date();
+    const monday = weekKey(now);
+    const dow = now.getDay() === 0 ? 7 : now.getDay();
+    const program = {
+      id: "p1", name: "Block", startDate: "2020-01-06",
+      weeks: [{ id: "w1", weekNum: 1, workouts: [
+        { id: "today-w", name: "Pull Strength", dayOfWeek: dow },
+        ...(dow > 1 ? [{ id: "past-w", name: "Push Strength", dayOfWeek: 1 }] : []),
+      ] }],
+    };
+    // Program start is old, so shift weeks onto this week via startDate.
+    program.startDate = monday;
+    const client = { id: "c", program, trainingLogs: { sessions: [] }, checkIns: [{ date: isoDate(now), week: monday }] };
+    const today = byKind(clientNotifications(client, now), "today");
+    expect(today.title).toContain("Pull Strength");
+    expect(today.link.tab).toBe("program");
+    expect(today.link.dayKey).toBe(`w1_${dow}`);
+
+    const resumed = { ...client, trainingLogs: { sessions: [{ weekId: "w1", workoutId: "today-w", status: "in_progress", date: isoDate(now) }] } };
+    const resume = byKind(clientNotifications(resumed, now), "resume");
+    expect(resume.link).toEqual({ tab: "program", dayKey: `w1_${dow}`, resume: true });
   });
-  it("flags overdue payments and skips paid ones", () => {
-    expect(clientNotifications({ paymentDueDate: "2026-11-18" }, new Date("2026-11-19T09:00:00"))[0].title).toBe("Payment overdue");
-    expect(clientNotifications({ paymentDueDate: "2026-11-18", paymentPaid: true }, new Date("2026-11-19T09:00:00"))).toEqual([]);
+
+  it("missed session links to its preview", () => {
+    const sat = new Date("2026-11-21T09:00:00");
+    const program = { startDate: "2026-11-16", weeks: [{ id: "w1", weekNum: 1, workouts: [{ id: "b", name: "Lower A", dayOfWeek: 3 }] }] };
+    const missed = byKind(clientNotifications({ id: "c", program, trainingLogs: { sessions: [] }, checkIns: [{ date: "2026-11-21", week: "2026-11-16" }] }, sat), "missed");
+    expect(missed.title).toBe("Session missed: Lower A");
+    expect(missed.link).toEqual({ tab: "program", dayKey: "w1_3" });
+  });
+
+  it("fuel: unlogged meal and protein left link to Nutrition Log; new plan links to Plan", () => {
+    const client = {
+      id: "c", checkIns: [{ date: "2026-12-16", week: "2026-12-14" }],
+      nutritionV2Plans: [{
+        id: "plan5", version: 5, status: "published", from: "2026-12-14", to: null, published: "2026-12-14",
+        targets: { kcal: 1785, protein: 155, carbs: 145, fat: 65 },
+        meals: [
+          { key: "breakfast", name: "Breakfast", time: "07:30", items: [] },
+          { key: "lunch", name: "Lunch", time: "13:00", items: [] },
+          { key: "dinner", name: "Dinner", time: "19:00", items: [] },
+        ],
+      }],
+      nutritionV2Logs: { "2026-12-16": [{ meal: "breakfast", source: "confirm", protein: 44 }] },
+      nutritionV2Marks: {},
+    };
+    const list = clientNotifications(client, new Date("2026-12-16T18:00:00"));
+    expect(byKind(list, "meal").title).toBe("Lunch not logged");
+    expect(byKind(list, "meal").link).toEqual({ tab: "nutrition", fuelView: "log" });
+    expect(byKind(list, "protein").body).toContain("111g protein left");
+    expect(byKind(list, "protein").link).toEqual({ tab: "nutrition", fuelView: "log" });
+    expect(byKind(list, "plan").body).toContain("v5");
+    expect(byKind(list, "plan").link).toEqual({ tab: "nutrition", fuelView: "plan" });
+  });
+
+  it("payment with amount and sessions low link to Payments", () => {
+    const client = {
+      id: "c", paymentDueDate: "2026-12-20", paymentPaid: false, price: "200",
+      packages: [{ id: "pkg", name: "10 pack", total: 10, used: 8 }],
+      checkIns: [{ date: "2026-12-16", week: "2026-12-14" }],
+    };
+    const list = clientNotifications(client, new Date("2026-12-16T09:00:00"));
+    expect(byKind(list, "payment").title).toBe("Payment due soon");
+    expect(byKind(list, "payment").body).toContain("$200");
+    expect(byKind(list, "payment").link).toEqual({ tab: "payments" });
+    expect(byKind(list, "sessions").body).toContain("2 of 10 sessions left");
+    expect(byKind(list, "sessions").link).toEqual({ tab: "payments" });
+    expect(clientNotifications({ ...client, paymentPaid: true }, new Date("2026-12-16T09:00:00")).some((n) => n.kind === "payment")).toBe(false);
+  });
+
+  it("stale weight and photos link to Trends and Photos; new program links to Train", () => {
+    const client = {
+      id: "c",
+      program: { id: "p9", name: "Muscle Gain", startDate: "2026-12-14", weeks: [] },
+      checkIns: [{ date: "2026-11-20", week: "2026-11-16", answers: [{ question: "Current weight (kg)", answer: "76" }] }],
+      transformPhotos: [{ id: "ph", date: "2026-11-01" }],
+    };
+    const list = clientNotifications(client, new Date("2026-12-16T09:00:00"));
+    expect(byKind(list, "weight").link).toEqual({ tab: "progress_hub", sub: "trends" });
+    expect(byKind(list, "photos").link).toEqual({ tab: "progress_hub", sub: "photos" });
+    expect(byKind(list, "program").link).toEqual({ tab: "program" });
+  });
+
+  it("is empty when nothing needs the client, and read state persists per client", () => {
+    expect(clientNotifications({ id: "c", checkIns: [{ date: "2026-12-16", week: "2026-12-14" }] }, new Date("2026-12-16T09:00:00"))).toEqual([]);
+    markSeen("c", ["checkin:x"]);
+    expect(readSeen("c").has("checkin:x")).toBe(true);
+    expect(readSeen("other").has("checkin:x")).toBe(false);
   });
 });

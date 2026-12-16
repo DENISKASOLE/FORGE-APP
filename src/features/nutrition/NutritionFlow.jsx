@@ -11,10 +11,10 @@ import { NutritionV2Flow } from "../nutrition-v2/NutritionV2Flow.jsx";
 // DECISIONS.md for what replaced them and why. Old data (food_log,
 // macro_log, nutrition_plan, nutrition_plan_logs) is never deleted, just
 // no longer read by anything.
-export function NutritionFlow({ client, updateClient, isCoach }) {
+export function NutritionFlow({ client, updateClient, isCoach, initialView = "log" }) {
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <NutritionV2Flow client={client} updateClient={updateClient} isCoach={isCoach} />
+      <NutritionV2Flow client={client} updateClient={updateClient} isCoach={isCoach} initialView={initialView} />
     </div>
   );
 }
