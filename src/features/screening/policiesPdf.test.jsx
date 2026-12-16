@@ -103,7 +103,9 @@ describe("PAR-Q PDF", () => {
     // Old record without answers: stored signed PDF as-is.
     expect(screeningPdfPlan({ pdf_path: "c/s/parq.pdf" })).toBe("stored");
     const section = readFileSync(new URL("./HealthScreeningSection.jsx", import.meta.url), "utf8");
-    expect(section).toContain("extractSignaturePngBytes");
+    const opener = readFileSync(new URL("./openScreeningPdf.js", import.meta.url), "utf8");
+    expect(section).toContain("openScreeningPdf");
+    expect(opener).toContain("extractSignaturePngBytes");
     // Policies moved out of the profile Health screening section.
     expect(section).not.toContain("Coaching policies");
   });
