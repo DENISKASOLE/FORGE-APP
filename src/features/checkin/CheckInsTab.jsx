@@ -2,6 +2,7 @@
 // available - no Saturday window. Five steps in a full-screen flow; sending
 // again in the same week updates that week's check-in.
 import { useEffect, useMemo, useState } from "react";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 import { useCoachName } from "../../lib/useCoachName.js";
 import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { uid } from "../../lib/uid.js";
@@ -233,14 +234,14 @@ function CheckinFlow({ client, coachName, existing, onClose, onSent }) {
   return (
     <div style={{ fontFamily: "var(--sans)", color: "var(--ink)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14, color: "var(--ink-3)", marginBottom: 12 }}>
-        <button type="button" onClick={() => { setTried(false); if (step === 0) onClose(); else setStep(step - 1); }} aria-label={step === 0 ? "Close" : "Back"}
-          style={{ display: "flex", alignItems: "center", gap: 6, height: 46, padding: 0, width: 46, justifyContent: "center", borderRadius: 999, border: "1px solid var(--line-strong)", background: "var(--chip)", boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", color: "var(--accent)", fontSize: 17, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-          {step === 0 ? (
+        {step === 0 ? (
+          <button type="button" onClick={() => { setTried(false); onClose(); }} aria-label="Close"
+            style={{ display: "flex", alignItems: "center", height: 44, padding: 0, width: 44, justifyContent: "center", borderRadius: 999, border: "1px solid var(--line-strong)", background: "var(--chip)", boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", color: "var(--accent)", cursor: "pointer", fontFamily: "inherit" }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          ) : (
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-          )}
-        </button>
+          </button>
+        ) : (
+          <BackButton onClick={() => { setTried(false); setStep(step - 1); }} />
+        )}
         <span style={{ fontSize: 15 }}>{step + 1} of {steps.length}</span>
       </div>
       <div style={{ height: 5, borderRadius: 9, background: "var(--line)", overflow: "hidden" }}>

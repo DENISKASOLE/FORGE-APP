@@ -482,10 +482,10 @@ describe("train redesign smoke", () => {
     expect(html).toContain("position:fixed;left:0;right:0;top:0");
     expect(html).not.toContain("position:sticky;top:0");
     expect(html).toContain('aria-label="Back"');
-    expect(html).not.toContain("‹ Back");
-    // Back is a circular glass chevron, readable over scrolling content.
+    // Back is a labelled liquid-glass pill ("‹ Back"), word visible.
+    expect(html).toContain(">Back</button>");
     expect(html).toContain('data-back-bubble="true"');
-    expect(html).toContain("border-radius:50%");
+    expect(html).toContain("border-radius:999px");
     // Content starts below the fixed header, not underneath it.
     expect(html).toContain("padding:116px 0 132px");
     // Coach keeps the in-flow header under the coach shell header.

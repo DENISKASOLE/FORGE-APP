@@ -1,10 +1,10 @@
 import { BRAND } from "../../theme/tokens.js";
 
-// Denis, 2026-12-16: Back is HubFit style - a circular liquid-glass
-// button, chevron symbol only, no words ("Back to Home" is gone
-// app-wide), 44px tap target, aria-label for screen readers. It goes
-// to the previous screen (navHistory), never a fixed destination.
-// Exit in the logger stays a labelled pill for safety; Close is X.
+// Denis, 2026-12-16 (revised same day): Back is a liquid-glass pill
+// with the word visible - "‹ Back" - on every screen that has it;
+// chevron-only was not clear enough. 44px tall, aria-label Back. It
+// goes to the previous screen (navHistory), never a fixed destination.
+// Exit in the logger stays its own labelled pill; Close is X.
 export const bubbleStyle = {
   display: "inline-flex",
   alignItems: "center",
@@ -34,11 +34,11 @@ export function BackButton({ onClick, disabled = false, style = {}, label = "Bac
       aria-label={label}
       style={{
         ...bubbleStyle,
-        width: 44,
         height: 44,
-        minWidth: 44,
-        padding: 0,
-        borderRadius: "50%",
+        minHeight: 44,
+        padding: "0 16px 0 10px",
+        gap: 2,
+        borderRadius: 999,
         color: "var(--ink)",
         opacity: disabled ? 0.5 : 1,
         cursor: disabled ? "not-allowed" : "pointer",
@@ -46,7 +46,8 @@ export function BackButton({ onClick, disabled = false, style = {}, label = "Bac
       }}
       {...rest}
     >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      {label}
     </button>
   );
 }
