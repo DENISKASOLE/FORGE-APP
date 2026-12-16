@@ -10,7 +10,7 @@ import { generateClientSummary, getTrainingInsight } from "../../lib/ai.js";
 import { CheckInsTab } from "../checkin/CheckInsTab.jsx";
 import { TransformPhotos } from "./TransformPhotos.jsx";
 import { BodyCompositionCard } from "./BodyComposition.jsx";
-import { ConstellationChart } from "./ConstellationChart.jsx";
+import { TrendChart } from "./TrendChart.jsx";
 import { ProgressReportBuilder } from "../progress-report/ProgressReportBuilder.jsx";
 import { MeasurementsTab } from "./MeasurementsTab.jsx";
 import { Sheet } from "../../components/ui/Sheet.jsx";
@@ -331,7 +331,7 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
             {volumeDeltaPct != null && <span style={{ fontWeight: 700, fontSize: 10, marginLeft: 7, color: volumeDeltaPct >= 0 ? BRAND.green : BRAND.red }}>{volumeDeltaPct >= 0 ? "↑" : "↓"} {Math.abs(volumeDeltaPct)}%</span>}
           </span>
         </div>
-        <ConstellationChart baselineZero ariaLabel="Weekly training volume"
+        <TrendChart baselineZero color="var(--accent)" ariaLabel="Weekly training volume"
           points={volumeTrend.volumes.map((v, i) => ({ label: `W${i + 1}`, value: Math.round(v), display: `Week ${i + 1}: ${Math.round(v).toLocaleString()} kg` }))} />
         <div style={{ display: "flex" }}>
           {volumeTrend.labels.map((_, i) => (

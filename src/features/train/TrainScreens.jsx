@@ -33,7 +33,7 @@ import { GOAL_OPTIONS } from "../../lib/constants.js";
 import {
   fmtLoad, fmtSetTarget, fmtExerciseSummary, blockTitle, exerciseTag, fmtClock,
   emptyTrainingLogs, startSession, sessionForWorkout, upsertSessionInLogs, setScoreV2,
-  suggestProgression, suggestPlateauBump, lastSessionSetsFor, lastNSessionsFor, bestSetFor, exerciseHistoryV2, sessionStatsV2, detectSessionPBs, groupSessionSteps,
+  lastSessionSetsFor, lastNSessionsFor, bestSetFor, exerciseHistoryV2, sessionStatsV2, detectSessionPBs, groupSessionSteps,
   fmtLoggedSetTotal, fmtHistoryDate,
 } from "../../lib/trainingLogs.js";
 import {
@@ -49,7 +49,6 @@ import { getExerciseMeta } from "../../lib/exerciseMeta.js";
 import { MuscleGroupTag, MovementPatternTag } from "./ExerciseTag.jsx";
 import { ExerciseDetailModal } from "./ExerciseDetailModal.jsx";
 import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
-import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
 import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, trainLabel } from "./trainTheme.js";
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
 import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill, MuscleTargetRow, CollapseButton } from "./trainCards.jsx";
@@ -770,10 +769,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const openName = openEntry ? (openEntry.substitutedName || openEntry.name) : "";
   const openTimed = isTimedExercise(openName);
   const openLastSets = openEntry ? lastSessionSetsFor(logsBefore, openName) : [];
-  const openExMeta = openEntry ? getExerciseMeta(openName, { dbMetaByName: taxonomyMap, customItems: customExercises }) : null;
-  const openProg = openEntry ? (suggestPlateauBump(logsBefore, openName) || suggestProgression(openLastSets)) : null;
-  const aiProg = useProgressionSuggestion(openName, openProg, openExMeta, openLastSets, openTimed);
-  const displayProg = aiProg ? { ...openProg, ai: aiProg } : openProg;
 
   function thumbFor(entry) {
     const name = entry.substitutedName || entry.name;
@@ -1169,7 +1164,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           ) : null} />
         </div>
         <div style={{ marginTop: 8 }}>
-          <SetLogRows hideBest side={sideUnit(ex, name)} entry={entry} timed={timed} lastSets={lastSets} best={best} prog={i === open ? displayProg : null}
+          <SetLogRows hideBest side={sideUnit(ex, name)} entry={entry} timed={timed} lastSets={lastSets} best={best}
             rpePickerFor={rpePickerFor} setRpePickerFor={setRpePickerFor} patchSet={patchSet} addSet={addSet} toggleDone={toggleDone}
             onHistory={() => openPanel(entry, "history")} onSwap={() => setSubFor(subbing ? null : entry.id)} swapOpen={subbing} />
         </div>
