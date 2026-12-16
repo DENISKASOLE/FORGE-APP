@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useEdgeSwipeBack } from "../../lib/gestures.js";
 import { BRAND } from "../../theme/tokens.js";
 import { showToast } from "../../components/ui/Toast.jsx";
+import { BackButton } from "../../components/ui/BubbleButton.jsx";
 import { uid } from "../../lib/uid.js";
 import { itemMacros, mealTotals } from "./nutritionV2Math.js";
 import { emptyMacros } from "./nutritionV2Model.js";
@@ -63,8 +64,8 @@ function FreeMealLog({ client, updateClient, meal, dateISO, entries, dateMarks, 
   const BarIco = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={FUEL.red} strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7V5h3M17 5h3v2M4 17v2h3M17 19h3v-2M8 9v6M11 9v6M14 9v6M17 9v6" /></svg>;
   return (
     <div ref={swipeRef} className="fx-push" style={{ width: "100%", minWidth: 0, maxWidth: "100%", color: FUEL.text, fontFamily: BRAND.sans, display: "flex", flexDirection: "column", padding: "2px 0 16px" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "40px 1fr 40px", alignItems: "center" }}>
-        <button onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: `1px solid var(--line-strong)`, boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", display: "grid", placeItems: "center", cursor: "pointer", color: "var(--accent)", flexShrink: 0 }}><Chevron dir="left" /></button>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center" }}>
+        <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
         <div style={{ textAlign: "center" }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 600, letterSpacing: "-0.02em" }}>{cap(meal.name)}</div>
           <div style={{ fontSize: 12, fontWeight: 600, color: FUEL.red }}>{dateLabel}</div>
@@ -170,8 +171,8 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
 
   return (
     <div ref={swipeRef} className="fx-push" style={{ width: "100%", minWidth: 0, maxWidth: "100%", color: FUEL.text, fontFamily: BRAND.sans, display: "flex", flexDirection: "column", padding: "2px 0 16px" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "40px 1fr 40px", alignItems: "center" }}>
-        <button onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: `1px solid var(--line-strong)`, boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", display: "grid", placeItems: "center", cursor: "pointer", color: "var(--accent)", flexShrink: 0 }}><Chevron dir="left" /></button>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center" }}>
+        <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
         <div style={{ textAlign: "center" }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 600, letterSpacing: "-0.02em" }}>{cap(meal.name)}</div>
           <div style={{ fontSize: 12, fontWeight: 600, color: FUEL.red }}>{dateLabel} · {meal.time}</div>

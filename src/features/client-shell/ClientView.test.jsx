@@ -41,12 +41,13 @@ describe("client main tabs have no Back button", () => {
     expect(html.indexOf(">Coaching policies<")).toBeLessThan(html.indexOf(">Log out<"));
   });
 
-  it("sub-screen shows symbol-only Back (previous screen, fallback Me)", () => {
+  it("sub-screen shows labelled Back pill (previous screen, fallback Me)", () => {
     const html = renderToString(
       <ClientView client={client} updateClient={() => {}} back={() => {}} refresh={() => {}} isCoach={false} tab="payments" setTab={() => {}} />,
     );
     expect(html).toContain("data-back-bubble");
     expect(html).toContain('aria-label="Back"');
+    expect(html).toContain(">Back</button>");
     expect(html).not.toContain("Back to");
   });
 });

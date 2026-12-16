@@ -256,8 +256,10 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Warm-up");
     expect(html).toContain("Main");
     // Non-open superset = two small A/B rows, each its own tick.
-    expect(html).toContain("A · Incline Dumbbell Press");
-    expect(html).toContain("B · Incline Bicep Curl");
+    expect(html).toContain("Incline Dumbbell Press");
+    expect(html).not.toContain("A · Incline");
+    expect(html).toContain("Incline Bicep Curl");
+    expect(html).not.toContain("B · Incline");
     expect(html).not.toContain("Incline Dumbbell Press + Incline Bicep Curl");
     // Roadmap: Main labelled once, Superset group inside it, thread.
     expect((html.match(/>Main</g) || []).length).toBe(1);
@@ -278,11 +280,22 @@ describe("train redesign smoke", () => {
     expect(html).toContain("width:36px;height:36px");
     expect(html).not.toContain("yt-play-badge");
     expect(html).toContain("Finisher");
-    expect(html).toContain("Target 3 sets · 8, 8, 8 reps");
+    expect(html).toContain(">Target</span>");
+    expect(html).toContain("3 sets x 8, 8, 8 reps");
+    expect(html).toContain('data-muscle-target-row="true"');
     expect(html).toContain("60kg");
     expect(html).toContain("Next");
     expect(html).toContain("Technique cues");
     expect(html).toContain("›");
+    // HubFit chevrons (Denis 2026-12-16): collapsed rows › with
+    // Expand label, open exercise ⌄ with Collapse label.
+    expect(html).toContain('data-expand-chevron="true"');
+    expect(html).toContain('aria-label="Expand Incline Dumbbell Press"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('data-collapse-chevron="true"');
+    expect(html).toContain('aria-label="Collapse Barbell Bench Press"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('data-chevron="down"');
     // No C1/B1-style code labels in the client logger (2026-12-16);
     // the muscle chip shows instead. Coach keeps the code.
     expect(html).not.toContain(">B1<");
@@ -300,8 +313,9 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("Pause rest");
     expect(html).not.toContain("seconds less rest");
     expect(html).not.toContain("seconds more rest");
-    expect(html).toContain("Coach:");
-    expect(html).toContain("Pause on the chest.");
+    // Coach note bubble removed everywhere client Train (2026-12-16).
+    expect(html).not.toContain("Coach:");
+    expect(html).not.toContain("Pause on the chest.");
     expect(html).toContain("+ Add set");
     expect(html).toContain("History");
     // Denis 2026-12-16: one action row filling the width, Swap |
@@ -373,6 +387,27 @@ describe("train redesign smoke", () => {
     expect(html.indexOf("⇄ Swap")).toBeLessThan(html.indexOf("+ Add set"));
     expect(html.indexOf("+ Add set")).toBeLessThan(html.indexOf("History"));
   });
+  it("set numbers grey unticked, bold ink once ticked (Denis 2026-12-16)", () => {
+    const entry = { id: "e1", name: "Shoulder Press Machine", sets: [
+      { load: "45", reps: "8", duration: "", rpe: "8", done: true },
+      { load: "50", reps: "10", duration: "", rpe: "", done: false },
+      { load: "52", reps: "10", duration: "", rpe: "", done: false },
+    ] };
+    const lastSets = [
+      { load: "45", reps: "8", rpe: "8", done: true },
+      { load: "50", reps: "10", done: true },
+      { load: "45", reps: "6", done: true },
+    ];
+    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={lastSets} best={null} prog={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} onSwap={() => {}} />);
+    // Ticked set 1: bold ink numbers, marked logged.
+    expect((html.match(/data-set-number="logged"/g) || []).length).toBe(3);
+    expect(html).toContain("font-weight:850");
+    // Unticked previous values (set 2 = last session) stay grey 500.
+    expect(html).toContain("font-weight:500");
+    // Edited unticked value (52 vs previous 45) reads normal ink 650.
+    expect(html).toContain("font-weight:650");
+    expect((html.match(/data-set-number="pending"/g) || []).length).toBe(6);
+  });
   it("superset selected exercise has the same Swap | Add set | History row", () => {
     const program = sampleProgram();
     const week = program.weeks[0];
@@ -383,6 +418,8 @@ describe("train redesign smoke", () => {
     const client = { id: "c1", name: "DENIS", trainer_id: null };
     const html = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
     expect(html).toContain("Incline Dumbbell Press");
+    // Open superset step carries its own collapse chevron.
+    expect(html).toContain('aria-label="Collapse superset Incline Dumbbell Press + Incline Bicep Curl"');
     expect(html).toContain('data-exercise-action-row="true"');
     const order = ['data-action="swap"', 'data-action="add-set"', 'data-action="history"'].map((t) => html.indexOf(t));
     expect(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1]))).toBe(true);
@@ -413,7 +450,8 @@ describe("train redesign smoke", () => {
     expect(html).toContain(">Superset<");
     expect(html).toContain("Finisher");
     expect(html).toContain('data-roadmap-thread="true"');
-    expect(html).toContain("A · Incline Dumbbell Press");
+    expect(html).toContain("Incline Dumbbell Press");
+    expect(html).not.toContain("A · Incline");
     expect(html).toContain('aria-label="Barbell Bench Press details"');
     // Same 56px rows, now with muscle pill under the name and the
     // TARGET prescription right (Denis, 2026-12-16). No load shown.
@@ -444,10 +482,10 @@ describe("train redesign smoke", () => {
     expect(html).toContain("position:fixed;left:0;right:0;top:0");
     expect(html).not.toContain("position:sticky;top:0");
     expect(html).toContain('aria-label="Back"');
-    expect(html).not.toContain("‹ Back");
-    // Back is a circular glass chevron, readable over scrolling content.
+    // Back is a labelled liquid-glass pill ("‹ Back"), word visible.
+    expect(html).toContain(">Back</button>");
     expect(html).toContain('data-back-bubble="true"');
-    expect(html).toContain("border-radius:50%");
+    expect(html).toContain("border-radius:999px");
     // Content starts below the fixed header, not underneath it.
     expect(html).toContain("padding:116px 0 132px");
     // Coach keeps the in-flow header under the coach shell header.
@@ -529,12 +567,12 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("50kg kg");
     expect(html).toContain("12, 10, 15 reps");
     expect(html).toContain("Notes");
-    expect(html).toContain("Coach:");
-    expect(html).toContain("Press through the palms.");
+    expect(html).not.toContain("Coach:");
+    expect(html).not.toContain("Press through the palms.");
     expect(html).toContain("Ribs down.");
     expect(html).toContain("Best");
     expect(html).toContain("104kg x 8 reps"); // Best shows real total: 52 per dumbbell x2
-    expect(html).toContain("1 December 2026");
+    expect(html).toContain("1 Dec 2026");
     // Sheet grab/title/close sticks inside the sheet's own scroller.
     expect(html).toContain("position:sticky;top:-10px");
     expect(html).toContain('aria-label="Close"');

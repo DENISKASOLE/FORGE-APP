@@ -34,7 +34,7 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
   const numInput = {
     fontFamily: BRAND.display, width: "100%", minWidth: 0, minHeight: 48,
     background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14,
-    color: TRAIN.ink, fontWeight: 700, fontSize: 19, letterSpacing: "-0.01em",
+    color: TRAIN.muted, fontWeight: 500, fontSize: 19, letterSpacing: "-0.01em",
     textAlign: "center", outline: "none", fontVariantNumeric: "tabular-nums",
     padding: "0 4px", boxSizing: "border-box",
   };
@@ -60,6 +60,16 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
       {displaySets.map((s, si) => {
         const prev = lastSets[si] || {};
         const isCurrent = si === currentIdx;
+        // Denis 2026-12-16 (HubFit): previous/unticked numbers stay
+        // grey; ticking a set makes its numbers bold ink (white in
+        // dark, black in light) so today's logged work is obvious.
+        // Edited-but-unticked values read as normal ink. Unticking
+        // returns the row to grey.
+        const numStyle = (value, prevValue) => s.done
+          ? { color: TRAIN.ink, fontWeight: 850 }
+          : value && String(value) !== String(prevValue || "")
+            ? { color: TRAIN.ink, fontWeight: 650 }
+            : { color: TRAIN.muted, fontWeight: 500 };
         return (
           <div key={si} style={{
             display: "grid", gridTemplateColumns: columns, gap: 6, alignItems: "center",
@@ -67,12 +77,12 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
             background: s.done ? "color-mix(in srgb, var(--accent) 7%, transparent)" : "transparent",
             opacity: !s.done && !isCurrent ? 0.62 : 1,
           }}>
-            <div style={{ fontFamily: BRAND.display, fontWeight: isCurrent ? 700 : 500, fontSize: 14, fontVariantNumeric: "tabular-nums", color: isCurrent ? TRAIN.ink : TRAIN.muted }}>{si + 1}</div>
+            <div style={{ fontFamily: BRAND.display, fontWeight: s.done ? 850 : isCurrent ? 700 : 500, fontSize: 14, fontVariantNumeric: "tabular-nums", color: s.done || isCurrent ? TRAIN.ink : TRAIN.muted }}>{si + 1}</div>
             {fields.map((f) => {
               if (f === "rpe") {
                 return (
                   <div key={f} style={{ position: "relative" }}>
-                    <button onClick={() => setRpePickerFor(rpePickerFor === `${entry.id}:${si}` ? null : `${entry.id}:${si}`)} aria-label={`RPE for set ${si + 1}`} style={{ fontFamily: BRAND.display, width: "100%", minHeight: 48, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, color: s.rpe ? TRAIN.ink : TRAIN.faint, fontWeight: 700, fontSize: 18, textAlign: "center", cursor: "pointer", fontVariantNumeric: "tabular-nums", boxSizing: "border-box" }}>{s.rpe || "—"}</button>
+                    <button data-set-number={s.done ? "logged" : "pending"} onClick={() => setRpePickerFor(rpePickerFor === `${entry.id}:${si}` ? null : `${entry.id}:${si}`)} aria-label={`RPE for set ${si + 1}`} style={{ fontFamily: BRAND.display, width: "100%", minHeight: 48, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, ...(s.rpe ? numStyle(s.rpe, prev.rpe) : { color: TRAIN.faint, fontWeight: 500 }), fontSize: 18, textAlign: "center", cursor: "pointer", fontVariantNumeric: "tabular-nums", boxSizing: "border-box" }}>{s.rpe || "—"}</button>
                     {rpePickerFor === `${entry.id}:${si}` && (
                       <div style={{ position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 20, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 12, padding: 6, display: "flex", gap: 4, boxShadow: "0 12px 30px -14px rgba(0,0,0,.35)" }}>
                         {[6, 7, 8, 9, 10].map((n) => (
@@ -87,10 +97,10 @@ export function SetLogRows({ entry, timed, lastSets, best, prog, rpePickerFor, s
               const totalLabel = f === "weight" ? totalLoadLabel(s.load, entry) : "";
               return (
                 <div key={f} style={{ minWidth: 0 }}>
-                  <input className="set-input" inputMode={FIELD_META[f].inputMode} aria-label={`${f === "weight" ? weightLabel : FIELD_META[f].label(side)} set ${si + 1}`}
+                  <input className="set-input" data-set-number={s.done ? "logged" : "pending"} inputMode={FIELD_META[f].inputMode} aria-label={`${f === "weight" ? weightLabel : FIELD_META[f].label(side)} set ${si + 1}`}
                     placeholder={FIELD_META[f].placeholder(prev)} value={s[setKey] || ""}
                     onChange={(e) => patchSet(entry.id, si, { [setKey]: e.target.value })}
-                    style={{ ...numInput, color: s.done ? TRAIN.muted : TRAIN.ink }} />
+                    style={{ ...numInput, ...numStyle(s[setKey], prev[setKey]) }} />
                   {totalLabel && <div data-total-load="true" style={{ fontFamily: BRAND.sans, fontSize: 10.5, fontWeight: 650, color: TRAIN.deep, textAlign: "center", marginTop: 3, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{totalLabel}</div>}
                 </div>
               );
