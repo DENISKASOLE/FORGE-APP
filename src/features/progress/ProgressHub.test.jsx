@@ -15,13 +15,13 @@ const client = {
 
 describe("progress sticky menu", () => {
   it("menu is sticky glass segmented, four options, one sliding teal bubble", () => {
-    const html = renderToString(<ProgressMenu sub="habits" setSub={() => {}} />);
+    const html = renderToString(<ProgressMenu sub="measurements" setSub={() => {}} />);
     expect(html).toContain('data-progress-menu="true"');
     expect(html).toContain('aria-label="Progress"');
     expect(html).toContain("position:sticky");
     expect(html).toContain("env(safe-area-inset-top, 0px)");
     expect(html).toContain('class="liquid-seg"');
-    for (const label of ["Trends", "Photos", "Check-in", "Habits"]) {
+    for (const label of ["Trends", "Photos", "Measurements", "Check-in"]) {
       expect(html).toContain(`>${label}</button>`);
     }
     expect((html.match(/<button/g) || []).length).toBe(4);
@@ -29,7 +29,12 @@ describe("progress sticky menu", () => {
     // (a --seg-index custom property does not transition).
     expect(html).toContain('data-menu-bubble="true"');
     expect(html).toContain("liquid-seg-bubble liquid-teal");
-    expect(html).toContain("transform:translateX(300%)");
+    expect(html).toContain("transform:translateX(200%)");
+    // Order: Trends, Photos, Measurements, Check-in last. No Habits.
+    expect(html.indexOf(">Trends<")).toBeLessThan(html.indexOf(">Photos<"));
+    expect(html.indexOf(">Photos<")).toBeLessThan(html.indexOf(">Measurements<"));
+    expect(html.indexOf(">Measurements<")).toBeLessThan(html.indexOf(">Check-in<"));
+    expect(html).not.toContain("Habits");
     expect(html).toContain("--seg-count:4");
     expect(html).not.toContain("--seg-index");
     expect(html).toContain('aria-current="page"');
@@ -48,7 +53,8 @@ describe("progress sticky menu", () => {
     expect(html).not.toContain("data-progress-dock");
     // Options appear once (in the sticky menu).
     expect((html.match(/>Trends<\/button>/g) || []).length).toBe(1);
-    expect((html.match(/>Habits<\/button>/g) || []).length).toBe(1);
+    expect((html.match(/>Measurements<\/button>/g) || []).length).toBe(1);
+    expect(html).not.toContain(">Habits<");
     expect((html.match(/>Progress<\/h1>/g) || []).length).toBe(1);
     // Menu sticks below the title bar.
     expect(html).toContain("top:calc(54px + env(safe-area-inset-top, 0px))");

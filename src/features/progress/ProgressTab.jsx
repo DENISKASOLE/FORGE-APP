@@ -10,12 +10,11 @@ import { generateClientSummary, getTrainingInsight } from "../../lib/ai.js";
 import { CheckInsTab } from "../checkin/CheckInsTab.jsx";
 import { TransformPhotos } from "./TransformPhotos.jsx";
 import { BodyCompositionCard } from "./BodyComposition.jsx";
-import { MeasurementsEditor } from "../progress-report/MeasurementsEditor.jsx";
 import { ProgressReportBuilder } from "../progress-report/ProgressReportBuilder.jsx";
-import { HabitsTab } from "./HabitsTab.jsx";
+import { MeasurementsTab } from "./MeasurementsTab.jsx";
+import { Sheet } from "../../components/ui/Sheet.jsx";
 import { HeroCard, KpiRow, SectionCard, ListRow, PaceChart, InsightCard } from "../../components/ui/DesignSystem.jsx";
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
-import { BackButton } from "../../components/ui/BubbleButton.jsx";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { mainTabSubmenuTop } from "../../components/ui/mainTabTitle.js";
 
@@ -260,7 +259,6 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
   const isMobile = useIsMobile(520);
   const [showProgressReport, setShowProgressReport] = useState(false);
   const [showMeasurements, setShowMeasurements] = useState(false);
-  const [showHabits, setShowHabits] = useState(false);
   const logs = client.trainingLogs;
   const volumeTrend = weeklyVolumeTrend(logs, 4);
   const pbs = recentPBsAcrossHistory(logs, 5);
@@ -274,15 +272,6 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
   const weightChange = weightPts.length >= 2 ? Math.round((weightPts[weightPts.length - 1].value - weightPts[0].value) * 10) / 10 : null;
   const strength = computePerformanceMetrics(logs).filter((m) => m.best);
 
-  // Coach "Habits" (Nov 2026): the client's steps / sleep / water, opened
-  // from the button next to Measurements and Progress Report.
-  if (isCoach && showHabits) {
-    return <div style={{ display: "grid", gap: 12 }}>
-      <div><BackButton onClick={() => setShowHabits(false)} /></div>
-      <HabitsTab client={client} updateClient={updateClient} isCoach />
-    </div>;
-  }
-
   return <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: "100%", overflowX: "clip" }}>
     {!hideTitle && !isCoach && <MainTabTitle title="Progress" />}
     {!hideTitle && isCoach && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
@@ -294,7 +283,6 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
         <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
           <Button variant="ghost" onClick={() => setShowMeasurements(true)} style={{ flexShrink: 0 }}>Measurements</Button>
           <Button variant="dark" onClick={() => setShowProgressReport(true)} style={{ flexShrink: 0 }}>Progress Report</Button>
-          <Button onClick={() => { setShowHabits(true); window.scrollTo(0, 0); }} style={{ flexShrink: 0 }}>Habits</Button>
         </div>
       )}
     </div>}
@@ -391,18 +379,18 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
     {isCoach && <AITrainingInsightCard client={client} />}
 
     {showProgressReport && <ProgressReportBuilder client={client} updateClient={updateClient} onClose={() => setShowProgressReport(false)} />}
-    {showMeasurements && <MeasurementsEditor client={client} updateClient={updateClient} onClose={() => setShowMeasurements(false)} />}
+    {showMeasurements && <Sheet title={`Measurements · ${client.name}`} onClose={() => setShowMeasurements(false)}><MeasurementsTab client={client} updateClient={updateClient} isCoach /></Sheet>}
   </div>;
 }
 
-const PROGRESS_TABS = [["trends", "Trends"], ["photos", "Photos"], ["checkins", "Check-in"], ["habits", "Habits"]];
+const PROGRESS_TABS = [["trends", "Trends"], ["photos", "Photos"], ["measurements", "Measurements"], ["checkins", "Check-in"]];
 
 // Progress options back at the TOP as a sticky glass segmented menu
 // (Denis, 2026-12-16): the bottom dock replacing the main nav was
 // annoying, and the old top pills scrolled away so people never saw
 // them. The menu sticks under the safe area and never scrolls off;
 // the main bottom bar stays persistent below. One teal bubble slides
-// between Trends/Photos/Check-in/Habits (inline transform - a
+// between Trends/Photos/Measurements/Check-in (inline transform - a
 // --seg-index custom property does not transition).
 export function ProgressMenu({ sub, setSub }) {
   const activeIndex = Math.max(0, PROGRESS_TABS.findIndex(([k]) => k === sub));
@@ -414,7 +402,7 @@ export function ProgressMenu({ sub, setSub }) {
           const active = sub === k;
           return (
             <button key={k} type="button" role="tab" aria-selected={active} onClick={() => setSub(k)} aria-current={active ? "page" : undefined}
-              style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, border: "none", borderRadius: 999, cursor: "pointer", padding: "0 2px", fontFamily: BRAND.sans, fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "transparent", color: active ? "#FFFFFF" : BRAND.muted, transition: "color .2s ease" }}>
+              style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, border: "none", borderRadius: 999, cursor: "pointer", padding: "0 2px", fontFamily: BRAND.sans, fontSize: k === "measurements" ? 9.5 : 11, fontWeight: 700, letterSpacing: k === "measurements" ? "0.02em" : "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "transparent", color: active ? "#FFFFFF" : BRAND.muted, transition: "color .2s ease" }}>
               {l}
             </button>
           );
@@ -425,7 +413,8 @@ export function ProgressMenu({ sub, setSub }) {
 }
 
 export function ProgressHub({ client, updateClient, isCoach, initialSub = "trends" }) {
-  const [sub, setSub] = useState(initialSub);
+  // Habits was replaced by Measurements (2026-12-16); old deep links land there.
+  const [sub, setSub] = useState(initialSub === "habits" ? "measurements" : initialSub);
   // Coach keeps the old top pills (ProgressHub is a client screen in
   // practice; coach reaches Progress through the client tab bar).
   if (isCoach) {
@@ -434,7 +423,7 @@ export function ProgressHub({ client, updateClient, isCoach, initialSub = "trend
       {sub === "trends" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
       {sub === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
       {sub === "checkins" && <CheckInsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
-      {sub === "habits" && <HabitsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+      {sub === "measurements" && <MeasurementsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     </div>;
   }
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -447,6 +436,6 @@ export function ProgressHub({ client, updateClient, isCoach, initialSub = "trend
     {sub === "trends" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} hideTitle />}
     {sub === "photos" && <TransformPhotos client={client} updateClient={updateClient} isCoach={isCoach} />}
     {sub === "checkins" && <CheckInsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
-    {sub === "habits" && <HabitsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+    {sub === "measurements" && <MeasurementsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
   </div>;
 }
