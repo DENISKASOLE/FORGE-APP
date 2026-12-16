@@ -1311,7 +1311,9 @@ export function trainRingState(day, todayISO) {
 const DAY_PILLS = {
   next: { label: "NEXT ›", bg: TRAIN.deep, fg: TRAIN.deepInk },
   resume: { label: "Resume", bg: "color-mix(in srgb, var(--accent) 14%, var(--card))", fg: TRAIN.deep },
-  missed: { label: "Missed", bg: "var(--red-bg)", fg: "var(--red)" },
+  // Missed is a strong red fill with white text (Denis, 2026-12-16),
+  // not the soft pink tint. Darkened mix keeps white readable in dark.
+  missed: { label: "Missed", bg: "color-mix(in srgb, var(--red) 85%, black)", fg: "#fff" },
   soon: { label: "Coming up", bg: TRAIN.chip, fg: TRAIN.muted },
   done: { label: "✓ Done", bg: "var(--green-bg)", fg: "var(--green)" },
   rest: { label: "Rest", bg: TRAIN.chip, fg: TRAIN.faint },
@@ -1448,12 +1450,22 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
   // carry-over Resume/Missed/Done from earlier weeks.
   const viewedWeekContainsToday = weekDaysList.some((d) => d.dateISO === todayISO);
   const trainingAll = days.filter((d) => !d.isRest);
-  const inScope = (d) => d.weekNum === week.weekNum;
   const todayRowDay = viewedWeekContainsToday ? todayDay : null;
-  const comingUpDays = trainingAll.filter((d) => d.weekNum === week.weekNum && d.dateISO > todayISO && d.state !== "completed");
-  const resumeDays = trainingAll.filter((d) => inScope(d) && d.dateISO < todayISO && (d.session?.status === "in_progress" || d.state === "in_progress"));
-  const missedDays = trainingAll.filter((d) => inScope(d) && d.dateISO < todayISO && d.state === "missed" && d.session?.status !== "in_progress");
-  const doneDays = trainingAll.filter((d) => inScope(d) && d.dateISO < todayISO && d.state === "completed").reverse();
+  // Denis's section order, always: Today top, then Coming up, then
+  // Resume below Coming up, then Missed all the way down, Done last
+  // (today's done session stays in Today). The sections partition the
+  // viewed week's training days: every designed session appears in
+  // exactly one section. Previously a future session already marked
+  // completed was excluded from Coming up while Done only accepted
+  // past days, so it vanished from the list entirely (Fri 18 missing
+  // under a done Wednesday, 2026-12-16).
+  const isDoneDay = (d) => d.state === "completed" || d.session?.status === "completed";
+  const isStartedDay = (d) => !isDoneDay(d) && (d.session?.status === "in_progress" || d.state === "in_progress");
+  const otherTrainingDays = weekDaysList.filter((d) => !d.isRest && d !== todayRowDay);
+  const comingUpDays = otherTrainingDays.filter((d) => d.dateISO > todayISO && !isDoneDay(d) && !isStartedDay(d));
+  const resumeDays = otherTrainingDays.filter((d) => isStartedDay(d));
+  const missedDays = otherTrainingDays.filter((d) => d.dateISO < todayISO && !isDoneDay(d) && !isStartedDay(d));
+  const doneDays = otherTrainingDays.filter((d) => isDoneDay(d)).reverse();
   const nextSessionDay = todayDay?.isRest
     ? trainingAll.find((d) => d.dateISO > todayISO) || null
     : null;

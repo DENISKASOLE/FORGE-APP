@@ -84,7 +84,9 @@ describe("train redesign smoke", () => {
     expect(html).toContain('data-status="resume"');
     expect(html).toContain("3 of 9 exercises done");
     expect(html).toContain('data-status="missed"');
-    expect(html).toContain("background:var(--red-bg)");
+    // Missed pill: strong red fill, white text, not soft pink.
+    expect(html).toContain("background:color-mix(in srgb, var(--red) 85%, black)");
+    expect(html).not.toContain("background:var(--red-bg)");
     expect(html).toContain('data-status="done"');
     expect(html).toContain("✓ Done");
     // Denis: no week text on the today row, no hero, no exercises here.
@@ -116,6 +118,47 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain(">OLD MISSED<");
     expect(html).not.toContain(">OLD DONE<");
     expect((html.match(/data-status="resume"/g) || []).length).toBe(1);
+  });
+  it("keeps Denis's section order and shows Friday Coming up when today is done", () => {
+    // Denis, 2026-12-16: TODAY top, then COMING UP, then RESUME below
+    // Coming up, then MISSED all the way down. Screenshot case: Wed
+    // Pull done in Today, Mon/Tue Resume, Fri session must still show
+    // in Coming up instead of vanishing.
+    const program = sampleProgram();
+    const days = [
+      manualDay({ offset: -3, name: "MISSED SESSION", state: "missed", exercises: 6 }),
+      manualDay({ offset: -2, name: "PUSH STRENGTH", state: "in_progress", exercises: 9, session: doneSession(0, 9) }),
+      manualDay({ offset: -1, name: "FUNCTIONAL", state: "in_progress", exercises: 8, session: doneSession(5, 8) }),
+      manualDay({ offset: 0, name: "PULL STRENGTH", state: "completed", exercises: 7, session: { status: "completed", entries: [] } }),
+      manualDay({ offset: 2, name: "LOWER STRENGTH", state: "scheduled", exercises: 7 }),
+    ];
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode />);
+    const order = ["Today", "Coming up", "Resume", "Missed"].map((t) => html.indexOf(`>${t}<`));
+    expect(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1]))).toBe(true);
+    // Today done stays in Today; Friday is in Coming up, above Resume.
+    expect(html.indexOf(">PULL STRENGTH<")).toBeGreaterThan(order[0]);
+    expect(html.indexOf(">PULL STRENGTH<")).toBeLessThan(order[1]);
+    expect(html.indexOf(">LOWER STRENGTH<")).toBeGreaterThan(order[1]);
+    expect(html.indexOf(">LOWER STRENGTH<")).toBeLessThan(order[2]);
+    expect(html).toContain('data-status="soon"');
+    // Every designed session appears exactly once as a row.
+    for (const name of ["MISSED SESSION", "PUSH STRENGTH", "FUNCTIONAL", "PULL STRENGTH", "LOWER STRENGTH"]) {
+      expect(html.split(`>${name}<`).length - 1).toBe(1);
+    }
+  });
+  it("never drops a future session already marked completed", () => {
+    // Root cause of the missing Friday: Coming up excluded completed
+    // days while Done only accepted past days, so a future completed
+    // session appeared in no section at all.
+    const program = sampleProgram();
+    const days = [
+      manualDay({ offset: 0, name: "PULL STRENGTH", state: "completed", exercises: 7, session: { status: "completed", entries: [] } }),
+      manualDay({ offset: 2, name: "LOWER STRENGTH", state: "completed", exercises: 7, session: { status: "completed", entries: [] } }),
+    ];
+    const html = renderToString(<ProgramWeekView program={program} days={days} weekNum={1} setWeekNum={() => {}} onOpen={() => {}} clientMode />);
+    expect(html.split(">LOWER STRENGTH<").length - 1).toBe(1);
+    expect(html.indexOf(">Done<")).toBeGreaterThan(-1);
+    expect(html.indexOf(">LOWER STRENGTH<")).toBeGreaterThan(html.indexOf(">Done<"));
   });
   it("day row is one tappable button; tapping opens the day", () => {
     const day = manualDay({ offset: 0, name: "FUNCTIONAL", state: "today", exercises: 8 });
