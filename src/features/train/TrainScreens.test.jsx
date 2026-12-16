@@ -256,8 +256,10 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Warm-up");
     expect(html).toContain("Main");
     // Non-open superset = two small A/B rows, each its own tick.
-    expect(html).toContain("A · Incline Dumbbell Press");
-    expect(html).toContain("B · Incline Bicep Curl");
+    expect(html).toContain("Incline Dumbbell Press");
+    expect(html).not.toContain("A · Incline");
+    expect(html).toContain("Incline Bicep Curl");
+    expect(html).not.toContain("B · Incline");
     expect(html).not.toContain("Incline Dumbbell Press + Incline Bicep Curl");
     // Roadmap: Main labelled once, Superset group inside it, thread.
     expect((html.match(/>Main</g) || []).length).toBe(1);
@@ -278,7 +280,9 @@ describe("train redesign smoke", () => {
     expect(html).toContain("width:36px;height:36px");
     expect(html).not.toContain("yt-play-badge");
     expect(html).toContain("Finisher");
-    expect(html).toContain("Target 3 sets · 8, 8, 8 reps");
+    expect(html).toContain(">Target</span>");
+    expect(html).toContain("3 sets x 8, 8, 8 reps");
+    expect(html).toContain('data-muscle-target-row="true"');
     expect(html).toContain("60kg");
     expect(html).toContain("Next");
     expect(html).toContain("Technique cues");
@@ -300,8 +304,9 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("Pause rest");
     expect(html).not.toContain("seconds less rest");
     expect(html).not.toContain("seconds more rest");
-    expect(html).toContain("Coach:");
-    expect(html).toContain("Pause on the chest.");
+    // Coach note bubble removed everywhere client Train (2026-12-16).
+    expect(html).not.toContain("Coach:");
+    expect(html).not.toContain("Pause on the chest.");
     expect(html).toContain("+ Add set");
     expect(html).toContain("History");
     // Denis 2026-12-16: one action row filling the width, Swap |
@@ -413,7 +418,8 @@ describe("train redesign smoke", () => {
     expect(html).toContain(">Superset<");
     expect(html).toContain("Finisher");
     expect(html).toContain('data-roadmap-thread="true"');
-    expect(html).toContain("A · Incline Dumbbell Press");
+    expect(html).toContain("Incline Dumbbell Press");
+    expect(html).not.toContain("A · Incline");
     expect(html).toContain('aria-label="Barbell Bench Press details"');
     // Same 56px rows, now with muscle pill under the name and the
     // TARGET prescription right (Denis, 2026-12-16). No load shown.
@@ -529,12 +535,12 @@ describe("train redesign smoke", () => {
     expect(html).not.toContain("50kg kg");
     expect(html).toContain("12, 10, 15 reps");
     expect(html).toContain("Notes");
-    expect(html).toContain("Coach:");
-    expect(html).toContain("Press through the palms.");
+    expect(html).not.toContain("Coach:");
+    expect(html).not.toContain("Press through the palms.");
     expect(html).toContain("Ribs down.");
     expect(html).toContain("Best");
     expect(html).toContain("104kg x 8 reps"); // Best shows real total: 52 per dumbbell x2
-    expect(html).toContain("1 December 2026");
+    expect(html).toContain("1 Dec 2026");
     // Sheet grab/title/close sticks inside the sheet's own scroller.
     expect(html).toContain("position:sticky;top:-10px");
     expect(html).toContain('aria-label="Close"');

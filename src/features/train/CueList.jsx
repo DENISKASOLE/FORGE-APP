@@ -2,16 +2,16 @@ import { useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { TRAIN, trainChip } from "./trainTheme.js";
 
-// Coach note + technique cues while logging, at Fuel quality: the coach
-// cue is one elegant sand line (Denis's voice, always visible), and the
-// numbered technique cues collapse behind a small pill instead of
+// Technique cues while logging: the old "Coach: ..." note bubble is
+// gone everywhere in client Train (Denis, 2026-12-16) - technique cues
+// deliver the same message. The numbered cues collapse behind a pill instead of
 // cluttering the card. The pill carries a › so it reads as tappable,
 // and Best sits on the same row at the right (Denis, 2026-12-16) to
 // squeeze vertical space. The detail sheet passes expanded.
-export function CueList({ note, cues = [], expanded = false, rightSlot = null }) {
+export function CueList({ cues = [], expanded = false, rightSlot = null }) {
   const [open, setOpen] = useState(false);
   const list = (cues || []).filter(Boolean);
-  if (!note && !list.length && !rightSlot) return null;
+  if (!list.length && !rightSlot) return null;
   const cueRows = (
     <div style={{ display: "grid", gap: 0, marginTop: expanded ? 0 : 8 }}>
       {list.map((c, i) => (
@@ -24,14 +24,6 @@ export function CueList({ note, cues = [], expanded = false, rightSlot = null })
   );
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      {note && (
-        <div style={{ display: "flex", gap: 9, alignItems: "flex-start", background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 16, padding: "10px 12px" }}>
-          <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: "50%", background: TRAIN.deep, color: TRAIN.deepInk, display: "grid", placeItems: "center", fontSize: 10.5, fontWeight: 800, flexShrink: 0, marginTop: 1 }}>D</span>
-          <span style={{ fontFamily: BRAND.sans, fontSize: 14, lineHeight: 1.5, color: TRAIN.ink }}>
-            <span style={{ color: TRAIN.muted, fontWeight: 650 }}>Coach: </span>{note}
-          </span>
-        </div>
-      )}
       {list.length > 0 && expanded ? cueRows : (list.length > 0 || rightSlot) && (
         <div>
           <div data-cues-best-row="true" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>

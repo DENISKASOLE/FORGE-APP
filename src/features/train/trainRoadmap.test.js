@@ -139,7 +139,7 @@ describe("preview target + logger target line (Denis, 2026-12-16)", () => {
     expect(previewTarget({ sets: [] })).toBe("");
   });
   it("logger target line", () => {
-    expect(targetLine({ name: "Calf Raise", sets: [{ targetReps: "12" }, { targetReps: "12" }, { targetReps: "12" }] })).toBe("Target 3 sets · 12, 12, 12 reps");
+    expect(targetLine({ name: "Calf Raise", sets: [{ targetReps: "12" }, { targetReps: "12" }, { targetReps: "12" }] })).toBe("Target 3 sets x 12, 12, 12 reps");
     expect(targetLine({ name: "Deadbug", sets: [{}, {}, {}] })).toBe("Target 3 sets");
     expect(targetLine({}, 3)).toBe("Target 3 sets");
   });

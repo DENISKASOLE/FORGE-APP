@@ -67,11 +67,34 @@ export function NextPill({ label = "Next" }) {
 // Card header shared by home, logger, superset, day detail and finish:
 // image left at Fuel plate size, title + NEXT pill, coloured meta,
 // sand chips, state mark / menu on the right.
+// Target line colours (Denis, 2026-12-16): only the word "Target"
+// keeps the blue; "3 sets x 10, 10, 10 reps" is grey.
+export function TargetLineText({ text }) {
+  if (!text) return null;
+  if (!text.startsWith("Target")) return <span style={{ color: TRAIN.muted }}>{text}</span>;
+  return (<><span style={{ color: TRAIN.blue }}>Target</span><span style={{ color: TRAIN.muted }}>{text.slice("Target".length)}</span></>);
+}
+
+// Muscle pill left, Target right, same row (Denis, 2026-12-16), like
+// Technique cues / Best. Wraps under on narrow screens, never overlaps.
+export function MuscleTargetRow({ muscle = null, target = "", extras = "", rightSlot = null }) {
+  if (!muscle && !target && !rightSlot) return null;
+  return (
+    <div data-muscle-target-row="true" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "6px 10px", minWidth: 0, marginTop: 8 }}>
+      {muscle ? <span data-muscle-pill="true" style={{ ...trainChip, whiteSpace: "nowrap", flexShrink: 0 }}>{muscle}</span> : <span />}
+      <span data-target-line="true" style={{ marginLeft: "auto", textAlign: "right", fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, fontVariantNumeric: "tabular-nums", minWidth: 0, overflowWrap: "break-word" }}>
+        <TargetLineText text={target} />{extras ? <span style={{ color: TRAIN.muted }}>{extras}</span> : null}
+      </span>
+      {rightSlot}
+    </div>
+  );
+}
+
 export function ExerciseCardHeader({
   name, ex = {}, muscleGroup, thumb, state = null, next = false, nextLabel = "Next",
   chips = [], metaFallback = "", metaText = null, onVisualTap = null, right = null, visualSize = 80,
   visualWidth = null, visualHeight = null,
-  titleSize = 17, dimTitle = false, priority = false,
+  titleSize = 17, dimTitle = false, priority = false, hideMeta = false,
 }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
@@ -81,7 +104,7 @@ export function ExerciseCardHeader({
           <span style={{ fontFamily: BRAND.sans, fontSize: titleSize, fontWeight: 650, letterSpacing: "-0.01em", lineHeight: 1.22, color: dimTitle ? TRAIN.muted : TRAIN.ink, minWidth: 0 }}>{name}</span>
           {next && <NextPill label={nextLabel} />}
         </div>
-        {metaText
+        {hideMeta ? null : metaText
           ? <div data-target-line="true" style={{ fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: 600, color: TRAIN.blue, marginTop: 2, lineHeight: 1.4, fontVariantNumeric: "tabular-nums" }}>{metaText}</div>
           : <PrescriptionMeta ex={ex} fallback={metaFallback} />}
         <ChipRow chips={chips} />
@@ -114,13 +137,13 @@ export function LoggedLayers({ rows = [] }) {
 // TARGET prescription on the right, same row size. Logger adds one
 // small grey meta line under the name instead. Done greys the name
 // and shows ONE plain tick on the right, clear of the target.
-export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, letter = null, meta = "", muscle = null, target = null, onTap, ariaLabel = null }) {
+export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, meta = "", muscle = null, target = null, onTap, ariaLabel = null }) {
   return (
     <button type="button" data-small-exercise-row="true" onClick={onTap} aria-label={ariaLabel || `Open ${name}`}
       style={{ ...trainCard, position: "relative", width: "100%", height: 56, minHeight: 56, textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans, borderRadius: 16, padding: "6px 12px", display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box" }}>
       <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={36} radius={10} hidePlayBadge />
       <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 2 }}>
-        <span style={{ fontWeight: 600, fontSize: 15, lineHeight: 1.2, color: done ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{letter ? `${letter} · ${name}` : name}</span>
+        <span style={{ fontWeight: 600, fontSize: 15, lineHeight: 1.2, color: done ? TRAIN.muted : TRAIN.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
         {meta && <span data-small-row-meta="true" style={{ fontWeight: 500, fontSize: 12, lineHeight: 1.3, color: TRAIN.muted, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta}</span>}
         {muscle && !meta && (
           <span data-muscle-pill="true" style={{ justifySelf: "start", fontSize: 10, fontWeight: 600, lineHeight: 1.3, color: TRAIN.muted, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 999, padding: "1px 7px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", boxSizing: "border-box" }}>{muscle}</span>
@@ -128,8 +151,8 @@ export function SmallExerciseRow({ name, thumb, muscleGroup, done = false, lette
       </span>
       {target && (
         <span data-preview-target="true" style={{ flexShrink: 0, textAlign: "right", display: "grid", gap: 0 }}>
-          <span style={{ fontSize: 8.5, fontWeight: 800, letterSpacing: ".1em", color: TRAIN.faint }}>TARGET</span>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: TRAIN.blue, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{target}</span>
+          <span style={{ fontSize: 8.5, fontWeight: 800, letterSpacing: ".1em", color: TRAIN.blue }}>TARGET</span>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: TRAIN.muted, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{target}</span>
         </span>
       )}
       {done && <span aria-label="Done" style={{ color: TRAIN.deep, fontWeight: 900, fontSize: 14, flexShrink: 0 }}>✓</span>}

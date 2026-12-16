@@ -5,7 +5,7 @@ import { isTimedExercise } from "../../lib/browser.js";
 import { resolveExerciseThumb } from "../../lib/exerciseVideos.js";
 import { lastSessionSetsFor, bestSetFor, suggestProgression, suggestPlateauBump, fmtLoggedSetTotal, fmtHistoryDate } from "../../lib/trainingLogs.js";
 import { entryDone, targetLine } from "./trainRoadmap.js";
-import { ChipRow, NextPill } from "./trainCards.jsx";
+import { ChipRow, NextPill, MuscleTargetRow } from "./trainCards.jsx";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { getExerciseMeta } from "../../lib/exerciseMeta.js";
 import { SetLogRows } from "./SetLogRows.jsx";
@@ -14,7 +14,6 @@ import { sideUnit } from "../../lib/unilateral.js";
 import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
 import { TRAIN } from "./trainTheme.js";
 
-const GROUP_LETTERS = "ABCDEFGH";
 
 // A superset step: 2+ exercises sharing a block, logged by alternating
 // between them. Each exercise keeps its own entry/sets exactly like a normal
@@ -38,7 +37,6 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
   const exMeta = getExerciseMeta(effectiveName, { dbMetaByName: taxonomyMap, customItems: customExercises });
   const aiProg = useProgressionSuggestion(effectiveName, prog, exMeta, lastSets, timed);
   const displayProg = aiProg ? { ...prog, ai: aiProg } : prog;
-  const letters = group.map((_, i) => GROUP_LETTERS[i] || String(i + 1));
   const subbing = subFor === entry.id;
 
   function selectTab(i) { setActiveIdx(i); setJustCompleted(false); setSubFor(null); }
@@ -57,7 +55,8 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
     }
   }
 
-  const nextLabel = letters[(active + 1) % group.length];
+  const nextEntry = group[(active + 1) % group.length];
+  const nextLabel = nextEntry?.substitutedName || nextEntry?.name || "";
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -70,7 +69,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
           const doneCount = en.sets.filter((x) => x.done).length;
           const allDone = entryDone(en);
           return (
-            <button key={en.id} onClick={() => selectTab(i)} aria-pressed={enActive} aria-label={`${letters[i]} ${enName}, ${doneCount} of ${en.sets.length} sets done`}
+            <button key={en.id} onClick={() => selectTab(i)} aria-pressed={enActive} aria-label={`${enName}, ${doneCount} of ${en.sets.length} sets done`}
               style={{
                 display: "flex", flexDirection: "column", minWidth: 0, height: "100%", textAlign: "left", cursor: "pointer",
                 background: enActive ? "color-mix(in srgb, var(--accent) 8%, var(--card))" : TRAIN.chip,
@@ -82,7 +81,6 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
               <ExerciseVisual name={enName} thumb={enThumb} fill fillAspect="21 / 9" radius="18px 18px 0 0" priority={enActive} />
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", padding: "9px 11px 10px" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                  <span style={{ color: enActive ? TRAIN.deep : TRAIN.faint, fontWeight: 800, fontSize: 12.5 }}>{letters[i]}</span>
                   {enActive && !allDone && <NextPill />}
                   {allDone && <span style={{ color: TRAIN.deep, fontWeight: 800, fontSize: 14 }}>✓</span>}
                 </span>
@@ -103,20 +101,14 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
           No third repeated header for the picked exercise; straight to
           its prescription, chips, cues and sets like other exercises. */}
       <div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          <div data-target-line="true" style={{ flex: 1, minWidth: 0, fontFamily: BRAND.sans, fontSize: 14, fontWeight: 600, color: TRAIN.blue, fontVariantNumeric: "tabular-nums" }}>
-            {targetLine({ ...ex, name: effectiveName }, entry.sets.length)}
-          </div>
-          {renderMenu ? renderMenu(entry) : null}
-        </div>
+        <MuscleTargetRow muscle={exMeta?.muscleGroup} target={targetLine({ ...ex, name: effectiveName }, entry.sets.length)} rightSlot={renderMenu ? renderMenu(entry) : null} />
         <ChipRow chips={[
-          exMeta?.muscleGroup,
           ex.tempo ? `Tempo ${ex.tempo}` : null,
           entry.substitutedName ? `Swapped for ${entry.name}` : null,
         ]} />
       </div>
 
-      <CueList note={ex.note} cues={exMeta?.cues} rightSlot={best ? (
+      <CueList cues={exMeta?.cues} rightSlot={best ? (
         <span style={{ fontFamily: BRAND.sans, fontSize: 12.5, color: TRAIN.muted, whiteSpace: "nowrap", flexShrink: 0 }}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSetTotal(best.set, timed, best.entry || entry)}</b>{best.date ? ` · ${fmtHistoryDate(best.date, { short: true })}` : ""}</span>
       ) : null} />
 

@@ -33,7 +33,7 @@ export function previewTarget(ex = {}) {
   if (reps.some(Boolean)) return `${sets.length} × ${reps.map((r) => r || "?").join(", ")}`;
   return `${sets.length} set${sets.length === 1 ? "" : "s"}`;
 }
-// Logger target line (Denis, 2026-12-16): "Target 3 sets · 12, 12, 12
+// Logger target line (Denis, 2026-12-16): "Target 3 sets x 12, 12, 12
 // reps". Falls back to the entry's set count for ad-hoc exercises.
 export function targetLine(ex = {}, fallbackSets = 0) {
   const sets = ex.sets?.length ? ex.sets : Array.from({ length: fallbackSets }, () => ({}));
@@ -43,7 +43,7 @@ export function targetLine(ex = {}, fallbackSets = 0) {
   const reps = sets.map((s) => String(s.targetReps || "").trim());
   if (!reps.some(Boolean)) return head;
   const list = reps.map((r) => r || "?").join(", ");
-  return timed || reps.some((r) => /[a-z]/i.test(r)) ? `${head} · ${list}` : `${head} · ${list} reps`;
+  return timed || reps.some((r) => /[a-z]/i.test(r)) ? `${head} x ${list}` : `${head} x ${list} reps`;
 }
 
 // Coloured prescription metrics for the Fuel-style meta line:

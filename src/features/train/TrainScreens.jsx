@@ -52,7 +52,7 @@ import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
 import { useProgressionSuggestion } from "./useProgressionSuggestion.js";
 import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, trainLabel } from "./trainTheme.js";
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
-import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill } from "./trainCards.jsx";
+import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill, MuscleTargetRow } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
 import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 import { WEIGHT_MODES, BAR_OPTIONS, weightModeFor, barKgFor, totalLoadKg, fmtKg, weightModeHint } from "../../lib/loadType.js";
@@ -362,7 +362,7 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
               <Button variant="dark" onClick={() => addSet(ei)} style={{ padding: "6px 12px", fontSize: 12 }}>+ Set</Button>
             </div>
             {open && <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 8, marginTop: 8 }}>
-              <label><div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, marginBottom: 3 }}>Coach note (client sees this)</div><input value={ex.note || ""} onChange={(e) => patchEx(ei, { note: e.target.value })} placeholder="Cue, setup, intent..." style={inputStyle()} /></label>
+              <label><div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, marginBottom: 3 }}>Coach note</div><input value={ex.note || ""} onChange={(e) => patchEx(ei, { note: e.target.value })} placeholder="Cue, setup, intent..." style={inputStyle()} /></label>
               <label><div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, marginBottom: 3 }}>Video link</div><input value={ex.videoUrl || ""} onChange={(e) => patchEx(ei, { videoUrl: e.target.value })} placeholder="https://..." style={inputStyle()} />
                 {getVideoThumb(ex.videoUrl) && (() => { const t = getVideoThumb(ex.videoUrl); return <button onClick={() => setPlayingVideo({ videoId: t.videoId, title: ex.name })} style={{ padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-block", position: "relative", marginTop: 8 }}><img src={t.thumb} alt="Exercise video" style={{ width: 140, height: 79, objectFit: "cover", borderRadius: BRAND.radiusControl, border: `${BRAND.hairline} solid ${BRAND.line}` }} /><div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><PlayBadge width={24} /></div></button>; })()}
               </label>
@@ -1082,7 +1082,8 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   });
 
   // Small row(s) for a non-open step. A superset is two small rows,
-  // A and B, each with its own tick; tapping either opens the pair.
+  // Each superset exercise, own tick; tapping either opens the pair.
+  // No A/B letters client-facing (Denis, 2026-12-16).
   function collapsedLine(step, i) {
     if (step.type === "superset") {
       return (
@@ -1091,7 +1092,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             const name = entry.substitutedName || entry.name;
             const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
             return (
-              <SmallExerciseRow key={entry.id} name={name} letter={String.fromCharCode(65 + ei)}
+              <SmallExerciseRow key={entry.id} name={name}
                 meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
                 thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup} done={entryDone(entry)}
                 onTap={() => setOpenIdx(i)} />
@@ -1145,19 +1146,17 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             // C1/C2/A1 codes are coach-only (Denis, 2026-12-16):
             // clients see the muscle, never the code.
             isCoach ? entry.tag || null : null,
-            exMeta?.muscleGroup,
             ex.tempo ? `Tempo ${ex.tempo}` : null,
             week?.targetRpe ? `Target RPE ${week.targetRpe}` : null,
             entry.substitutedName ? `Swapped for ${entry.name}` : null,
           ]}
-          metaText={[targetLine({ ...ex, name }, entry.sets.length),
-            ex.sets?.some((x) => x.targetLoad) ? fmtLoad([...new Set(ex.sets.map((x) => x.targetLoad).filter(Boolean))][0], ex.loadType) : null,
-            ex.rest ? `rest ${ex.rest}` : null].filter(Boolean).join(" · ")}
+          hideMeta
           onVisualTap={() => setSheetEntryId(entry.id)}
           right={renderMenu(entry)}
         />
+        <MuscleTargetRow muscle={exMeta?.muscleGroup} target={targetLine({ ...ex, name }, entry.sets.length)} extras={[ex.sets?.some((x) => x.targetLoad) ? fmtLoad([...new Set(ex.sets.map((x) => x.targetLoad).filter(Boolean))][0], ex.loadType) : null, ex.rest ? `rest ${ex.rest}` : null].filter(Boolean).map((x) => ` · ${x}`).join("")} />
         <div style={{ marginTop: 8 }}>
-          <CueList note={ex.note} cues={exMeta?.cues} rightSlot={best ? (
+          <CueList cues={exMeta?.cues} rightSlot={best ? (
             <span style={{ fontSize: 12.5, color: TRAIN.muted, whiteSpace: "nowrap", flexShrink: 0 }}>Best <b style={{ color: TRAIN.deep }}>{fmtLoggedSetTotal(best.set, timed, best.entry || entry)}</b>{best.date ? ` · ${fmtHistoryDate(best.date, { short: true })}` : ""}</span>
           ) : null} />
         </div>
@@ -1304,7 +1303,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                   {addQueue.map((n, i) => (
                     <button key={n} onClick={() => setAddQueue(addQueue.filter((x) => x !== n))} aria-label={`Remove ${n} from superset`}
                       style={{ background: "color-mix(in srgb, var(--accent) 12%, var(--card))", color: TRAIN.ink, border: `1px solid ${TRAIN.deep}`, borderRadius: 999, padding: "8px 13px", minHeight: 40, fontWeight: 650, cursor: "pointer", fontSize: 13.5, fontFamily: BRAND.sans }}>
-                      {String.fromCharCode(65 + i)} · {n} ×
+                      {n} ×
                     </button>
                   ))}
                 </div>
@@ -1353,8 +1352,8 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
               </button>
             )}
             <div style={{ marginTop: 14 }}>
-              <CueList note={ex.note} cues={exMeta?.cues} expanded />
-              {!ex.note && !(exMeta?.cues || []).length && <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>No coach notes for this exercise yet.</div>}
+              <CueList cues={exMeta?.cues} expanded />
+              {!(exMeta?.cues || []).length && <div style={{ color: TRAIN.muted, fontSize: 13.5 }}>No technique cues for this exercise yet.</div>}
             </div>
             <div style={{ marginTop: 16 }}>
               <TrainGhost onClick={() => setSheetEntryId(null)}>Close</TrainGhost>
@@ -1798,9 +1797,6 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
       {session.notes && (
         <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TRAIN.ink }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>{client.name}: </span>{session.notes}</div>
       )}
-      {!isCoach && session.coachNote && (
-        <div style={{ fontSize: 14.5, lineHeight: 1.55, color: TRAIN.ink }}><span style={{ color: TRAIN.muted, fontWeight: 600 }}>Coach: </span>{session.coachNote}</div>
-      )}
       {isCoach && (
         <div style={{ display: "grid", gap: 12, justifyItems: "start" }}>
           <div style={{ width: "100%" }}><TrainField label="Coach note on this session" value={note} onChange={(v) => { setNote(v); setSaved(false); }} textarea /></div>
@@ -1813,7 +1809,7 @@ export function SessionReport({ client, day, logs, onBack, onEdit, onSaveCoachNo
 }
 // Exercise sheet from the workout preview (Denis, 2026-12-15, HubFit
 // pattern in Forge style): big 16:9 video with the red YouTube play
-// button centred, prescription chips, then Notes - coach cue,
+// button centred, prescription chips, then Notes -
 // technique cues and best set. Tap the video to play it.
 export function ExercisePreviewSheet({ ex, thumb, meta, best, onClose, inline = false }) {
   const [playing, setPlaying] = useState(false);
@@ -1846,8 +1842,8 @@ export function ExercisePreviewSheet({ ex, thumb, meta, best, onClose, inline = 
         )}
         <div style={{ marginTop: 16 }}>
           <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 8 }}>Notes</div>
-          <CueList note={ex.note} cues={cues} expanded />
-          {!ex.note && !cues.length && <div style={{ color: TRAIN.muted, fontSize: 13.5, lineHeight: 1.55 }}>No coach notes for this exercise yet.</div>}
+          <CueList cues={cues} expanded />
+          {!cues.length && <div style={{ color: TRAIN.muted, fontSize: 13.5, lineHeight: 1.55 }}>No technique cues for this exercise yet.</div>}
           {best && (
             <div style={{ marginTop: 12, fontSize: 13.5, color: TRAIN.muted }}>
               Best <span style={{ color: TRAIN.deep, fontWeight: 700 }}>{fmtLoggedSetTotal(best.set, isTimedExercise(ex.name), best.entry || ex.name)}</span>
@@ -1935,9 +1931,8 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
                   {(b.exercises || []).map((ex, ei) => {
                     const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap, customItems: customExercises });
                     const isDone = doneNames.has(String(ex.name).toLowerCase());
-                    const letter = b.type === "superset" ? String.fromCharCode(65 + ei) : null;
                     return (
-                      <SmallExerciseRow key={ex.id} name={ex.name} letter={letter} done={isDone}
+                      <SmallExerciseRow key={ex.id} name={ex.name} done={isDone}
                         thumb={resolveExerciseThumb({ exercise: ex, library: customExercises, meta: exMeta })}
                         muscleGroup={exMeta?.muscleGroup} muscle={exMeta?.muscleGroup || null} target={previewTarget(ex)}
                         onTap={() => setSheetEx(ex)} ariaLabel={`${ex.name} details`} />
