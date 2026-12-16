@@ -14,7 +14,11 @@ describe("client main tabs have no Back button", () => {
     );
     expect(html).not.toContain("Back to Home");
     expect(html).not.toContain("data-back-bubble");
-    expect(html).toContain("Me");
+    // Title reads Settings (unified sticky main-tab title); the
+    // bottom bar still says Me.
+    expect(html).toContain('data-main-tab-title="Settings"');
+    expect(html).toContain(">Settings</h1>");
+    expect(html).toContain(">Me<");
     expect(html).toContain("Your coaching");
   });
 

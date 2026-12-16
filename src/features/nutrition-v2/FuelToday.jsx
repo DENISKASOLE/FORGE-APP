@@ -11,6 +11,8 @@ import { MealPlate } from "./MealPlate.jsx";
 import { CalendarStrip } from "../../components/ui/CalendarStrip.jsx";
 import { useCoachName } from "../../lib/useCoachName.js";
 import { screenCard, screenLabel, tint } from "../../components/ui/screenStyles.js";
+import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
+import { mainTabSubmenuTop } from "../../components/ui/mainTabTitle.js";
 
 // Calories + macros (Denis final, 2026-12-16): compact card, three thin
 // concentric rings (outer Protein in Forge teal, middle Carbs blue,
@@ -205,13 +207,11 @@ export function FuelToday({ client, updateClient, plans, logs, marks, notes, onW
 
   return (
     <div style={{ width: "100%", minWidth: 0, maxWidth: "100%", color: FUEL.text, fontFamily: BRAND.sans, display: "flex", flexDirection: "column", gap: 12, paddingBottom: 12 }}>
-      {/* Nov 20 2026 (Denis): big bold "Nutrition", no "Today"; Log/Plan
-          back in one switch; Week became Progress, on the right. */}
-      <div>
-        <div style={{ fontFamily: BRAND.display, fontSize: 32, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1, color: FUEL.text }}>Nutrition</div>
-        <div style={{ fontSize: 14, color: BRAND.muted, marginTop: 3 }}>{sub}</div>
-      </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+      {/* Unified sticky title (Denis, 2026-12-16); plan subtitle
+          scrolls under it, Log|Plan + Progress stick below it. */}
+      <MainTabTitle title="Nutrition" />
+      <div style={{ fontSize: 14, color: BRAND.muted, marginTop: -8 }}>{sub}</div>
+      <div data-fuel-controls="true" style={{ position: "sticky", top: mainTabSubmenuTop, zIndex: 65, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, margin: "0 -2px", padding: "6px 2px 10px", background: "linear-gradient(to bottom, var(--page) 86%, transparent)" }}>
         <div role="tablist" className="liquid-seg">
           <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": 2, transform: `translateX(${view === "plan" ? 100 : 0}%)` }} />
           {[["log", "Log"], ["plan", "Plan"]].map(([k, label]) => (

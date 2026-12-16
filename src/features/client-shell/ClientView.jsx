@@ -27,7 +27,8 @@ import { ChallengeScreen } from "../challenges/ChallengeScreens.jsx";
 import { SessionsScreen } from "../sessions/SessionsScreens.jsx";
 import { activePackage, packageLeft, upcomingSessions } from "../../lib/sessionLedger.js";
 import { ClientBottomNav, HubScreen, ClientAvatar, ClientSettingsModal } from "./ClientShellUI.jsx";
-import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
+import { SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
+import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
 import { QuickLogMenu } from "../quicklog/QuickLogMenu.jsx";
 import { HomeDaily } from "../home/HomeDaily.jsx";
@@ -203,8 +204,10 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
         <div key={tab} ref={swipeRef} className={parentHub || ["checkins", "messages", "photos", "progress", "learn", "intake", "measurements"].includes(tab) ? "fx-push" : "fx-fade"}>
         {tab === "train_hub" && <HubScreen title="Train" subtitle="Program, progress, and photos" cards={trainCards} onOpen={setTab} />}
         {tab === "me_hub" && (
-          <div style={{ display: "grid", gap: 14 }}>
-            <SettingsTitle>Me</SettingsTitle>
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {/* Title reads Settings (Denis, 2026-12-16); the bottom
+                bar still says Me. */}
+            <MainTabTitle title="Settings" />
             <SettingsProfileHeader
               onClick={() => setTab("profile")}
               name={client.name}

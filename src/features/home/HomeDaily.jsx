@@ -7,6 +7,7 @@ import { currentProgramWeek, workoutForDay, exerciseCountOf } from "../../lib/pr
 import { sessionForWorkout, parseSeconds } from "../../lib/trainingLogs.js";
 import { ChallengeHomeCard } from "../challenges/ChallengeScreens.jsx";
 import { NotificationBell } from "./NotificationBell.jsx";
+import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { MOODS, weekOf, dayNutrition, habitsFor, habitGoals, weightInfo, measurementInfo, bodyFatInfo, proteinStreak, energyInfo, shortDate } from "./homeData.js";
 
 const card = { background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 20, boxSizing: "border-box", minWidth: 0 };
@@ -102,16 +103,25 @@ export function HomeDaily({ client, updateClient, goTo, openLog }) {
   const waistChange = change(waist?.change, "cm");
 
   return (
-    // Everything on Home drawn ~10% smaller (Denis, Nov 18 2026). zoom keeps
-    // the layout full-width and scales text, rings and tiles together.
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, maxWidth: "100%", zoom: 0.9 }}>
-      {/* Nov 20 2026: brand left, bell right (Me moved to the bottom dock). */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", paddingTop: 2 }}>
-        {/* Brand mark: a small teal circle with the letter F (Denis, Nov 20). */}
-        <div aria-label="Forge Performance" style={{ width: 42, height: 42, borderRadius: "50%", background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", fontFamily: BRAND.display, fontSize: 22, fontWeight: 800, lineHeight: 1, boxShadow: "0 2px 8px rgba(0,0,0,.12)" }}>F</div>
-        <div style={{ textAlign: "center", fontFamily: BRAND.display, fontSize: 22, fontWeight: 700, letterSpacing: "-0.01em" }}>Today</div>
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>{goTo ? <NotificationBell client={client} goTo={goTo} /> : null}</div>
-      </div>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, maxWidth: "100%" }}>
+      {/* Unified main-tab title (Denis, 2026-12-16): Today left, sticky;
+          the green F circle is gone, the brand sits centre in small
+          bold so people opening the app see whose it is; bell right.
+          Outside the 0.9 zoom below so Today matches every other tab. */}
+      <MainTabTitle
+        title="Today"
+        center={(
+          <div style={{ textAlign: "center", fontFamily: BRAND.display, fontSize: 13, fontWeight: 800, lineHeight: 1.25, color: BRAND.text }}>
+            Forge Performance
+            <span style={{ display: "block", color: "var(--accent)" }}>by Coach Denis</span>
+          </div>
+        )}
+        right={goTo ? <NotificationBell client={client} goTo={goTo} /> : null}
+      />
+      {/* Everything below drawn ~10% smaller (Denis, Nov 18 2026). zoom
+          keeps the layout full-width and scales text, rings and tiles
+          together. */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, maxWidth: "100%", zoom: 0.9 }}>
       <div style={{ textAlign: "center", fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", color: BRAND.dim, marginTop: -4 }}>{monthLabel}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4 }}>
         {days.map((d) => {
@@ -166,6 +176,7 @@ export function HomeDaily({ client, updateClient, goTo, openLog }) {
         <Tile title="Protein streak" value={streak} unit={streak === 1 ? "day" : "days"} label="Protein streak" onClick={goTo ? () => goTo("nutrition") : undefined}
           foot={target?.protein ? `Hit ${Math.round(target.protein)} g+ protein` : "Needs a nutrition plan"} />
         <Tile title="Training" value={trainTotal ? `${trainDone}/${trainTotal}` : "—"} label="Training this week" onClick={goTo ? () => goTo("program") : undefined} foot="Sessions this week" />
+      </div>
       </div>
     </div>
   );
