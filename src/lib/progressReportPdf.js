@@ -108,7 +108,7 @@ function pageOne(k, model, ins, notes) {
   k.T("FORGE  ·  PROGRESS REPORT", M, y, { size: 9, font: f.bold, color: C.teal });
   k.T(ins.period, M, y, { size: 9, color: C.muted, align: "right", w: CW });
   y -= 36;
-  k.T(athlete.rating == null ? "Your progress report." : athlete.ratingChange > 0 ? "Your rating went up." : athlete.ratingChange < 0 ? "Your athlete profile." : "Your rating held strong.", M, y, { size: 30, font: f.bold, color: C.ink });
+  k.T(athlete.rating == null ? ((athlete.wins || []).length ? "Your progress, in plain numbers." : "Your progress report.") : athlete.ratingChange > 0 ? "Your rating went up." : athlete.ratingChange < 0 ? "Your athlete profile." : "Your rating held strong.", M, y, { size: 30, font: f.bold, color: C.ink });
   y -= 22;
   k.T(`${model.period.days} days  ·  Coach chooses the period, every number recalculates.`, M, y, { size: 10.5, color: C.muted });
   y -= 18;
@@ -126,22 +126,28 @@ function pageOne(k, model, ins, notes) {
   y -= 40;
 
   // Athlete card (black, readable, no attribute duplication)
-  const cardH = 326;
+  const cardH = athlete.rating != null ? 326 : (athlete.wins || []).length ? 252 : 196;
   k.round(M, y - cardH, CW, cardH, 18, C.black);
   const cx = M + 24, cw = CW - 48;
   let cy = y - 34;
-  k.T(athlete.rating != null ? String(athlete.rating) : "-", cx, cy - 44, { size: 64, font: f.bold, color: C.white });
-  k.T("ATHLETE RATING", cx, cy - 64, { size: 9, font: f.bold, color: hex("#5EEAD4") });
-  if (athlete.ratingChange != null) {
-    const label = `${athlete.ratingChange >= 0 ? "+" : ""}${athlete.ratingChange} this period`;
-    const w = f.bold.widthOfTextAtSize(label, 9) + 20;
-    k.round(cx + cw - w, cy - 26, w, 22, 11, hex("#12312D"));
-    k.T(label, cx + cw - w, cy - 19, { size: 9, font: f.bold, color: hex("#5EEAD4"), align: "center", w });
+  if (athlete.rating != null) {
+    k.T(String(athlete.rating), cx, cy - 44, { size: 64, font: f.bold, color: C.white });
+    k.T(`ATHLETE RATING  ·  ${model.period.days} DAYS`, cx, cy - 64, { size: 9, font: f.bold, color: hex("#5EEAD4") });
+    if (athlete.ratingChange != null) {
+      const label = `${athlete.ratingChange >= 0 ? "+" : ""}${athlete.ratingChange} this period`;
+      const w = f.bold.widthOfTextAtSize(label, 9) + 20;
+      k.round(cx + cw - w, cy - 26, w, 22, 11, hex("#12312D"));
+      k.T(label, cx + cw - w, cy - 19, { size: 9, font: f.bold, color: hex("#5EEAD4"), align: "center", w });
+    }
+    cy -= 96;
+  } else {
+    // Fewer than two rated qualities: no rating, no graph. The card leads
+    // with the client, the coach verdict and their actual wins.
+    cy -= 22;
   }
-  cy -= 96;
   k.T(niceName(model.client.name), cx, cy, { size: 24, font: f.bold, color: C.white });
   cy -= 18;
-  k.T(`${model.period.days}-day athletic profile`, cx, cy, { size: 10.5, color: hex("#A8A29E") });
+  k.T(`${model.period.days}-day progress profile`, cx, cy, { size: 10.5, color: hex("#A8A29E") });
   cy -= 24;
   k.line(cx, cy + 8, cx + cw, cy + 8, hex("#2B3532"), 0.75);
   k.T("COACH VERDICT", cx, cy - 6, { size: 8.5, font: f.bold, color: hex("#5EEAD4") });
@@ -173,17 +179,21 @@ function pageOne(k, model, ins, notes) {
     y -= 24;
   }
 
-  // Attribute graph, once
-  y = sectionTitle(k, "Attribute graph", y);
-  (athlete.attributes || []).forEach((a) => {
-    k.T(a.label.toUpperCase(), M, y, { size: 9, font: f.bold, color: C.ink2 });
-    const bx = M + 104, bw = CW - 104 - 44;
-    k.round(bx, y - 3, bw, 8, 4, C.line);
-    if (a.value != null) k.round(bx, y - 3, Math.max(8, (bw * a.value) / 100), 8, 4, C.teal);
-    k.T(a.value != null ? String(a.value) : "No data yet", bx + bw + 8, y, { size: 9, font: f.bold, color: a.value != null ? C.ink : C.muted });
-    y -= 20;
-  });
-  k.T("Scores are proxies from logged training, nutrition, sleep and check-ins. No data means not scored, never invented.", M, y, { size: 8, color: C.muted });
+  // Attribute graph, once - only the qualities in this client's program
+  // and logs. A quality they do not train is not mentioned at all.
+  const presentAttrs = (athlete.attributes || []).filter((a) => a.value != null);
+  if (athlete.showGraph && presentAttrs.length >= 2) {
+    y = sectionTitle(k, "Attribute graph", y);
+    presentAttrs.forEach((a) => {
+      k.T(a.label.toUpperCase(), M, y, { size: 9, font: f.bold, color: C.ink2 });
+      const bx = M + 104, bw = CW - 104 - 44;
+      k.round(bx, y - 3, bw, 8, 4, C.line);
+      k.round(bx, y - 3, Math.max(8, (bw * a.value) / 100), 8, 4, C.teal);
+      k.T(String(a.value), bx + bw + 8, y, { size: 9, font: f.bold, color: C.ink });
+      y -= 20;
+    });
+    k.T("Scores come from the work in your program this period, nothing else.", M, y, { size: 8, color: C.muted });
+  }
 }
 
 // ---------------- page 2 ----------------
@@ -215,13 +225,12 @@ function pageTwo(k, model, notes) {
   // Headline stats, milestones, next quest (Athlete Card detail)
   const athlete = model.athlete || {};
   const due = (model.training.completedCount || 0) + (model.training.missed || 0);
-  const stats = [
-    ["Workouts", due ? `${model.training.completedCount}/${due}` : String(model.training.completedCount || 0), due ? `${Math.round((model.training.completedCount / due) * 100)}% consistency` : "sessions done"],
-    ["Food logged", `${model.nutrition.loggedCount}/${model.nutrition.totalDays}`, "days"],
-    ["Personal bests", String((model.training.pbs || []).length), "this period"],
-    ["Volume", `${Math.round(model.training.totalVolume || 0).toLocaleString("en-GB")} kg`, "total lifted"],
-  ];
-  y = sectionTitle(k, "Headline stats", y);
+  const stats = [];
+  if (due || model.training.completedCount) stats.push(["Workouts", due ? `${model.training.completedCount}/${due}` : String(model.training.completedCount || 0), due ? `${Math.round((model.training.completedCount / due) * 100)}% consistency` : "sessions done"]);
+  if (model.nutrition.loggedCount) stats.push(["Food logged", `${model.nutrition.loggedCount}/${model.nutrition.totalDays}`, "days"]);
+  if ((model.training.pbs || []).length) stats.push(["Personal bests", String(model.training.pbs.length), "this period"]);
+  if (model.training.totalVolume) stats.push(["Volume", `${Math.round(model.training.totalVolume).toLocaleString("en-GB")} kg`, "total lifted"]);
+  if (stats.length) y = sectionTitle(k, "Headline stats", y);
   const sgap = 10, sw = (CW - sgap) / 2, sh = 64;
   stats.forEach((s, i) => {
     const x = M + (i % 2) * (sw + sgap), top = y - Math.floor(i / 2) * (sh + sgap);
@@ -230,7 +239,7 @@ function pageTwo(k, model, notes) {
     k.T(s[1], x + 14, top - 42, { size: 19, font: f.bold, color: C.ink });
     k.T(s[2], x + 14, top - 56, { size: 8.5, color: C.teal });
   });
-  y -= 2 * sh + sgap + 24;
+  if (stats.length) y -= Math.ceil(stats.length / 2) * sh + (Math.ceil(stats.length / 2) - 1) * sgap + 24;
   if ((athlete.milestones || []).length) {
     y = sectionTitle(k, "Milestones earned", y);
     let mx = M;
@@ -345,7 +354,7 @@ function pageTwo(k, model, notes) {
 }
 
 function hasDetail(model, notes) {
-  return model.training.planned || (model.nutrition.days || []).some((d) => d.has) || model.body.measurements?.latest || (notes.goals || []).some((g) => g[0] || g[1]);
+  return model.training.planned || model.training.completedCount || (model.nutrition.days || []).some((d) => d.has) || model.body.measurements?.latest || (notes.goals || []).some((g) => g[0] || g[1]) || (model.athlete?.milestones || []).length || model.athlete?.nextQuest;
 }
 
 export async function buildProgressReportPDF(model, notes = {}) {

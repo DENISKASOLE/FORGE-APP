@@ -96,8 +96,13 @@ export function sessionWindowFor(program, logs, fromISO, toISO) {
   const planned = days.filter((d) => !d.isRest);
   const completed = planned.filter((d) => d.state === "completed");
   const missed = planned.filter((d) => d.state === "missed");
+  // Exercises in the client's actual program this window (planned), so the
+  // report can stay adaptive to what they train. Logged names come from
+  // the completed sessions themselves.
+  const programExerciseNames = [...new Set(planned.flatMap((d) => (d.workout?.blocks || []).flatMap((b) => (b.exercises || []).map((e) => e.name)).filter(Boolean)))];
   return {
     planned: planned.length, completedCount: completed.length, missed: missed.length,
+    programExerciseNames,
     sessions: completed.map((d) => ({ date: d.dateISO, session: d.session, workout: d.workout })),
   };
 }
