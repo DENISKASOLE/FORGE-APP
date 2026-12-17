@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { startOfWeek, addDays } from "../../lib/dateUtils.js";
 import { uid } from "../../lib/uid.js";
@@ -87,6 +87,13 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
   const [photoFile, setPhotoFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const plannedTotals = mealTotals(meal);
+  // "Log something else" is a short form, not a full-screen sheet: it must
+  // open at the top with everything on one screen (Denis, 2026-12-17).
+  // The old top:64 + flex spacer stretched it full-height with a blank
+  // middle and Save stranded at the bottom, so it looked blank on open.
+  const compact = only === "else";
+  const sheetRef = useRef(null);
+  useEffect(() => { if (sheetRef.current) sheetRef.current.scrollTop = 0; }, []);
 
   function replaceMealEntries(added) {
     // No plan: each description is added to the meal, never replacing.
@@ -147,7 +154,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
 
   return (
     <div className="fx-scrim" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(10,20,19,.6)", fontFamily: "var(--sans)" }}>
-      <div className="fx-sheet" style={{ position: "absolute", left: 0, right: 0, bottom: 0, top: 64, background: "var(--sheet)", boxShadow: "0 -12px 40px rgba(0,0,0,.35)", borderTop: `1px solid ${FUEL.lineSoft}`, borderRadius: "26px 26px 0 0", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 18, overflowY: "auto", color: FUEL.text, fontWeight: 500 }}>
+      <div ref={sheetRef} data-fuel-swap-sheet={compact ? "compact" : "full"} className="fx-sheet" style={{ position: "absolute", left: 0, right: 0, bottom: 0, top: compact ? "auto" : 64, maxHeight: compact ? "calc(100dvh - 16px)" : undefined, background: "var(--sheet)", boxShadow: "0 -12px 40px rgba(0,0,0,.35)", borderTop: `1px solid ${FUEL.lineSoft}`, borderRadius: "26px 26px 0 0", padding: compact ? "10px 20px calc(16px + env(safe-area-inset-bottom))" : "10px 20px calc(24px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: compact ? 12 : 18, overflowY: "auto", color: FUEL.text, fontWeight: 500 }}>
         <div style={{ width: 40, height: 4, borderRadius: 9, background: FUEL.lineDashed, margin: "0 auto" }} />
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -201,24 +208,24 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {only !== "else" && <div style={fuelLbl}>{options.length > 0 ? "3" : "2"} · Something else</div>}
           <div style={{ display: "flex", gap: 8 }}>
-            <label aria-label="Add a photo" style={{ width: 56, height: 52, flexShrink: 0, borderRadius: 14, border: `1px dashed ${FUEL.lineDashed}`, background: FUEL.card, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", position: "relative" }}>
+            <label aria-label="Add a photo" style={{ width: 56, height: compact ? 48 : 52, flexShrink: 0, borderRadius: 14, border: `1px dashed ${FUEL.lineDashed}`, background: FUEL.card, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", position: "relative" }}>
               {photoFile
                 ? <img src={URL.createObjectURL(photoFile)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 13 }} />
                 : <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke={FUEL.text} strokeWidth="2" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.5" fill="none" stroke={FUEL.text} strokeWidth="2" /></svg>}
               <input type="file" accept="image/*" capture="environment" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} style={{ display: "none" }} />
             </label>
-            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="What did you eat?" style={{ flex: 1, height: 52, borderRadius: 14, border: `1px solid ${FUEL.lineSoft}`, background: FUEL.card, color: FUEL.text, padding: "0 14px", fontSize: 14, fontWeight: 500, fontFamily: "inherit" }} />
+            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="What did you eat?" style={{ flex: 1, height: compact ? 48 : 52, borderRadius: 14, border: `1px solid ${FUEL.lineSoft}`, background: FUEL.card, color: FUEL.text, padding: "0 14px", fontSize: 14, fontWeight: 500, fontFamily: "inherit" }} />
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
             {SIZE_OPTIONS.map((s) => (
-              <button key={s} onClick={() => setSize(s)} style={{ height: 44, borderRadius: 12, border: `1px solid ${size === s ? FUEL.text : FUEL.lineSoft}`, background: size === s ? FUEL.card2 : FUEL.card, color: FUEL.text, fontSize: 12, letterSpacing: ".08em", textTransform: "uppercase", cursor: "pointer" }}>{s}</button>
+              <button key={s} onClick={() => setSize(s)} style={{ height: compact ? 40 : 44, borderRadius: 12, border: `1px solid ${size === s ? FUEL.text : FUEL.lineSoft}`, background: size === s ? FUEL.card2 : FUEL.card, color: FUEL.text, fontSize: 12, letterSpacing: ".08em", textTransform: "uppercase", cursor: "pointer" }}>{s}</button>
             ))}
           </div>
           <div style={{ fontSize: 12, color: FUEL.muted }}>No counting. A photo and a word is enough. Coach Denis sees it.</div>
         </div>
 
-        <div style={{ flex: 1 }} />
-        <button onClick={saveMain} disabled={saving} style={{ height: 54, borderRadius: 16, background: FUEL.text, color: FUEL.onText, border: "none", fontSize: 13, letterSpacing: ".12em", textTransform: "uppercase", cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>{saving ? "Saving..." : `Save ${meal.name.toLowerCase()}`}</button>
+        {!compact && <div style={{ flex: 1 }} />}
+        <button onClick={saveMain} disabled={saving} style={{ height: compact ? 50 : 54, borderRadius: 16, background: FUEL.text, color: FUEL.onText, border: "none", fontSize: 13, letterSpacing: ".12em", textTransform: "uppercase", cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>{saving ? "Saving..." : `Save ${meal.name.toLowerCase()}`}</button>
       </div>
     </div>
   );

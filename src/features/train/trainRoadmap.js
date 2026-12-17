@@ -92,6 +92,9 @@ const PHASES = {
   main: "Main", finisher: "Finisher", core: "Core", stretch: "Stretch",
   "cool down": "Cool-down", "cool-down": "Cool-down", cooldown: "Cool-down",
   conditioning: "Conditioning",
+  // Forge Method sections (2026-12-17) read as themselves client-side.
+  prepare: "Prepare", primer: "Primer", power: "Power", strength: "Strength",
+  "athletic circuit": "Athletic Circuit",
 };
 function canonicalPhase(name) {
   return PHASES[String(name || "").trim().toLowerCase().replace(/\s+/g, " ")] || null;

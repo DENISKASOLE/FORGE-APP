@@ -23,6 +23,10 @@ describe("train roadmap helpers", () => {
     expect(blockSectionLabel({ type: "circuit", rounds: 3 })).toBe("Main");
     expect(roadmapBlockInfo({ type: "superset" })).toEqual({ section: "Main", group: "Superset" });
     expect(roadmapBlockInfo({ type: "circuit", rounds: 3 })).toEqual({ section: "Main", group: "Circuit x3" });
+    // Forge Method sections read as themselves on the client side.
+    expect(roadmapBlockInfo({ type: "straight", name: "Prepare" }).section).toBe("Prepare");
+    expect(roadmapBlockInfo({ type: "straight", name: "Power" }).section).toBe("Power");
+    expect(roadmapBlockInfo({ type: "circuit", name: "Athletic Circuit", rounds: 2 })).toEqual({ section: "Athletic Circuit", group: "Circuit x2" });
     expect(roadmapBlockInfo({ name: "Killer Superset", type: "superset" })).toEqual({ section: "Main", group: "Killer Superset" });
     expect(roadmapBlockInfo({ name: "Finisher", type: "circuit", rounds: 2 })).toEqual({ section: "Finisher", group: "Circuit x2" });
     const merged = mergeRoadmapSections([

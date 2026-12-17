@@ -56,6 +56,8 @@ import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
 import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 import { WEIGHT_MODES, BAR_OPTIONS, weightModeFor, barKgFor, totalLoadKg, fmtKg, weightModeHint } from "../../lib/loadType.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
+import { METHOD_TEMPLATES, METHOD_SECTIONS, QUALITIES, ATHLETIC_CATALOGUE, programFromMethodTemplate, blankMethodProgram, weekBalance, suggestionsFor, exerciseFromCatalogue } from "./forgeMethod.js";
+import { buildProgramPDF } from "../../lib/programPdf.js";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
@@ -64,15 +66,8 @@ const loadExerciseLibraryData = loadCustomExerciseLibrary;
 
 export async function downloadProgramPDF2(client, program) {
   if (!program) return;
-  const sections = (program.weeks || []).map((w) => ({
-    heading: `Week ${w.weekNum}${w.label ? ` — ${w.label}` : ""}${w.focus ? `  ·  ${w.focus}` : ""}${w.targetRpe ? `  ·  Target RPE ${w.targetRpe}` : ""}`,
-    lines: (w.workouts || []).map((wo) => `${wo.name}`),
-    table: (w.workouts || []).flatMap((wo) => (wo.blocks || []).flatMap((b, bi) => (b.exercises || []).map((ex, ei) => [exerciseTag(b, bi, ei), ex.name, fmtExerciseSummary(ex), ex.note || ""]))),
-  }));
-  const subtitle = `Client: ${client?.name || ""}  ·  Goal: ${program.goal || ""}  ·  ${program.weeks?.length || 0} weeks`;
-  const programTitle = `${client?.name || "Client"}'s Program`;
-  const blob = await buildPdfDoc(programTitle, subtitle, sections);
-  return { blob, filename: `${safeFilename(programTitle)}.pdf` };
+  const blob = await buildProgramPDF(client, program);
+  return { blob, filename: `${safeFilename(`${client?.name || "Client"}'s Program`)}.pdf` };
 }
 
 function FilterChipRow({ options, selected, onSelect, colorOn }) {
@@ -103,7 +98,7 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
     await upsertTrainerData(trainerId, "custom_exercise_library", { items: next });
   }
   async function saveItem(form) {
-    if (editingItem) await persist(items.map((it) => (it.id === editingItem.id ? { ...it, ...form } : it)));
+    if (editingItem?.id) await persist(items.map((it) => (it.id === editingItem.id ? { ...it, ...form } : it)));
     else await persist([{ id: uid(), ...form }, ...items]);
     setShowAdd(false); setEditingItem(null);
   }
@@ -166,6 +161,28 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
           );
         })
       )}
+      {(() => {
+        const have = new Set(items.map((it) => it.name.trim().toLowerCase()));
+        const missing = ATHLETIC_CATALOGUE.filter((c) => !have.has(c.name.toLowerCase()));
+        if (!missing.length) return null;
+        return (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ fontSize: 17, fontWeight: 600 }}>Forge Method exercises</div>
+            <div style={{ color: BRAND.muted, fontSize: 13, margin: "3px 0 10px" }}>Must-have athletic exercises. Add your video link and they join your library above.</div>
+            <div style={{ display: "grid", gap: 8 }}>
+              {missing.map((c) => (
+                <div key={c.name} style={{ display: "flex", alignItems: "center", gap: 12, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 500, fontSize: 14 }}>{c.name}</div>
+                    <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 2 }}>{c.quality} · {c.muscleGroup} · {c.equipment} · {c.level}</div>
+                  </div>
+                  <button onClick={() => { setEditingItem({ name: c.name, muscleGroup: c.muscleGroup, coachingCues: [c.cue] }); setShowAdd(true); }} style={{ background: "transparent", border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "7px 12px", color: BRAND.gold, fontWeight: 600, fontSize: 12, cursor: "pointer", flexShrink: 0 }}>Add video</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
       {showAdd && <AddCustomExerciseModal initial={editingItem} allNames={items.map((it) => it.name)} onClose={() => { setShowAdd(false); setEditingItem(null); }} onSave={saveItem} />}
       {detailRow && <ExerciseDetailModal name={detailRow.name} videoUrl={detailRow.videoUrl} meta={detailRow.meta} onClose={() => setDetailFor(null)} />}
     </div>
@@ -247,7 +264,7 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
     await upsertTrainerData(trainerId, "custom_exercise_library", { items: next });
   }
   async function saveItem(form) {
-    if (editingItem) await persist(items.map((it) => (it.id === editingItem.id ? { ...it, ...form } : it)));
+    if (editingItem?.id) await persist(items.map((it) => (it.id === editingItem.id ? { ...it, ...form } : it)));
     else await persist([{ id: uid(), ...form }, ...items]);
     setShowAdd(false); setEditingItem(null);
   }
@@ -424,17 +441,22 @@ async function askStartWeekAndSplice(existingProgram, incomingProgram, loadLabel
 // ---------- Coach: Program Builder ----------
 export function ProgramBuilder({ client, program, onClose, onSave }) {
   const isMobile = useIsMobile(520);
+  const isNarrow = useIsMobile(1020); // PC-first 3 columns, stacks below this
   const hadExistingProgram = program?.version === 2;
   const [p, setP] = useState(() => normalizeProgramDays(hadExistingProgram ? JSON.parse(JSON.stringify(program)) : newProgram(`${client.name?.split(" ")[0] || "Client"}'s Program`, client.goal || "General Fitness", 4)));
   const [wk, setWk] = useState(0);
   const [wo, setWo] = useState(0);
   const [templates, setTemplates] = useState([]);
   const [savingTpl, setSavingTpl] = useState(false);
+  const [quality, setQuality] = useState("Power");
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [customLibrary, setCustomLibrary] = useState([]);
   const trainerId = client.trainer_id;
   useEffect(() => {
     let active = true;
     if (!trainerId) return;
     loadTrainerTemplates(trainerId).then((list) => { if (active) setTemplates(list); });
+    loadExerciseLibraryData(trainerId).then((list) => { if (active) setCustomLibrary(list || []); });
     return () => { active = false; };
   }, [trainerId]);
   async function loadTemplate(t) {
@@ -448,6 +470,33 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
       setP(normalizeProgramDays({ ...incoming, startDate: p.startDate || incoming.startDate || isoDate() }));
     }
     setWk(0); setWo(0);
+  }
+  async function loadMethodTemplate(t) {
+    const incoming = programFromMethodTemplate(t, client.name);
+    incoming.name = programNameForClient(p.name || incoming.name, client.name);
+    if (hadExistingProgram) {
+      const spliced = await askStartWeekAndSplice(p, incoming, `Start from "${t.name}"?`);
+      if (!spliced) return;
+      setP(spliced);
+    } else setP(normalizeProgramDays({ ...incoming, startDate: p.startDate || incoming.startDate }));
+    setWk(0); setWo(0);
+    showToast(`${t.name} loaded. Make it theirs, then save.`, "success");
+  }
+  async function loadBlank() {
+    const incoming = blankMethodProgram(client.name, p.goal);
+    if (hadExistingProgram) {
+      const spliced = await askStartWeekAndSplice(p, incoming, "Start blank?");
+      if (!spliced) return;
+      setP(spliced);
+    } else setP(normalizeProgramDays({ ...incoming, startDate: p.startDate || incoming.startDate }));
+    setWk(0); setWo(0);
+  }
+  async function sendProgramPdf() {
+    setPdfBusy(true);
+    try {
+      const { blob, filename } = await downloadProgramPDF2(client, p);
+      await sharePdfBlob(blob, filename, `${client.name}'s Program`);
+    } finally { setPdfBusy(false); }
   }
   async function saveAsTemplate() {
     if (!trainerId) { showToast("No trainer linked to this client, so the template can't be saved.", "warn"); return; }
@@ -491,27 +540,68 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
   function patchBlock(bi, next) { patchWorkout({ blocks: workout.blocks.map((b, i) => (i === bi ? next : b)) }); }
   function deleteBlock(bi) { patchWorkout({ blocks: workout.blocks.filter((_, i) => i !== bi) }); }
   function moveBlock(bi, dir) { const j = bi + dir; if (j < 0 || j >= workout.blocks.length) return; const next = [...workout.blocks]; [next[bi], next[j]] = [next[j], next[bi]]; patchWorkout({ blocks: next }); }
+  const SECTION_FOR_QUALITY = { Power: "Power", Speed: "Primer", Strength: "Strength", Engine: "Finisher", Mobility: "Prepare", Resilience: "Athletic Circuit", Rotation: "Athletic Circuit" };
+  function addSuggestion(entry) {
+    if (!workout) return;
+    const section = SECTION_FOR_QUALITY[entry.quality] || "Strength";
+    const videoUrl = customLibrary.find((it) => it.name.trim().toLowerCase() === entry.name.toLowerCase())?.videoUrl || "";
+    const exercise = exerciseFromCatalogue(entry, videoUrl);
+    const blocks = [...workout.blocks];
+    const at = blocks.findIndex((b) => (b.name || "").trim().toLowerCase() === section.toLowerCase());
+    if (at >= 0) blocks[at] = { ...blocks[at], exercises: [...blocks[at].exercises, exercise] };
+    else {
+      const fresh = { ...newBlock(section === "Athletic Circuit" ? "circuit" : "straight", section), rounds: section === "Athletic Circuit" ? 2 : 1, exercises: [exercise] };
+      const order = METHOD_SECTIONS.indexOf(section);
+      const insertAt = blocks.findIndex((b) => METHOD_SECTIONS.indexOf(b.name) > order);
+      blocks.splice(insertAt === -1 ? blocks.length : insertAt, 0, fresh);
+    }
+    patchWorkout({ blocks });
+    showToast(`${entry.name} added to ${section}.`, "success");
+  }
+  const balance = weekBalance(week);
+  const workoutExerciseNames = (workout?.blocks || []).flatMap((b) => (b.exercises || []).map((e) => e.name));
+  const suggestions = suggestionsFor(quality, {
+    injuryAreas: client.profile?.injuryAreas || [],
+    equipment: client.profile?.equipment || null,
+    excludeNames: workoutExerciseNames,
+  });
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 1100, maxHeight: "94dvh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
+      <Card style={{ width: "100%", maxWidth: 1420, maxHeight: "94dvh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "start", marginBottom: 12 }}>
-          <div><div style={{ fontSize: 24, fontWeight: 500, color: BRAND.gold }}>Program Builder</div><div style={{ color: BRAND.muted }}>Weeks → Workouts → Blocks. Logs live separately, so edit freely.</div></div>
+          <div><div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 700, color: BRAND.text }}>Forge Builder</div><div style={{ color: BRAND.muted, fontSize: 13 }}>Build by method for {client.name}. Prepare, Primer, Power, Strength, Athletic Circuit, Finisher.</div></div>
           <CloseButton onClick={onClose} />
         </div>
         <InjuryBanner client={client} />
+        <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "216px minmax(0,1fr) 264px", gap: 16, alignItems: "start", marginTop: 12 }}>
+          <aside style={{ display: "grid", gap: 6 }}>
+            <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em" }}>Start from a template</div>
+            {METHOD_TEMPLATES.map((t) => (
+              <button key={t.id} onClick={() => loadMethodTemplate(t)} style={{ textAlign: "left", background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "10px 12px", cursor: "pointer", fontFamily: BRAND.sans }}>
+                <span style={{ display: "block", fontWeight: 600, fontSize: 13.5, color: BRAND.text }}>{t.name}</span>
+                <span style={{ display: "block", color: BRAND.muted, fontSize: 12, marginTop: 2 }}>{t.meta} · 8 weeks</span>
+              </button>
+            ))}
+            <button onClick={loadBlank} style={{ textAlign: "left", background: "transparent", border: `${BRAND.hairline} dashed ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "10px 12px", cursor: "pointer", fontFamily: BRAND.sans }}>
+              <span style={{ display: "block", fontWeight: 600, fontSize: 13.5, color: BRAND.text }}>Blank</span>
+              <span style={{ display: "block", color: BRAND.muted, fontSize: 12, marginTop: 2 }}>Empty method sections</span>
+            </button>
+            <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 10 }}>My saved templates</div>
+            {templates.length === 0
+              ? <div style={{ color: BRAND.muted, fontSize: 12.5, lineHeight: 1.5 }}>None yet. Build a good program, then Save as template and it lives here.</div>
+              : templates.map((t) => (
+                <button key={t.id} onClick={() => loadTemplate(t)} style={{ textAlign: "left", background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "10px 12px", cursor: "pointer", fontFamily: BRAND.sans }}>
+                  <span style={{ display: "block", fontWeight: 600, fontSize: 13.5, color: BRAND.text }}>{t.name}</span>
+                  <span style={{ display: "block", color: BRAND.muted, fontSize: 12, marginTop: 2 }}>{t.weeks || t.program?.weeks?.length || ""} weeks{t.goal ? ` · ${t.goal}` : ""}</span>
+                </button>
+              ))}
+          </aside>
+          <div style={{ minWidth: 0 }}>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "2fr 1fr 1fr", gap: 10 }}>
           <Field label="Program name (client sees this)" value={p.name} onChange={(v) => patchProgram({ name: v })} />
           <label><div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.14em" }}>Goal</div><select value={p.goal} onChange={(e) => patchProgram({ goal: e.target.value })} style={inputStyle()}>{GOAL_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}</select></label>
           <Field label="Start date (drives the calendar)" type="date" value={p.startDate || ""} onChange={(v) => patchProgram({ startDate: v })} />
         </div>
-        {templates.length > 0 && (
-          <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-            <select value="" onChange={(e) => { const t = templates.find((x) => x.id === e.target.value); if (t) loadTemplate(t); }} style={inputStyle({ maxWidth: 260 })}>
-              <option value="">Load from template...</option>
-              {templates.map((t) => <option key={t.id} value={t.id}>{t.name}{t.goal ? ` · ${t.goal}` : ""}</option>)}
-            </select>
-          </div>
-        )}
         <div className="h-scroll" style={{ display: "flex", gap: 6, marginTop: 12, paddingBottom: 4, alignItems: "center" }}>
           {p.weeks.map((w, i) => <Button key={w.id} variant={i === safeWk ? "gold" : "dark"} onClick={() => { setWk(i); setWo(0); }} style={{ flexShrink: 0 }}>W{w.weekNum}{w.label ? ` · ${w.label}` : ""}</Button>)}
           <Button variant="ghost" onClick={addWeek} style={{ flexShrink: 0 }}>+ Week</Button>
@@ -569,17 +659,51 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
           <div style={{ marginTop: 12 }}>
             {workout.blocks.map((b, bi) => <BlockEditor key={b.id} block={b} index={bi} isMobile={isMobile} trainerId={client.trainer_id} onChange={(next) => patchBlock(bi, next)} onDelete={() => deleteBlock(bi)} onMoveUp={() => moveBlock(bi, -1)} onMoveDown={() => moveBlock(bi, 1)} />)}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Button variant="dark" onClick={() => addBlock("straight", "Warm-up")}>+ Warm-up</Button>
-              <Button variant="dark" onClick={() => addBlock("straight", "Main")}>+ Main</Button>
-              <Button variant="dark" onClick={() => addBlock("superset")}>+ Superset (in Main)</Button>
-              <Button variant="dark" onClick={() => addBlock("circuit")}>+ Circuit (in Main)</Button>
-              <Button variant="dark" onClick={() => addBlock("straight", "Finisher")}>+ Finisher</Button>
+              {METHOD_SECTIONS.map((section) => (
+                <Button key={section} variant="dark" onClick={() => addBlock(section === "Athletic Circuit" ? "circuit" : "straight", section)}>+ {section}</Button>
+              ))}
+              <Button variant="dark" onClick={() => addBlock("superset")}>+ Superset</Button>
             </div>
           </div>
         </> : <Card style={{ background: BRAND.card2, marginTop: 12 }}><div style={{ color: BRAND.muted }}>No workouts in week {week.weekNum} yet. Add one above, or duplicate another week.</div></Card>}
+          </div>
+          <aside style={{ display: "grid", gap: 12 }}>
+            <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>Week {week.weekNum} balance</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+                {QUALITIES.map((q) => (
+                  <span key={q} style={{ fontSize: 11, fontWeight: 700, borderRadius: 999, padding: "4px 9px", background: balance.counts[q] ? BRAND.gold : BRAND.panel, color: balance.counts[q] ? BRAND.btnInk : BRAND.muted }}>{q}{balance.counts[q] ? ` ${balance.counts[q]}` : ""}</span>
+                ))}
+              </div>
+              {balance.warnings.length > 0
+                ? <div style={{ marginTop: 10, display: "grid", gap: 4 }}>{balance.warnings.map((w) => <div key={w} style={{ color: BRAND.yellow, fontSize: 12.5, fontWeight: 600 }}>{w}</div>)}</div>
+                : balance.exercises > 0 && <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 10 }}>Balanced week. Power, rotation, single-leg and conditioning covered.</div>}
+              <div style={{ color: BRAND.dim, fontSize: 11.5, marginTop: 8 }}>It warns, it never blocks. You are the coach.</div>
+            </div>
+            <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>Add by quality</div>
+              <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 2 }}>Tap an exercise, it lands in the right section{workout ? ` of ${workout.name}` : ""}.</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "10px 0" }}>
+                {QUALITIES.map((q) => (
+                  <button key={q} onClick={() => setQuality(q)} aria-pressed={quality === q} style={{ fontSize: 11.5, fontWeight: 700, borderRadius: 999, padding: "6px 10px", cursor: "pointer", fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${quality === q ? BRAND.gold : BRAND.line}`, background: quality === q ? BRAND.gold : "transparent", color: quality === q ? BRAND.btnInk : BRAND.muted }}>{q}</button>
+                ))}
+              </div>
+              <div style={{ display: "grid", gap: 6 }}>
+                {suggestions.map((entry) => (
+                  <button key={entry.name} onClick={() => addSuggestion(entry)} disabled={!workout} style={{ textAlign: "left", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "9px 11px", cursor: workout ? "pointer" : "default", fontFamily: BRAND.sans }}>
+                    <span style={{ display: "block", fontWeight: 600, fontSize: 13, color: BRAND.text }}>+ {entry.name}</span>
+                    <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5, marginTop: 2 }}>{entry.sets} x {entry.reps} · rest {entry.rest} · {entry.equipment}</span>
+                  </button>
+                ))}
+                {suggestions.length === 0 && <div style={{ color: BRAND.muted, fontSize: 12.5 }}>Nothing left for {quality} with this client's setup. Add your own in the section.</div>}
+              </div>
+            </div>
+          </aside>
+        </div>
         <FixedActionBar label="Save program" maxWidth={760}>
-          <Button onClick={() => onSave(p)} style={{ flex: 1, minWidth: 140 }}>Save Program</Button>
-          <Button variant="dark" disabled={savingTpl} onClick={saveAsTemplate}>{savingTpl ? "Saving..." : "Save as Template"}</Button>
+          <Button onClick={() => onSave(p)} style={{ flex: 1, minWidth: 130 }}>Save program</Button>
+          <Button variant="dark" disabled={savingTpl} onClick={saveAsTemplate}>{savingTpl ? "Saving..." : "Save as template"}</Button>
+          <Button variant="dark" disabled={pdfBusy} onClick={sendProgramPdf}>{pdfBusy ? "Making PDF..." : "Send to client · PDF"}</Button>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
         </FixedActionBar>
         <div style={{ height: 84 }} />
