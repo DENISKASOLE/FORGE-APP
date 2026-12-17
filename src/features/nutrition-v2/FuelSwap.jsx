@@ -81,7 +81,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
   // only="else": opened from the meal screen's "Log something else", where
   // the coach's options and eating out already live - show just the
   // free-text/photo section.
-  const options = only === "else" || !plan ? [] : swapOptionsFor(plan, meal.key, todayDayNum, todayISO, meal);
+  const options = only === "else" || only === "out" || !plan ? [] : swapOptionsFor(plan, meal.key, todayDayNum, todayISO, meal);
   const [selectedDay, setSelectedDay] = useState(null);
   const [query, setQuery] = useState("");
   const [size, setSize] = useState("Normal");
@@ -92,7 +92,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
   // open at the top with everything on one screen (Denis, 2026-12-17).
   // The old top:64 + flex spacer stretched it full-height with a blank
   // middle and Save stranded at the bottom, so it looked blank on open.
-  const compact = only === "else";
+  const compact = only === "else" || only === "out";
   const sheetRef = useRef(null);
   useEffect(() => { if (sheetRef.current) sheetRef.current.scrollTop = 0; }, []);
 
@@ -117,12 +117,26 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
 
   async function logEatingOut() {
     haptic("success");
+    const desc = query.trim();
+    if (only === "out" && !desc && !photoFile) { showToast("Describe what you ate first.", "warn"); return; }
+    setSaving(true);
+    let photoPath = null;
+    if (only === "out" && photoFile) {
+      try {
+        const blob = await compressImage(photoFile);
+        photoPath = await uploadClientPhoto(client.id, "fuel-log", blob);
+      } catch {
+        showToast("Couldn't upload the photo - logged without it.", "warn");
+      }
+    }
     const estimate = meal.eatingOutEstimate && Object.keys(meal.eatingOutEstimate).length ? meal.eatingOutEstimate : plannedTotals;
     const entry = {
-      id: uid(), date: todayISO, meal: meal.key, name: "Eating out", foodId: null, qty: null, unit: null,
-      macros: { ...emptyMacros(), ...estimate }, source: "quick", time: nowHHMM(), planItemId: null, estimate: true, replaces: null, reason: "Eating out", photo: null,
+      id: uid(), date: todayISO, meal: meal.key, name: desc ? `Eating out: ${desc}` : "Eating out", foodId: null, qty: null, unit: null,
+      macros: { ...emptyMacros(), ...estimate }, source: photoPath ? "photo" : "quick", time: nowHHMM(), planItemId: null, estimate: true, replaces: null,
+      reason: only === "out" ? `Eating out · ${size}` : "Eating out", note: desc || null, photo: photoPath,
     };
     await replaceMealEntries([entry]);
+    setSaving(false);
     showToast(`Logged ${meal.name.toLowerCase()} as eating out.`, "success");
     onClose();
   }
@@ -150,6 +164,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
   }
 
   function saveMain() {
+    if (only === "out") { logEatingOut(); return; }
     const selected = options.find((o) => o.dayNum === selectedDay);
     if (selected) { saveSwap(selected); return; }
     if (query.trim() || photoFile) { saveSomethingElse(); return; }
@@ -164,7 +179,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <div style={fuelLbl}>{meal.name} · {fmtTime12(meal.time)}</div>
-            <div style={{ fontFamily: "var(--display)", fontSize: 22, fontWeight: 500, marginTop: 4 }}>{only === "else" ? "Log something else" : "Change this meal"}</div>
+            <div style={{ fontFamily: "var(--display)", fontSize: 22, fontWeight: 500, marginTop: 4 }}>{only === "else" ? "Log something else" : only === "out" ? "Eating out" : "Change this meal"}</div>
           </div>
           <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: "1px solid var(--line-strong)", boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke={FUEL.text} strokeWidth="2.4" strokeLinecap="round" /></svg>
@@ -195,7 +210,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
           </div>
         )}
 
-        {only !== "else" && (
+        {only !== "else" && only !== "out" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={fuelLbl}>{options.length > 0 ? "2" : "1"} · Eating out</div>
           <div style={{ padding: 14, borderRadius: 16, background: FUEL.card2, border: `1px solid ${FUEL.line}`, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -210,7 +225,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
         )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {only !== "else" && <div style={fuelLbl}>{options.length > 0 ? "3" : "2"} · Something else</div>}
+          {only !== "else" && only !== "out" && <div style={fuelLbl}>{options.length > 0 ? "3" : "2"} · Something else</div>}
           <div style={{ display: "flex", gap: 8 }}>
             <label aria-label="Add a photo" style={{ width: 56, height: compact ? 48 : 52, flexShrink: 0, borderRadius: 14, border: `1px dashed ${FUEL.lineDashed}`, background: FUEL.card, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", position: "relative" }}>
               {photoFile
@@ -218,14 +233,14 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
                 : <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke={FUEL.text} strokeWidth="2" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.5" fill="none" stroke={FUEL.text} strokeWidth="2" /></svg>}
               <input type="file" accept="image/*" capture="environment" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} style={{ display: "none" }} />
             </label>
-            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="What did you eat?" style={{ flex: 1, height: compact ? 48 : 52, borderRadius: 14, border: `1px solid ${FUEL.lineSoft}`, background: FUEL.card, color: FUEL.text, padding: "0 14px", fontSize: 14, fontWeight: 500, fontFamily: "inherit" }} />
+            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={only === "out" ? "What did you eat at the restaurant?" : "What did you eat?"} style={{ flex: 1, height: compact ? 48 : 52, borderRadius: 14, border: `1px solid ${FUEL.lineSoft}`, background: FUEL.card, color: FUEL.text, padding: "0 14px", fontSize: 14, fontWeight: 500, fontFamily: "inherit" }} />
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
             {SIZE_OPTIONS.map((s) => (
               <button key={s} onClick={() => setSize(s)} style={{ height: compact ? 40 : 44, borderRadius: 12, border: `1px solid ${size === s ? FUEL.text : FUEL.lineSoft}`, background: size === s ? FUEL.card2 : FUEL.card, color: FUEL.text, fontSize: 12, letterSpacing: ".08em", textTransform: "uppercase", cursor: "pointer" }}>{s}</button>
             ))}
           </div>
-          <div style={{ fontSize: 12, color: FUEL.muted }}>No counting. A photo and a word is enough. Coach Denis sees it.</div>
+          <div style={{ fontSize: 12, color: FUEL.muted }}>{only === "out" ? "Grilled protein first, one starch, skip fried food and sweet drinks. Coach Denis sees this." : "No counting. A photo and a word is enough. Coach Denis sees it."}</div>
         </div>
 
         {!compact && <div style={{ flex: 1 }} />}
