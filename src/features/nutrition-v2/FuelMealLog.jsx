@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useEdgeSwipeBack } from "../../lib/gestures.js";
 import { BRAND } from "../../theme/tokens.js";
 import { showToast } from "../../components/ui/Toast.jsx";
+import { haptic } from "../../lib/haptics.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
 import { uid } from "../../lib/uid.js";
 import { itemMacros, mealTotals } from "./nutritionV2Math.js";
@@ -127,11 +128,11 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
   const dateLabel = new Date(`${dateISO}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
   async function write(added, msg) {
+    haptic("success");
     setSaving(true);
     const kept = entries.filter((e) => e.meal !== meal.key || e.extra);
     await onWrite([...kept, ...added], dateMarks);
     setSaving(false);
-    if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(10);
     showToast(msg, "success");
     onBack();
   }

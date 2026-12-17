@@ -1,5 +1,7 @@
 import { BRAND } from "../../theme/tokens.js";
 import { clampPct, chartPoints, pointsToPath } from "./designMath.js";
+import { haptic } from "../../lib/haptics.js";
+import { useDragBubble } from "../../lib/dragBubble.js";
 
 // Forge design system v2 (Dec 2026) - the mockup language Denis approved:
 // deep-teal gradient hero with one huge Sora number, white cards on cream,
@@ -43,19 +45,27 @@ export function HeroCard({ eyebrow, value, support, stats = [], onClick, style =
 // ---------- segmented control ----------
 export function SegmentedControl({ options, value, onChange, style = {} }) {
   const activeIndex = Math.max(0, options.findIndex((o) => (typeof o === "string" ? o : o.key) === value));
+  const keyAt = (i) => (typeof options[i] === "string" ? options[i] : options[i].key);
+  // Same press-and-slide glass bubble as the bottom nav.
+  const { drag, highlightIndex, bubblePos, handlers } = useDragBubble({
+    count: options.length,
+    activeIndex,
+    padding: 3,
+    onSelect: (i) => onChange?.(keyAt(i)),
+  });
   return (
-    <div role="tablist" className="liquid-seg" style={style}>
-      <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": options.length, transform: `translateX(${activeIndex * 100}%)` }} />
-      {options.map((o) => {
+    <div role="tablist" className="liquid-seg" data-seg-dragging={drag ? "true" : undefined} {...handlers} style={{ touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent", ...style }}>
+      <div aria-hidden="true" data-seg-bubble="true" className="liquid-seg-bubble liquid-teal" style={{ "--seg-count": options.length, transform: `translateX(${bubblePos * 100}%)${drag ? " scale(1.05)" : ""}`, transition: drag ? "none" : undefined }} />
+      {options.map((o, i) => {
         const key = typeof o === "string" ? o : o.key;
         const label = typeof o === "string" ? o : o.label;
-        const active = key === value;
+        const active = i === highlightIndex;
         return (
           <button
             key={key}
             role="tab"
-            aria-selected={active}
-            onClick={() => onChange?.(key)}
+            aria-selected={key === value}
+            onClick={() => { if (!active) haptic("tap"); onChange?.(key); }}
             style={{
               position: "relative", zIndex: 1,
               fontFamily: BRAND.sans, flex: 1, minWidth: 0, textAlign: "center", padding: "9px 2px", border: "none",

@@ -19,6 +19,7 @@ import { sideUnit, cleanReps } from "../../lib/unilateral.js";
 import { SwapExercise, SubstitutePicker } from "./SwapExercise.jsx";
 import { substitutesFor } from "../../lib/substitutes.js";
 import { showToast } from "../../components/ui/Toast.jsx";
+import { haptic } from "../../lib/haptics.js";
 import { confirmDialog, promptDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { useIsMobile, isTimedExercise } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
@@ -813,7 +814,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
       if (entryDone(updated)) advanceFrom(stepIdx, nextEntries);
     }
   }
-  function finish() { const completed = { ...session, status: "completed", completedAt: new Date().toISOString() }; setFinished(completed); onUpdate(completed); }
+  function finish() { haptic("success"); const completed = { ...session, status: "completed", completedAt: new Date().toISOString() }; setFinished(completed); onUpdate(completed); }
   function newAdHocEntry(name, supersetGroupId = null) {
     return {
       id: uid(), exerciseId: null, blockId: null, tag: "", name, substitutedName: "",

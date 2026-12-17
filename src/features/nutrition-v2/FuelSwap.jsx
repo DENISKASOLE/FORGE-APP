@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { showToast } from "../../components/ui/Toast.jsx";
+import { haptic } from "../../lib/haptics.js";
 import { startOfWeek, addDays } from "../../lib/dateUtils.js";
 import { uid } from "../../lib/uid.js";
 import { compressImage } from "../../lib/compressImage.js";
@@ -102,6 +103,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
   }
 
   async function saveSwap(option) {
+    haptic("success");
     const time = nowHHMM();
     const title = mealShortTitle(option.meal.items);
     const added = option.meal.items.map((it) => ({
@@ -114,6 +116,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
   }
 
   async function logEatingOut() {
+    haptic("success");
     const estimate = meal.eatingOutEstimate && Object.keys(meal.eatingOutEstimate).length ? meal.eatingOutEstimate : plannedTotals;
     const entry = {
       id: uid(), date: todayISO, meal: meal.key, name: "Eating out", foodId: null, qty: null, unit: null,
@@ -125,6 +128,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
   }
 
   async function saveSomethingElse() {
+    haptic("success");
     setSaving(true);
     let photoPath = null;
     if (photoFile) {

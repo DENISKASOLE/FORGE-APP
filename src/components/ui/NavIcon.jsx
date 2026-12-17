@@ -24,6 +24,7 @@ import {
   BookOpen,
   Key,
   Trash,
+  Vibrate,
 } from "@phosphor-icons/react";
 
 const NAV_ICON_COMPONENTS = {
@@ -52,6 +53,7 @@ const NAV_ICON_COMPONENTS = {
   book: BookOpen,
   key: Key,
   trash: Trash,
+  vibrate: Vibrate,
 };
 
 export function NavIcon({ name, size = 21, color = "currentColor", rotate = 0 }) {
