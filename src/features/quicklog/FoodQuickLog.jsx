@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { Sheet, SHEET_ABOVE_DOCK } from "../../components/ui/Sheet.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
+import { haptic } from "../../lib/haptics.js";
 import { useFatSecretResults, getFoodServings, lookupBarcode } from "../../lib/fatsecret.js";
 import { mealChoices, foodEntry, addFoodEntry } from "./quickLogData.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
@@ -31,10 +32,10 @@ function ServingStep({ client, updateClient, food, onDone, onBack, mealKey: fixe
 
   async function add() {
     if (!s || qty <= 0) return;
+    haptic("success");
     setSaving(true);
     try {
       await addFoodEntry(client, updateClient, foodEntry({ food, serving: s, qty, mealKey, ...(dateISO ? { dateISO } : {}) }));
-      if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(10);
       showToast(`Added to ${mealName}.`, "success");
       onDone();
     } catch {
