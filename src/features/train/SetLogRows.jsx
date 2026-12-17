@@ -1,8 +1,9 @@
+import { Fragment, useEffect } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { fmtLoggedSetTotal, fmtHistoryDate } from "../../lib/trainingLogs.js";
-import { weightModeFor, totalLoadLabel } from "../../lib/loadType.js";
+import { weightModeFor } from "../../lib/loadType.js";
 import { TRAIN, trainChip } from "./trainTheme.js";
-import { TRACKING_FIELDS, trackingFieldsFor } from "./trainRoadmap.js";
+import { TRACKING_FIELDS, trackingFieldsFor, rpePickerDismissedBy } from "./trainRoadmap.js";
 import { haptic } from "../../lib/haptics.js";
 import { HapticTap } from "../../components/ui/HapticTap.jsx";
 
@@ -33,6 +34,21 @@ export function SetLogRows({ entry, timed, lastSets, best, rpePickerFor, setRpeP
   const weightMode = weightModeFor(entry);
   const weightLabel = side ? `Kg/${side}` : weightMode === "pair" ? "Kg each" : weightMode === "barbell" ? "Kg/side" : "Kg";
   const columns = `26px ${fields.map((f) => (f === "rpe" ? "0.72fr" : "1fr")).join(" ")} 46px`;
+  const pickerOpenHere = !!rpePickerFor && rpePickerFor.startsWith(`${entry.id}:`);
+  useEffect(() => {
+    if (!pickerOpenHere) return undefined;
+    const onPointerDown = (e) => { if (rpePickerDismissedBy(e.target)) setRpePickerFor(null); };
+    // Ignore the scroll-anchoring adjustment the in-flow picker
+    // itself causes on open; a real scroll after that dismisses.
+    const openedAt = Date.now();
+    const onScroll = () => { if (Date.now() - openedAt > 350) setRpePickerFor(null); };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [pickerOpenHere, setRpePickerFor]);
   const numInput = {
     fontFamily: BRAND.display, width: "100%", minWidth: 0, minHeight: 48,
     background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14,
@@ -69,7 +85,8 @@ export function SetLogRows({ entry, timed, lastSets, best, rpePickerFor, setRpeP
           ? { color: TRAIN.ink, fontWeight: 850 }
           : { color: TRAIN.muted, fontWeight: 500 };
         return (
-          <div key={si} style={{
+          <Fragment key={si}>
+          <div style={{
             display: "grid", gridTemplateColumns: columns, gap: 6, alignItems: "center",
             padding: "8px 6px", margin: "0 -6px", borderRadius: 16, borderTop: `1px solid ${TRAIN.hairline}`,
             background: s.done ? "color-mix(in srgb, var(--accent) 7%, transparent)" : "transparent",
@@ -79,27 +96,21 @@ export function SetLogRows({ entry, timed, lastSets, best, rpePickerFor, setRpeP
             {fields.map((f) => {
               if (f === "rpe") {
                 return (
-                  <div key={f} style={{ position: "relative" }}>
-                    <button data-set-number={s.done ? "logged" : "pending"} onClick={() => setRpePickerFor(rpePickerFor === `${entry.id}:${si}` ? null : `${entry.id}:${si}`)} aria-label={`RPE for set ${si + 1}`} style={{ fontFamily: BRAND.display, width: "100%", minHeight: 48, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, ...(s.rpe ? numStyle() : { color: TRAIN.faint, fontWeight: 500 }), fontSize: 18, textAlign: "center", cursor: "pointer", fontVariantNumeric: "tabular-nums", boxSizing: "border-box" }}>{s.rpe || "—"}</button>
-                    {rpePickerFor === `${entry.id}:${si}` && (
-                      <div style={{ position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 20, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 12, padding: 6, display: "flex", gap: 4, boxShadow: "0 12px 30px -14px rgba(0,0,0,.35)" }}>
-                        {[6, 7, 8, 9, 10].map((n) => (
-                          <button key={n} onClick={() => { patchSet(entry.id, si, { rpe: String(n) }); setRpePickerFor(null); }} style={{ fontFamily: BRAND.display, width: 40, height: 40, borderRadius: 999, border: `1px solid ${String(s.rpe) === String(n) ? TRAIN.deep : TRAIN.hairline}`, background: String(s.rpe) === String(n) ? TRAIN.deep : TRAIN.surface, color: String(s.rpe) === String(n) ? TRAIN.deepInk : TRAIN.ink, fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{n}</button>
-                        ))}
-                      </div>
-                    )}
+                  <div key={f}>
+                    <button data-rpe-toggle="true" aria-expanded={rpePickerFor === `${entry.id}:${si}`} data-set-number={s.done ? "logged" : "pending"} onClick={() => setRpePickerFor(rpePickerFor === `${entry.id}:${si}` ? null : `${entry.id}:${si}`)} aria-label={`RPE for set ${si + 1}`} style={{ fontFamily: BRAND.display, width: "100%", minHeight: 48, background: TRAIN.chip, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, ...(s.rpe ? numStyle() : { color: TRAIN.faint, fontWeight: 500 }), fontSize: 18, textAlign: "center", cursor: "pointer", fontVariantNumeric: "tabular-nums", boxSizing: "border-box" }}>{s.rpe || "—"}</button>
                   </div>
                 );
               }
               const setKey = setKeyOf(f);
-              const totalLabel = f === "weight" ? totalLoadLabel(s.load, entry) : "";
               return (
                 <div key={f} style={{ minWidth: 0 }}>
                   <input className="set-input" data-set-number={s.done ? "logged" : "pending"} inputMode={FIELD_META[f].inputMode} aria-label={`${f === "weight" ? weightLabel : FIELD_META[f].label(side)} set ${si + 1}`}
                     placeholder={FIELD_META[f].placeholder(prev)} value={s[setKey] || ""}
                     onChange={(e) => patchSet(entry.id, si, { [setKey]: e.target.value })}
                     style={{ ...numInput, ...numStyle() }} />
-                  {totalLabel && <div data-total-load="true" style={{ fontFamily: BRAND.sans, fontSize: 10.5, fontWeight: 650, color: TRAIN.deep, textAlign: "center", marginTop: 3, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{totalLabel}</div>}
+                  {/* No "Total Xkg" under the input (Denis 2026-12-17):
+                      it pushed kg out of line with reps/RPE. One-side
+                      math stays in the background for volume/Best. */}
                 </div>
               );
             })}
@@ -117,6 +128,17 @@ export function SetLogRows({ entry, timed, lastSets, best, rpePickerFor, setRpeP
               </button>
             </div>
           </div>
+          {/* RPE picker in flow, never absolute (Denis 2026-12-17):
+              it pushes the rows below it down instead of floating
+              behind the Swap | Add set | History row. */}
+          {rpePickerFor === `${entry.id}:${si}` && (
+            <div data-rpe-picker="true" role="group" aria-label={`Choose RPE for set ${si + 1}`} style={{ display: "flex", gap: 6, justifyContent: "flex-end", padding: "2px 6px 10px" }}>
+              {[6, 7, 8, 9, 10].map((n) => (
+                <button key={n} onClick={() => { patchSet(entry.id, si, { rpe: String(n) }); setRpePickerFor(null); }} style={{ fontFamily: BRAND.display, width: 42, height: 42, borderRadius: 999, border: `1px solid ${String(s.rpe) === String(n) ? TRAIN.deep : TRAIN.hairline}`, background: String(s.rpe) === String(n) ? TRAIN.deep : TRAIN.surface, color: String(s.rpe) === String(n) ? TRAIN.deepInk : TRAIN.ink, fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{n}</button>
+              ))}
+            </div>
+          )}
+          </Fragment>
         );
       })}
       {/* Denis 2026-12-16: one action row filling the width, in this

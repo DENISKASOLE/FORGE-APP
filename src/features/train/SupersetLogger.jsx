@@ -5,7 +5,7 @@ import { isTimedExercise } from "../../lib/browser.js";
 import { resolveExerciseThumb } from "../../lib/exerciseVideos.js";
 import { lastSessionSetsFor, bestSetFor, fmtLoggedSetTotal, fmtHistoryDate } from "../../lib/trainingLogs.js";
 import { entryDone, targetLine } from "./trainRoadmap.js";
-import { ChipRow, NextPill, MuscleTargetRow, CollapseButton } from "./trainCards.jsx";
+import { ChipRow, NextPill, MuscleTargetRow } from "./trainCards.jsx";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { getExerciseMeta } from "../../lib/exerciseMeta.js";
 import { SetLogRows } from "./SetLogRows.jsx";
@@ -19,9 +19,8 @@ import { TRAIN } from "./trainTheme.js";
 // exercise (see groupSessionSteps in lib/trainingLogs.js) - this component
 // only changes which entry is currently visible, and that choice is local,
 // unsaved screen state.
-export function SupersetLogger({ isCoach = false, group, exById, logsBefore, taxonomyMap = {}, customExercises = [], rpePickerFor, setRpePickerFor, patchSet, patchEntry, addSet, toggleDone, renderMenu = null, onHistory = null, onAllDone = null, onCollapse = null }) {
+export function SupersetLogger({ isCoach = false, group, exById, logsBefore, taxonomyMap = {}, customExercises = [], rpePickerFor, setRpePickerFor, patchSet, patchEntry, addSet, toggleDone, renderMenu = null, onHistory = null }) {
   const [activeIdx, setActiveIdx] = useState(0);
-  const [justCompleted, setJustCompleted] = useState(false);
   const [subFor, setSubFor] = useState(null);
   const active = Math.min(activeIdx, group.length - 1);
   const entry = group[active];
@@ -35,24 +34,13 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
   const exMeta = getExerciseMeta(effectiveName, { dbMetaByName: taxonomyMap, customItems: customExercises });
   const subbing = subFor === entry.id;
 
-  function selectTab(i) { setActiveIdx(i); setJustCompleted(false); setSubFor(null); }
+  function selectTab(i) { setActiveIdx(i); setSubFor(null); setRpePickerFor(null); }
+  // No auto-turn (Denis 2026-12-17): ticking a set stays on this
+  // exercise, even when all its sets are done. The client taps
+  // exercise B themselves when they are ready to log it.
   function handleToggleDone(en, si) {
-    const marking = !en.sets[si]?.done;
-    // No rest countdown (Denis, 2026-12-15): ticking A flips straight
-    // to B, ticking B flips back to A for the next round.
     toggleDone(en, si);
-    setJustCompleted(marking);
-    if (marking) {
-      const simulated = group.map((g) => (g.id === en.id
-        ? { ...g, sets: g.sets.map((x, i) => (i === si ? { ...x, done: true } : x)) }
-        : g));
-      if (simulated.every(entryDone)) { onAllDone?.(); return; }
-      if (group.length > 1) { setActiveIdx((active + 1) % group.length); setSubFor(null); }
-    }
   }
-
-  const nextEntry = group[(active + 1) % group.length];
-  const nextLabel = nextEntry?.substitutedName || nextEntry?.name || "";
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -97,7 +85,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
           No third repeated header for the picked exercise; straight to
           its prescription, chips, cues and sets like other exercises. */}
       <div>
-        <MuscleTargetRow muscle={exMeta?.muscleGroup} target={targetLine({ ...ex, name: effectiveName }, entry.sets.length)} rightSlot={<span style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>{renderMenu ? renderMenu(entry) : null}{onCollapse && <CollapseButton name={`superset ${group.map((g) => g.substitutedName || g.name).join(" + ")}`} onTap={onCollapse} />}</span>} />
+        <MuscleTargetRow muscle={exMeta?.muscleGroup} target={targetLine({ ...ex, name: effectiveName }, entry.sets.length)} rightSlot={renderMenu ? renderMenu(entry) : null} />
         <ChipRow chips={[
           ex.tempo ? `Tempo ${ex.tempo}` : null,
           entry.substitutedName ? `Swapped for ${entry.name}` : null,
@@ -112,9 +100,6 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
 
       {subbing && <SwapExercise key={entry.id} hideButton entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(subbing ? null : entry.id)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />}
 
-      {justCompleted && (
-        <div style={{ fontFamily: BRAND.sans, color: TRAIN.muted, fontSize: 13.5, fontWeight: 500 }}>Now {nextLabel} for the next set</div>
-      )}
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { ProgramWeekView, ProgramMonthView, ProgramTab, WorkoutSession, DayDetail, TrainDayRow, ExercisePreviewSheet, trainRingState } from "./TrainScreens.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
+import { rpePickerDismissedBy } from "./trainRoadmap.js";
+import { readFileSync } from "node:fs";
 import { isTrainImmersive } from "./trainRoadmap.js";
 import { ExerciseVisual } from "./ExerciseVisual.jsx";
 import { newProgram, newWorkout, newBlock, newExercise, buildProgramDays, normalizeProgramDays, programTiming, programNameForClient } from "../../lib/programModel.js";
@@ -287,15 +289,13 @@ describe("train redesign smoke", () => {
     expect(html).toContain("Next");
     expect(html).toContain("Technique cues");
     expect(html).toContain("›");
-    // HubFit chevrons (Denis 2026-12-16): collapsed rows › with
-    // Expand label, open exercise ⌄ with Collapse label.
-    expect(html).toContain('data-expand-chevron="true"');
-    expect(html).toContain('aria-label="Expand Incline Dumbbell Press"');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('data-collapse-chevron="true"');
-    expect(html).toContain('aria-label="Collapse Barbell Bench Press"');
-    expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain('data-chevron="down"');
+    // No chevron collapse/expand in the logger (Denis 2026-12-17):
+    // small rows just open on tap, the open exercise has no ⌄.
+    expect(html).not.toContain('data-expand-chevron="true"');
+    expect(html).toContain('aria-label="Open Incline Dumbbell Press"');
+    expect(html).not.toContain('data-collapse-chevron="true"');
+    expect(html).not.toContain('aria-label="Collapse Barbell Bench Press"');
+    expect(html).not.toContain('data-chevron="down"');
     // No C1/B1-style code labels in the client logger (2026-12-16);
     // the muscle chip shows instead. Coach keeps the code.
     expect(html).not.toContain(">B1<");
@@ -422,12 +422,57 @@ describe("train redesign smoke", () => {
     const client = { id: "c1", name: "DENIS", trainer_id: null };
     const html = renderToString(<WorkoutSession client={client} program={program} week={week} workout={workout} session={session} logsBefore={emptyTrainingLogs()} onUpdate={() => {}} onFinish={() => {}} onExit={() => {}} />);
     expect(html).toContain("Incline Dumbbell Press");
-    // Open superset step carries its own collapse chevron.
-    expect(html).toContain('aria-label="Collapse superset Incline Dumbbell Press + Incline Bicep Curl"');
+    // No collapse chevron on the open superset either (2026-12-17).
+    expect(html).not.toContain("Collapse superset");
+    expect(html).not.toContain('data-collapse-chevron="true"');
     expect(html).toContain('data-exercise-action-row="true"');
     const order = ['data-action="swap"', 'data-action="add-set"', 'data-action="history"'].map((t) => html.indexOf(t));
     expect(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1]))).toBe(true);
     expect(html).not.toContain("Swap exercise");
+  });
+  it("no Total kg under the kg input; RPE picker in flow above the action row (Denis 2026-12-17)", () => {
+    const entry = { id: "e1", name: "DB Lateral Raises", sets: [1, 2, 3].map(() => ({ load: "12.5", reps: "15", duration: "", rpe: "", done: false })) };
+    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={[]} best={null} rpePickerFor="e1:2" setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} onHistory={() => {}} onSwap={() => {}} />);
+    // One-side math stays background: no Total text, rows stay aligned.
+    expect(html).not.toContain("Total 25kg");
+    expect(html).not.toContain("data-total-load");
+    expect(html).toContain("Kg each");
+    // Picker renders in flow (not absolute) between the last set row
+    // and the Swap | Add set | History row, so it can never sit
+    // behind that row.
+    expect(html).toContain('data-rpe-picker="true"');
+    const pickerAt = html.indexOf('data-rpe-picker="true"');
+    expect(html.slice(pickerAt, pickerAt + 220)).not.toContain("position:absolute");
+    expect(pickerAt).toBeLessThan(html.indexOf('data-exercise-action-row="true"'));
+    expect(html).toContain('data-rpe-toggle="true"');
+  });
+  it("RPE picker dismisses on outside tap, not on picker or toggle taps", () => {
+    const el = (inside) => ({ closest: (sel) => (inside.includes(sel) ? {} : null) });
+    expect(rpePickerDismissedBy(el([]))).toBe(true);
+    expect(rpePickerDismissedBy(null)).toBe(true);
+    expect(rpePickerDismissedBy(el(["[data-rpe-picker]"]))).toBe(false);
+    expect(rpePickerDismissedBy(el(["[data-rpe-toggle]"]))).toBe(false);
+    const src = readFileSync(new URL("./SetLogRows.jsx", import.meta.url), "utf8");
+    expect(src).toContain('document.addEventListener("pointerdown"');
+    expect(src).toContain('window.addEventListener("scroll"');
+  });
+  it("no auto-advance: ticking last set or a superset set never switches exercise (Denis 2026-12-17)", () => {
+    const screens = readFileSync(new URL("./TrainScreens.jsx", import.meta.url), "utf8");
+    const superset = readFileSync(new URL("./SupersetLogger.jsx", import.meta.url), "utf8");
+    // Single: toggleDone only logs the set, no advance/collapse/scroll.
+    expect(screens).not.toContain("advanceFrom");
+    expect(screens).not.toContain("collapseAndNext");
+    const toggle = screens.slice(screens.indexOf("function toggleDone"), screens.indexOf("function finish()"));
+    expect(toggle).not.toContain("setOpenIdx");
+    expect(toggle).not.toContain("scrollIntoView");
+    // Superset: ticking stays on the same exercise, no auto-turn.
+    expect(superset).not.toContain("onAllDone");
+    expect(superset).not.toContain("(active + 1) % group.length");
+    const handle = superset.slice(superset.indexOf("function handleToggleDone"), superset.indexOf("return ("));
+    expect(handle).not.toContain("setActiveIdx");
+    // Manual switching still exists: small rows and superset tabs.
+    expect(screens).toContain("onTap={() => selectStep(i)}");
+    expect(superset).toContain("onClick={() => selectTab(i)}");
   });
   it("video thumbnails carry the red YouTube play badge; illustrations do not", () => {
     const thumb = { videoId: "abc", thumb: "https://img.youtube.com/vi/abc/mqdefault.jpg", thumbs: ["https://img.youtube.com/vi/abc/mqdefault.jpg"] };

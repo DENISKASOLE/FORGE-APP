@@ -52,9 +52,9 @@ import { ExerciseDetailModal } from "./ExerciseDetailModal.jsx";
 import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
 import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, trainLabel } from "./trainTheme.js";
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
-import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill, MuscleTargetRow, CollapseButton } from "./trainCards.jsx";
+import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill, MuscleTargetRow } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
-import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, stepDone, firstOpenStep, loggedLine, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
+import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, firstOpenStep, loggedLine, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 import { WEIGHT_MODES, BAR_OPTIONS, weightModeFor, barKgFor, totalLoadKg, fmtKg, weightModeHint } from "../../lib/loadType.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 import { METHOD_TEMPLATES, METHOD_SECTIONS, QUALITIES, ATHLETIC_CATALOGUE, programFromMethodTemplate, blankMethodProgram, weekBalance, suggestionsFor, exerciseFromCatalogue } from "./forgeMethod.js";
@@ -749,7 +749,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   const steps = groupSessionSteps(session, workout);
   const total = steps.length;
   const [openIdx, setOpenIdx] = useState(() => firstOpenStep(groupSessionSteps(session, workout)));
-  const open = openIdx; // may equal total: everything done, all small rows
+  const open = openIdx; // may equal total on entry if everything was already done
   const [, forceTick] = useState(0);
   useEffect(() => { const t = setInterval(() => forceTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const exById = {};
@@ -769,28 +769,12 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     if (!entry) return;
     patchEntry(entryId, { sets: [...entry.sets, { setId: null, reps: "", load: "", duration: "", rpe: "", done: false }] });
   }
-  function advanceFrom(stepIdx, nextEntries) {
-    const nextSteps = groupSessionSteps({ ...session, entries: nextEntries }, workout);
-    const next = nextSteps.findIndex((s, i) => i > stepIdx && !stepDone(s));
-    // Done exercise collapses small; next opens big. None left: all
-    // collapse to small ticked rows.
-    setOpenIdx(next === -1 ? nextSteps.length : next);
-  }
-  // Chevron collapse (Denis 2026-12-16, HubFit shape): tapping the
-  // open exercise's ⌄ collapses it and opens the NEXT step, which
-  // the openIdx effect scrolls into view (pushes up). Last step
-  // just collapses to small rows.
-  function collapseAndNext(stepIdx) {
-    setMenuFor(null); setPanel(null);
-    setOpenIdx(stepIdx + 1 < total ? stepIdx + 1 : total);
-  }
-  // Smooth-scroll the newly opened exercise into view (not on mount).
-  const stepRefs = useRef({});
-  const mountedRef = useRef(false);
-  useEffect(() => {
-    if (!mountedRef.current) { mountedRef.current = true; return; }
-    stepRefs.current[openIdx]?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [openIdx]);
+  // No auto-advance, no chevron collapse, no auto-scroll (Denis
+  // 2026-12-17): ticking sets never switches or collapses the open
+  // exercise, even when every set is ticked, so Add set stays
+  // reachable. The client taps the next exercise themselves.
+  // Changing exercise manually dismisses any open RPE picker.
+  function selectStep(i) { setRpePickerFor(null); setMenuFor(null); setPanel(null); setOpenIdx(i); }
   function toggleDone(entry, si) {
     const meta = exById[entry.exerciseId];
     const target = meta?.ex.sets[si];
@@ -807,12 +791,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     // No rest timer in the logger (Denis, 2026-12-15): ticking a set
     // never starts a countdown. The elapsed session clock up top stays,
     // and "rest 90s" remains as prescription info in the meta line.
-    // Single exercise finished: collapse it and open the next one.
-    const stepIdx = steps.findIndex((st) => stepEntries(st).some((e) => e.id === entry.id));
-    if (stepIdx !== -1 && steps[stepIdx].type === "single") {
-      const updated = nextEntries.find((e) => e.id === entry.id);
-      if (entryDone(updated)) advanceFrom(stepIdx, nextEntries);
-    }
   }
   function finish() { haptic("success"); const completed = { ...session, status: "completed", completedAt: new Date().toISOString() }; setFinished(completed); onUpdate(completed); }
   function newAdHocEntry(name, supersetGroupId = null) {
@@ -1220,10 +1198,10 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
             const name = entry.substitutedName || entry.name;
             const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
             return (
-              <SmallExerciseRow key={entry.id} name={name} chevron
+              <SmallExerciseRow key={entry.id} name={name}
                 meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
                 thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup} done={entryDone(entry)}
-                onTap={() => setOpenIdx(i)} />
+                onTap={() => selectStep(i)} />
             );
           })}
         </div>
@@ -1233,9 +1211,9 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     const name = entry.substitutedName || entry.name;
     const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
     return (
-      <SmallExerciseRow name={name} chevron meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
+      <SmallExerciseRow name={name} meta={smallRowMeta(entry, exById[entry.exerciseId]?.ex)}
         thumb={thumbFor(entry)} muscleGroup={exMeta?.muscleGroup}
-        done={entryDone(entry)} onTap={() => setOpenIdx(i)} />
+        done={entryDone(entry)} onTap={() => selectStep(i)} />
     );
   }
 
@@ -1280,7 +1258,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
           ]}
           hideMeta
           onVisualTap={() => setSheetEntryId(entry.id)}
-          right={<span style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>{renderMenu(entry)}<CollapseButton name={name} onTap={() => collapseAndNext(i)} /></span>}
+          right={renderMenu(entry)}
         />
         <MuscleTargetRow muscle={exMeta?.muscleGroup} target={targetLine({ ...ex, name }, entry.sets.length)} extras={[ex.sets?.some((x) => x.targetLoad) ? fmtLoad([...new Set(ex.sets.map((x) => x.targetLoad).filter(Boolean))][0], ex.loadType) : null, ex.rest ? `rest ${ex.rest}` : null].filter(Boolean).map((x) => ` · ${x}`).join("")} />
         <div style={{ marginTop: 8 }}>
@@ -1363,7 +1341,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                 ? { border: "1px solid color-mix(in srgb, var(--accent) 38%, var(--line))", borderRadius: 26, background: TRAIN.surface, boxShadow: TRAIN.shadowSoft, padding: 12, marginBottom: 10 }
                 : { border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 18, padding: "6px 6px 6px 0", marginBottom: 10 }) : {}) }}>
               {grp.items.map(({ step, i }) => (
-                <div key={stepEntries(step)[0]?.id || i} ref={(el) => { stepRefs.current[i] = el; }} style={{ minWidth: 0, scrollMarginTop: 84, scrollMarginBottom: 120 }}>
+                <div key={stepEntries(step)[0]?.id || i} style={{ minWidth: 0, scrollMarginTop: 84, scrollMarginBottom: 120 }}>
               {i !== open ? collapsedLine(step, i) : step.type === "superset" ? (
                 <div style={grp.group ? { minWidth: 0 } : { ...trainCard, padding: 12, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
                   <SupersetLogger
@@ -1384,8 +1362,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                     onExit={handleExit}
                     renderMenu={renderMenu}
                     onHistory={(entry) => openPanel(entry, "history")}
-                    onAllDone={() => advanceFrom(i, session.entries)}
-                    onCollapse={() => collapseAndNext(i)}
                   />
                   {step.entries.map((e) => <div key={e.id}>{renderPanel(e)}</div>)}
                 </div>

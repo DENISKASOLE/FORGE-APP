@@ -369,3 +369,11 @@ export function summaryShareText(session, summary) {
 // Training screens (preview, logger, finish, report) hide the client
 // bottom nav; the Train days home keeps it.
 export function isTrainImmersive(live, openKey) { return !!(live || openKey); }
+
+// Denis 2026-12-17: an open RPE picker must never persist. Tapping
+// anywhere outside the picker (and outside an RPE toggle, whose own
+// click opens/closes/switches it) dismisses it; scrolling does too.
+export function rpePickerDismissedBy(target) {
+  if (!target || typeof target.closest !== "function") return true;
+  return !target.closest("[data-rpe-picker]") && !target.closest("[data-rpe-toggle]");
+}
