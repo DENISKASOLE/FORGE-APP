@@ -1,6 +1,7 @@
 import { BRAND } from "../../theme/tokens.js";
 import { clampPct, chartPoints, pointsToPath } from "./designMath.js";
 import { haptic } from "../../lib/haptics.js";
+import { HapticTap } from "./HapticTap.jsx";
 import { useDragBubble } from "../../lib/dragBubble.js";
 
 // Forge design system v2 (Dec 2026) - the mockup language Denis approved:
@@ -75,6 +76,7 @@ export function SegmentedControl({ options, value, onChange, style = {} }) {
             }}
           >
             {label}
+            <HapticTap />
           </button>
         );
       })}

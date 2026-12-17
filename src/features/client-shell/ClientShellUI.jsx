@@ -16,6 +16,7 @@ import { usePhotoUrl } from "../../lib/storage.js";
 import { inkOn } from "../../lib/colorUtils.js";
 import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 import { haptic } from "../../lib/haptics.js";
+import { HapticTap } from "../../components/ui/HapticTap.jsx";
 import { useDragBubble } from "../../lib/dragBubble.js";
 
 export function ScheduledView({ clients, selectClient }) {
@@ -183,6 +184,7 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0, hidden = fals
             <button key={item.key} onClick={() => { if (!active) haptic("tap"); setTab(item.key); }} tabIndex={navHidden ? -1 : undefined} aria-current={i === activeIndex ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? BRAND.gold : BRAND.muted }}>
               {item.key === "me_hub" ? <NavAvatar client={client} unread={unread} active={active} /> : <NavIcon name={item.icon} size={22} color={active ? BRAND.gold : BRAND.muted} />}
               <span style={{ fontSize: 11, fontWeight: active ? 600 : 500, whiteSpace: "nowrap" }}>{item.label}</span>
+              <HapticTap />
             </button>
           );
         })}

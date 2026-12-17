@@ -32,7 +32,6 @@ import { ClientBottomNav, HubScreen, ClientAvatar, ClientSettingsModal } from ".
 import { SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
-import { HapticsToggle } from "../../components/ui/HapticsToggle.jsx";
 import { QuickLogMenu } from "../quicklog/QuickLogMenu.jsx";
 import { HomeDaily } from "../home/HomeDaily.jsx";
 import { NotificationsScreen, useClientNotifications } from "../home/NotificationBell.jsx";
@@ -263,7 +262,6 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
             <SettingsGroup label="Account">
               <SettingsRow icon="card" color={BRAND.yellow} title="Payments" value={paymentStatus(client).label} onClick={() => setTab("payments")} />
               <SettingsRow icon="moon" color={BRAND.gold} title="Appearance" right={<ThemeToggle />} />
-              <SettingsRow icon="vibrate" color={BRAND.green} title="Haptics" sub="Vibration on taps" right={<HapticsToggle />} />
               <SettingsRow icon="key" color={BRAND.muted} title="Privacy & security" sub="Password & security" onClick={() => setShowSettings(true)} last />
             </SettingsGroup>
             {/* Coaching policies live in Settings (Denis, 2026-12-16),
