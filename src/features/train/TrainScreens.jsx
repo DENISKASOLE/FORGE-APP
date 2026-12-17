@@ -1320,7 +1320,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   return (
     <>
     {!isCoach && <FixedTopBar label="Workout header">{loggerHeader}</FixedTopBar>}
-    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: isCoach ? "14px 0 124px" : "76px 0 124px" }}>
+    <div style={{ ...trainPage, display: "grid", gap: 6, maxWidth: "100%", overflowX: "clip", padding: isCoach ? "14px 0 calc(28px + env(safe-area-inset-bottom, 0px))" : "76px 0 calc(28px + env(safe-area-inset-bottom, 0px))" }}>
       {isCoach && (
         <div style={{ padding: "4px 0 8px", margin: "-4px 0 0" }}>{loggerHeader}</div>
       )}
@@ -1341,7 +1341,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                 ? { border: "1px solid color-mix(in srgb, var(--accent) 38%, var(--line))", borderRadius: 26, background: TRAIN.surface, boxShadow: TRAIN.shadowSoft, padding: 12, marginBottom: 10 }
                 : { border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 18, padding: "6px 6px 6px 0", marginBottom: 10 }) : {}) }}>
               {grp.items.map(({ step, i }) => (
-                <div key={stepEntries(step)[0]?.id || i} style={{ minWidth: 0, scrollMarginTop: 84, scrollMarginBottom: 120 }}>
+                <div key={stepEntries(step)[0]?.id || i} style={{ minWidth: 0, scrollMarginTop: 84, scrollMarginBottom: 24 }}>
               {i !== open ? collapsedLine(step, i) : step.type === "superset" ? (
                 <div style={grp.group ? { minWidth: 0 } : { ...trainCard, padding: 12, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
                   <SupersetLogger
@@ -1374,17 +1374,17 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
         </div>
       ))}
       </RoadmapThread>
-      <FixedActionBar label="Finish workout">
-        <TrainPrimary onClick={editing ? handleExit : finish} style={{ padding: "14px 20px", fontSize: 16, whiteSpace: "nowrap" }}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
-        {/* Bubble (Denis 2026-12-16): bare text over scrolling
-            content was unreadable. Add exercise + sets count share
-            one opaque Forge chip pill; Finish pill unchanged. */}
-        <span data-add-exercise-bubble="true" className="liquid-glass" style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 999, padding: "0 11px", minHeight: 44, boxSizing: "border-box" }}>
-          <button onClick={() => (addingExercise ? closeAddExercise() : setAddingExercise(true))} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 13.5, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0, whiteSpace: "nowrap" }}>+ Add exercise</button>
+      {/* End of the list only (Denis 2026-12-17): no fixed tray
+          eating logging space. Scroll past the last exercise and
+          Finish + Add exercise sit there on one row. */}
+      <div data-logger-end-actions="true" style={{ display: "flex", alignItems: "stretch", gap: 10, marginTop: 14, minWidth: 0 }}>
+        <TrainPrimary onClick={editing ? handleExit : finish} style={{ flex: "1 1 0", minWidth: 0, padding: "14px 10px", fontSize: 15.5, whiteSpace: "nowrap" }}>{editing ? "Done editing" : "Finish workout"}</TrainPrimary>
+        <span data-add-exercise-bubble="true" className="liquid-glass" style={{ flex: "1 1 0", minWidth: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 999, padding: "0 8px", minHeight: 52, boxSizing: "border-box" }}>
+          <button onClick={() => (addingExercise ? closeAddExercise() : setAddingExercise(true))} style={{ background: "transparent", border: "none", color: TRAIN.ink, fontWeight: 600, fontSize: 13, cursor: "pointer", minHeight: 44, fontFamily: BRAND.sans, padding: 0, whiteSpace: "nowrap" }}>+ Add exercise</button>
           <span aria-hidden="true" style={{ width: 1, height: 18, background: TRAIN.lineStrong, flexShrink: 0 }} />
-          <span style={{ color: TRAIN.muted, fontSize: 13, fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{setsDoneCount}/{setsTotalCount} sets</span>
+          <span style={{ color: TRAIN.muted, fontSize: 12.5, fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{setsDoneCount}/{setsTotalCount} sets</span>
         </span>
-      </FixedActionBar>
+      </div>
       {addingExercise && (
         <div ref={addPanelRef} data-add-exercise-panel="true" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "stretch" }}>
           <div style={{ ...trainTitle, fontSize: 17 }}>Add exercise</div>

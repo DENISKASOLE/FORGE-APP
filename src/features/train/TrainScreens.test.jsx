@@ -327,11 +327,19 @@ describe("train redesign smoke", () => {
     expect(html).toContain("⇄ Swap");
     expect(html).not.toContain("Swap exercise");
     expect((html.match(/flex:1 1 0/g) || []).length).toBeGreaterThanOrEqual(3);
-    // Bottom bar readable over scrolling content: Add exercise and
-    // the sets count share one liquid-glass bubble (2026-12-16).
+    // Finish + Add exercise live at the very end of the exercise
+    // list on one row, never a fixed tray over the logging screen
+    // (Denis 2026-12-17). Add exercise + sets count share the
+    // liquid-glass bubble.
+    expect(html).toContain('data-logger-end-actions="true"');
+    expect(html).not.toContain('data-fixed-action-bar="true"');
+    expect(html).not.toContain('data-action-tray="true"');
     expect(html).toContain('data-add-exercise-bubble="true"');
     expect(html).toContain("+ Add exercise");
+    expect(html).toContain("Finish workout");
     expect(html).toMatch(/data-add-exercise-bubble="true" class="liquid-glass"/);
+    expect(html.indexOf('data-logger-end-actions="true"')).toBeGreaterThan(html.indexOf("+ Add set"));
+    expect(html.replace(/<!-- -->/g, "")).toMatch(/\d+\/\d+ sets/);
     // Logger top bar is FIXED via portal, never sticky in the grid
     // page where it scrolls away. Denis 2026-12-15: Exit left bigger
     // and teal, session name centre bold capitals, clock right, NO
