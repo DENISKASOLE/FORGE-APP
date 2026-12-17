@@ -7,6 +7,7 @@ import "./styles/global.css";
 import App from "./App.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { startServiceWorkerUpdates } from "./lib/appUpdate.js";
+import { installGlobalHaptics } from "./lib/hapticsGlobal.js";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
@@ -23,3 +24,8 @@ createRoot(document.getElementById("root")).render(
 // waiting update shows the "Update ready" pill instead (see
 // lib/appUpdate.js + components/ui/UpdatePill.jsx).
 startServiceWorkerUpdates();
+
+// Haptic tick on every tap, everywhere (Denis, 2026-12-17).
+// iPhone: switch-label overlays injected as screens render.
+// Android: delegated vibrate. Desktop: nothing installed.
+installGlobalHaptics();
