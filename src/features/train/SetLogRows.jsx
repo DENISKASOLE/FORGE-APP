@@ -4,6 +4,7 @@ import { weightModeFor, totalLoadLabel } from "../../lib/loadType.js";
 import { TRAIN, trainChip } from "./trainTheme.js";
 import { TRACKING_FIELDS, trackingFieldsFor } from "./trainRoadmap.js";
 import { haptic } from "../../lib/haptics.js";
+import { HapticTap } from "../../components/ui/HapticTap.jsx";
 
 // Shared set-logging rows: set #, tracking-field columns, tick. Used by
 // the single-exercise roadmap view and SupersetLogger so both stay on
@@ -103,7 +104,7 @@ export function SetLogRows({ entry, timed, lastSets, best, rpePickerFor, setRpeP
               );
             })}
             <div style={{ display: "grid", placeItems: "center" }}>
-              <button aria-label={s.done ? `Set ${si + 1} done, tap tick to undo` : `Tick to complete set ${si + 1}`} aria-pressed={!!s.done} onClick={() => { if (!s.done) haptic("tick"); toggleDone(entry, si); }} style={{ width: 46, height: 48, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "grid", placeItems: "center", padding: 0, touchAction: "manipulation" }}>
+              <button aria-label={s.done ? `Set ${si + 1} done, tap tick to undo` : `Tick to complete set ${si + 1}`} aria-pressed={!!s.done} onClick={() => { if (!s.done) haptic("tick"); toggleDone(entry, si); }} style={{ position: "relative", width: 46, height: 48, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", display: "grid", placeItems: "center", padding: 0, touchAction: "manipulation" }}>
                 <span style={{
                   width: 38, height: 38, borderRadius: "50%", display: "grid", placeItems: "center",
                   border: `1.5px solid ${s.done ? TRAIN.deep : isCurrent ? TRAIN.deep : TRAIN.lineStrong}`,
@@ -112,6 +113,7 @@ export function SetLogRows({ entry, timed, lastSets, best, rpePickerFor, setRpeP
                   fontSize: 17, fontWeight: 800, lineHeight: 1, boxSizing: "border-box",
                   boxShadow: s.done ? "0 8px 18px -10px rgba(14,94,90,.6)" : "none",
                 }}>✓</span>
+                <HapticTap />
               </button>
             </div>
           </div>

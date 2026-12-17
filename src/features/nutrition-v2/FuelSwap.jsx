@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { haptic } from "../../lib/haptics.js";
+import { HapticTap } from "../../components/ui/HapticTap.jsx";
 import { startOfWeek, addDays } from "../../lib/dateUtils.js";
 import { uid } from "../../lib/uid.js";
 import { compressImage } from "../../lib/compressImage.js";
@@ -244,7 +245,7 @@ export function FuelSwap({ client, plan, meal, todayISO, entries, todayMarks, on
         </div>
 
         {!compact && <div style={{ flex: 1 }} />}
-        <button onClick={saveMain} disabled={saving} style={{ height: compact ? 50 : 54, borderRadius: 16, background: FUEL.text, color: FUEL.onText, border: "none", fontSize: 13, letterSpacing: ".12em", textTransform: "uppercase", cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>{saving ? "Saving..." : `Save ${meal.name.toLowerCase()}`}</button>
+        <button onClick={saveMain} disabled={saving} style={{ position: "relative", height: compact ? 50 : 54, borderRadius: 16, background: FUEL.text, color: FUEL.onText, border: "none", fontSize: 13, letterSpacing: ".12em", textTransform: "uppercase", cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>{saving ? "Saving..." : `Save ${meal.name.toLowerCase()}`}{!saving && <HapticTap />}</button>
       </div>
     </div>
   );

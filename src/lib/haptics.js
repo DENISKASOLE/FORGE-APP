@@ -1,19 +1,30 @@
 // Haptic feedback (Denis, 2026-12-17: the HubFit tap feel).
+// Automatic, always on, no Settings toggle (Denis, same evening:
+// phone test felt nothing and he wants no button for it).
 //
 // Platform reality, honestly:
-// - Android / Chrome: navigator.vibrate works, real patterns below.
-// - iPhone Safari and installed PWA: navigator.vibrate does not exist.
-//   iOS 17.4+ fires a system haptic when a native switch input
-//   (<input type="checkbox" switch>) toggles, so we keep one hidden
-//   switch and click its label on the user's tap. That is a side
-//   effect, not an API: best-effort only, one light tick, no control
-//   over strength or pattern, and Apple could remove it. Older iOS
-//   gets nothing. It must never break or delay a tap, so every path
-//   is wrapped and failures are silent.
+// - Android / Chrome: navigator.vibrate works, real patterns below,
+//   fired synchronously inside the tap handler.
+// - iPhone Safari and installed PWA: navigator.vibrate does not
+//   exist. iOS 17.4+ plays a system tick when a native switch
+//   (<input type="checkbox" switch>) toggles, BUT since iOS 26.5
+//   WebKit only plays it when the user's own finger tap toggles the
+//   switch. A scripted label.click() is untrusted and now silent,
+//   which is exactly why Denis felt nothing: the first build clicked
+//   a hidden label from JavaScript. The working technique is a
+//   transparent switch label laid over the tap target itself
+//   (components/ui/HapticTap.jsx), so the real tap lands on the
+//   label, flips the switch and ticks, then forwards to the button.
+//   One fixed-strength tick per tap, no patterns, and Apple could
+//   still remove it. Older iOS (<17.4) gets nothing.
+// - Dragging across tabs cannot tick per tab on iPhone (no new real
+//   tap per tab); Android still ticks per tab crossed. The press
+//   itself ticks once on iPhone because the finger lands on a label.
 //
-// Call only from a user gesture (tap handler). Key moments only:
-// tab change, set ticked, food logged, workout finished, segmented
-// change, primary save. Not every button.
+// haptic() below is therefore the Android path only; on iPhone it
+// returns false and the overlay does the work. Never throws, never
+// delays a tap. prefers-reduced-motion is respected (standard
+// accessibility signal; Denis asked for automatic, not forced).
 
 export const HAPTIC_PATTERNS = {
   tap: [8],
@@ -22,32 +33,7 @@ export const HAPTIC_PATTERNS = {
   warning: [28, 55, 28],
 };
 
-// How many iOS switch ticks stand in for each pattern (strength is
-// fixed by iOS, so success/warning just repeat the tick).
-const IOS_TICKS = { tap: 1, tick: 1, success: 2, warning: 3 };
-
-const SETTING_KEY = "forge-haptics";
 let lastFiredAt = 0;
-let switchLabel = null;
-
-export function hapticsEnabled() {
-  try {
-    if (typeof localStorage === "undefined") return true;
-    return localStorage.getItem(SETTING_KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
-
-export function setHapticsEnabled(on) {
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(SETTING_KEY, on ? "on" : "off");
-    }
-  } catch {
-    // Private mode etc: setting just will not stick.
-  }
-}
 
 function reducedMotion() {
   try {
@@ -59,9 +45,14 @@ function reducedMotion() {
   }
 }
 
-function isIOS() {
+// True where the switch-overlay technique is the only haptic path:
+// iPhone/iPad Safari or PWA (no navigator.vibrate). HapticTap uses
+// this to decide whether to render its transparent label at all, so
+// Android/desktop DOM stays clean.
+export function isIOSHaptics() {
   try {
     if (typeof navigator === "undefined") return false;
+    if (typeof navigator.vibrate === "function") return false;
     const ua = navigator.userAgent || "";
     // iPadOS 13+ reports as MacIntel with touch points.
     return /iphone|ipad|ipod/i.test(ua)
@@ -71,59 +62,27 @@ function isIOS() {
   }
 }
 
-function iosSwitchTick() {
-  const label = ensureSwitch();
-  if (label) label.click();
-}
-
-function ensureSwitch() {
-  try {
-    if (switchLabel && switchLabel.isConnected) return switchLabel;
-    if (typeof document === "undefined" || !document.body) return null;
-    const label = document.createElement("label");
-    label.setAttribute("aria-hidden", "true");
-    // Rendered but invisible: display:none switches do not tick.
-    label.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden";
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.setAttribute("switch", "");
-    input.tabIndex = -1;
-    label.appendChild(input);
-    document.body.appendChild(label);
-    switchLabel = label;
-    return label;
-  } catch {
-    return null;
-  }
-}
-
-// Test hook: forget the cached switch element.
+// Test hook: forget the anti-spam timestamp.
 export function _resetHapticsForTests() {
-  switchLabel = null;
   lastFiredAt = 0;
 }
 
 export function haptic(kind = "tap") {
   try {
-    if (!hapticsEnabled() || reducedMotion()) return false;
+    if (reducedMotion()) return false;
+    if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+      // iPhone: tick comes from the HapticTap overlay under the
+      // finger, never from script. Nothing to do here.
+      return false;
+    }
     const pattern = HAPTIC_PATTERNS[kind] || HAPTIC_PATTERNS.tap;
-    // Nested handlers (button inside a tappable row) must not double-fire.
+    // Synchronous anti-spam only: nested handlers (button inside a
+    // tappable row) must not double-fire. The first tick of a tap
+    // always fires immediately, inside the gesture.
     const now = Date.now();
-    if (now - lastFiredAt < 40) return false;
+    if (now - lastFiredAt < 30) return false;
     lastFiredAt = now;
-
-    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-      return navigator.vibrate(pattern.length === 1 ? pattern[0] : pattern) !== false;
-    }
-    if (isIOS()) {
-      const ticks = IOS_TICKS[kind] || 1;
-      iosSwitchTick();
-      for (let i = 1; i < ticks; i += 1) {
-        setTimeout(iosSwitchTick, i * 90);
-      }
-      return true;
-    }
-    return false;
+    return navigator.vibrate(pattern.length === 1 ? pattern[0] : pattern) !== false;
   } catch {
     return false;
   }
