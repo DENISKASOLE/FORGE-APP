@@ -2,10 +2,14 @@
 // the "Forge Progress Report" prototype's own period/comparison/category
 // choices, adapted to what Forge actually tracks - see progressReportMath.js
 // for the real-data math these drive.
+// Denis, 2026-12-17: coach chooses 1, 2, 4, 6 or 8 weeks (custom kept);
+// every number and graph in the report recalculates for the chosen window.
 export const REPORT_PERIODS = [
-  { key: "7d", label: "7 days", days: 7 },
+  { key: "1w", label: "1 week", days: 7 },
+  { key: "2w", label: "2 weeks", days: 14 },
   { key: "4w", label: "4 weeks", days: 28 },
-  { key: "12w", label: "12 weeks", days: 84 },
+  { key: "6w", label: "6 weeks", days: 42 },
+  { key: "8w", label: "8 weeks", days: 56 },
   { key: "custom", label: "Custom" },
 ];
 export const COMPARISON_OPTIONS = [
