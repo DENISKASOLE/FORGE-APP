@@ -35,6 +35,26 @@ export function useIsMobile(breakpoint = 760) {
   }, [breakpoint]);
   return isMobile;
 }
+// iOS keyboard detection: the visual viewport shrinks by roughly the
+// keyboard height while window.innerHeight (layout viewport) stays put.
+// Fixed bottom bars otherwise ride up above the keyboard on iOS.
+export function keyboardOpenFromViewport(innerHeight, visualHeight) {
+  if (!innerHeight || !visualHeight) return false;
+  return innerHeight - visualHeight > 120;
+}
+export function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return undefined;
+    const check = () => setOpen(keyboardOpenFromViewport(window.innerHeight, vv.height));
+    check();
+    vv.addEventListener("resize", check);
+    vv.addEventListener("scroll", check);
+    return () => { vv.removeEventListener("resize", check); vv.removeEventListener("scroll", check); };
+  }, []);
+  return open;
+}
 export function normalizeSlotLabel(value = "") {
   const raw = String(value || "").trim();
   if (!raw) return "";

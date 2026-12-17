@@ -9,7 +9,7 @@ import { Card } from "../../components/ui/Card.jsx";
 import { SettingsGroup } from "../../components/ui/SettingsList.jsx";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useKeyboardOpen } from "../../lib/browser.js";
 import { DAYS } from "../../lib/dateUtils.js";
 import { timeLabel } from "../../lib/clientData.js";
 import { usePhotoUrl } from "../../lib/storage.js";
@@ -160,6 +160,11 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0, hidden = fals
   // Press and slide the glass bubble across the tabs (Denis,
   // 2026-12-17): it follows the finger, ticks per tab crossed,
   // release opens the tab under it. Tap and keyboard unchanged.
+  // Keyboard open: iOS lifts fixed bars above the keyboard. The nav
+  // must never move from the bottom, so it slides behind the keyboard
+  // (same hidden state as training) and returns when it closes.
+  const keyboardOpen = useKeyboardOpen();
+  const navHidden = hidden || keyboardOpen;
   const { drag, highlightIndex, bubblePos, handlers } = useDragBubble({
     count: tabs.length,
     activeIndex: Math.max(0, activeIndex),
@@ -167,7 +172,7 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0, hidden = fals
     onSelect: (i) => setTab(tabs[i].key),
   });
   return (
-    <nav aria-label="Main" aria-hidden={hidden || undefined} data-nav-hidden={hidden || undefined} style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", alignItems: "center", gap: 10, padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none", transform: hidden ? "translateY(160%)" : "translateY(0)", visibility: hidden ? "hidden" : "visible", transition: "transform .35s cubic-bezier(.3,.9,.4,1), visibility .35s" }}>
+    <nav aria-label="Main" aria-hidden={navHidden || undefined} data-nav-hidden={navHidden || undefined} data-nav-keyboard={keyboardOpen || undefined} style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", alignItems: "center", gap: 10, padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none", transform: navHidden ? "translateY(160%)" : "translateY(0)", visibility: navHidden ? "hidden" : "visible", transition: "transform .35s cubic-bezier(.3,.9,.4,1), visibility .35s" }}>
       <div className="glass-dock" data-nav-dragging={drag ? "true" : undefined} {...handlers} style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent" }}>
         {activeIndex >= 0 && (
           <div aria-hidden="true" data-nav-bubble="true" className="glass-dock-pill liquid-dock-bubble" style={{ "--seg-count": tabs.length, transform: `translateX(${bubblePos * 100}%)${drag ? " scale(1.07)" : ""}`, transition: drag ? "none" : undefined }} />
@@ -175,7 +180,7 @@ export function ClientBottomNav({ tab, setTab, client, unread = 0, hidden = fals
         {tabs.map((item, i) => {
           const active = i === highlightIndex;
           return (
-            <button key={item.key} onClick={() => { if (!active) haptic("tap"); setTab(item.key); }} tabIndex={hidden ? -1 : undefined} aria-current={i === activeIndex ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? BRAND.gold : BRAND.muted }}>
+            <button key={item.key} onClick={() => { if (!active) haptic("tap"); setTab(item.key); }} tabIndex={navHidden ? -1 : undefined} aria-current={i === activeIndex ? "page" : undefined} style={{ position: "relative", zIndex: 1, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontFamily: BRAND.sans, color: active ? BRAND.gold : BRAND.muted }}>
               {item.key === "me_hub" ? <NavAvatar client={client} unread={unread} active={active} /> : <NavIcon name={item.icon} size={22} color={active ? BRAND.gold : BRAND.muted} />}
               <span style={{ fontSize: 11, fontWeight: active ? 600 : 500, whiteSpace: "nowrap" }}>{item.label}</span>
             </button>

@@ -5,7 +5,7 @@ import { showToast } from "../../components/ui/Toast.jsx";
 import { haptic } from "../../lib/haptics.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
 import { uid } from "../../lib/uid.js";
-import { itemMacros, mealTotals } from "./nutritionV2Math.js";
+import { itemMacros } from "./nutritionV2Math.js";
 import { emptyMacros } from "./nutritionV2Model.js";
 import { FuelSwap } from "./FuelSwap.jsx";
 import { mealOptionsFor } from "./fuelOptions.js";
@@ -111,17 +111,49 @@ function FreeMealLog({ client, updateClient, meal, dateISO, entries, dateMarks, 
   );
 }
 
+
+// The exact meal card (photo, ingredients, amounts) - shown planned on
+// the meal screen and, with steppers, inside the Change amounts sheet.
+function MealCard({ selected, items, totals, editing = false, onStep }) {
+  return (
+    <div style={{ minWidth: 0, padding: "12px 14px", borderRadius: 18, background: FUEL.card, border: "1px solid var(--line-strong)", borderTop: `4px solid ${FUEL.red}` }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <MealPlate meal={selected.meal} size={112} radius={16} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 17, fontWeight: 600 }}>{selected.title}</div>
+          <MacroLine t={totals} style={{ display: "block", marginTop: 2 }} />
+        </div>
+      </div>
+      <div style={{ marginTop: 6 }}>
+        {items.map((it) => (
+          <div key={it.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 0", borderTop: `1px solid ${FUEL.line}`, fontSize: 14 }}>
+            <span style={{ minWidth: 0, fontWeight: 600 }}>{it.name} {!editing && <span style={{ color: FUEL.dim, fontSize: 12 }}>· {qtyLabel(it.qty, it.unit)}</span>}</span>
+            {editing ? (
+              <span style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                <button onClick={() => onStep(it, -1)} aria-label="Less" style={stepBtn}>−</button>
+                <span style={{ minWidth: 54, textAlign: "center", fontSize: 13 }}>{qtyLabel(it.qty, it.unit)}</span>
+                <button onClick={() => onStep(it, 1)} aria-label="More" style={stepBtn}>+</button>
+              </span>
+            ) : (
+              <span style={{ color: FUEL.text, fontWeight: 600, flexShrink: 0 }}>{Math.round(itemMacros(it).kcal)}</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {selected.meal.note && <div style={{ fontSize: 12, color: FUEL.amber, marginTop: 4 }}>{selected.meal.note}</div>}
+    </div>
+  );
+}
+
 function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable, onWrite, onBack }) {
   const options = useMemo(() => mealOptionsFor(plan, meal, dateISO), [plan, meal, dateISO]);
   const [optId, setOptId] = useState("today");
-  const [editing, setEditing] = useState(false);
   const [qtys, setQtys] = useState({});
-  const [sheet, setSheet] = useState(false);
+  const [amountsOpen, setAmountsOpen] = useState(false);
+  const [sheet, setSheet] = useState(null);
   const [saving, setSaving] = useState(false);
   const sheetSaved = useRef(false);
   const swipeRef = useEdgeSwipeBack(onBack);
-  const [outOpen, setOutOpen] = useState(false);
-  const [outText, setOutText] = useState("");
   const selected = options.find((o) => o.id === optId) || options[0];
   const logged = entries.filter((e) => e.meal === meal.key && !e.extra);
   const extras = entries.filter((e) => e.meal === meal.key && e.extra);
@@ -136,24 +168,15 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
     showToast(msg, "success");
     onBack();
   }
-  function logSelected() {
+  function logSelected(adjusted = false) {
     const time = nowHHMM();
-    const items = selected.meal.items.map((it) => (editing && qtys[it.id] != null ? { ...it, qty: qtys[it.id] } : it));
+    const items = selected.meal.items.map((it) => (adjusted && qtys[it.id] != null ? { ...it, qty: qtys[it.id] } : it));
     const added = items.map((it) => ({
       id: uid(), date: dateISO, meal: meal.key, name: it.name, foodId: it.foodId, qty: it.qty, unit: it.unit,
       macros: itemMacros(it), source: selected.isToday ? "confirm" : "sub", time,
-      planItemId: selected.isToday ? it.id : null, estimate: false, replaces: selected.isToday ? null : meal.key, reason: editing ? "Adjusted amounts" : null, photo: null,
+      planItemId: selected.isToday ? it.id : null, estimate: false, replaces: selected.isToday ? null : meal.key, reason: adjusted ? "Adjusted amounts" : null, photo: null,
     }));
-    write(added, selected.isToday ? `${meal.name} logged${editing ? " with your amounts" : " as planned"}.` : `${meal.name} logged as swapped.`);
-  }
-  function logEatingOut() {
-    const desc = outText.trim();
-    if (!desc) { showToast("Describe what you ate first.", "warn"); return; }
-    const estimate = meal.eatingOutEstimate && Object.keys(meal.eatingOutEstimate).length ? meal.eatingOutEstimate : mealTotals(meal);
-    write([{
-      id: uid(), date: dateISO, meal: meal.key, name: `Eating out: ${desc}`, foodId: null, qty: null, unit: null,
-      macros: { ...emptyMacros(), ...estimate }, source: "quick", time: nowHHMM(), planItemId: null, estimate: true, replaces: null, reason: "Eating out", note: desc, photo: null,
-    }], `${meal.name} logged as eating out.`);
+    write(added, selected.isToday ? `${meal.name} logged${adjusted ? " with your amounts" : " as planned"}.` : `${meal.name} logged as swapped.`);
   }
   async function clearLog() {
     const kept = entries.filter((e) => e.meal !== meal.key || e.extra);
@@ -167,8 +190,10 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
     const inc = it.unit === "g" || it.unit === "ml" ? 10 : 0.5;
     setQtys({ ...qtys, [it.id]: Math.max(0, Math.round((cur + dir * inc) * 10) / 10) });
   }
-  const shownItems = selected.meal.items.map((it) => (editing && qtys[it.id] != null ? { ...it, qty: qtys[it.id] } : it));
+  const shownItems = selected.meal.items;
   const shownTotals = shownItems.reduce((t, it) => { const m = itemMacros(it); return { kcal: t.kcal + m.kcal, protein: t.protein + m.protein, carbs: t.carbs + m.carbs, fat: t.fat + m.fat }; }, emptyMacros());
+  const adjustedItems = selected.meal.items.map((it) => (qtys[it.id] != null ? { ...it, qty: qtys[it.id] } : it));
+  const adjustedTotals = adjustedItems.reduce((t, it) => { const m = itemMacros(it); return { kcal: t.kcal + m.kcal, protein: t.protein + m.protein, carbs: t.carbs + m.carbs, fat: t.fat + m.fat }; }, emptyMacros());
 
   return (
     <div ref={swipeRef} className="fx-push" style={{ width: "100%", minWidth: 0, maxWidth: "100%", color: FUEL.text, fontFamily: BRAND.sans, display: "flex", flexDirection: "column", padding: "2px 0 16px" }}>
@@ -211,7 +236,7 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
             {options.map((o) => {
               const on = o.id === selected.id;
               return (
-                <button key={o.id} onClick={() => { setOptId(o.id); setEditing(false); setQtys({}); }} style={{ flex: "1 0 23%", minWidth: 96, padding: "8px", borderRadius: 12, border: `1.5px solid ${on ? FUEL.red : "var(--line-strong)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, var(--card))" : FUEL.card, color: FUEL.text, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+                <button key={o.id} onClick={() => { setOptId(o.id); setQtys({}); }} style={{ flex: "1 0 23%", minWidth: 96, padding: "8px", borderRadius: 12, border: `1.5px solid ${on ? FUEL.red : "var(--line-strong)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, var(--card))" : FUEL.card, color: FUEL.text, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
                   <MealPlate meal={o.meal} size={44} radius={10} />
                   <div style={{ fontSize: 12, fontWeight: 600, color: on ? FUEL.red : FUEL.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 6 }}>{o.title}</div>
                   <div style={{ fontSize: 11, color: FUEL.dim, marginTop: 2 }}>{Math.round(o.totals.kcal)} kcal · {Math.round(o.totals.protein)}P</div>
@@ -222,53 +247,20 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
         </>
       )}
 
-      <div style={{ minWidth: 0, marginTop: 10, padding: "12px 14px", borderRadius: 18, background: FUEL.card, border: "1px solid var(--line-strong)", borderTop: `4px solid ${FUEL.red}` }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <MealPlate meal={selected.meal} size={112} radius={16} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 600 }}>{selected.title}</div>
-            <MacroLine t={shownTotals} style={{ display: "block", marginTop: 2 }} />
-          </div>
-        </div>
-        <div style={{ marginTop: 6 }}>
-          {shownItems.map((it) => (
-            <div key={it.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 0", borderTop: `1px solid ${FUEL.line}`, fontSize: 14 }}>
-              <span style={{ minWidth: 0, fontWeight: 600 }}>{it.name} {!editing && <span style={{ color: FUEL.dim, fontSize: 12 }}>· {qtyLabel(it.qty, it.unit)}</span>}</span>
-              {editing ? (
-                <span style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                  <button onClick={() => step(it, -1)} aria-label="Less" style={stepBtn}>−</button>
-                  <span style={{ minWidth: 54, textAlign: "center", fontSize: 13 }}>{qtyLabel(it.qty, it.unit)}</span>
-                  <button onClick={() => step(it, 1)} aria-label="More" style={stepBtn}>+</button>
-                </span>
-              ) : (
-                <span style={{ color: FUEL.text, fontWeight: 600, flexShrink: 0 }}>{Math.round(itemMacros(it).kcal)}</span>
-              )}
-            </div>
-          ))}
-        </div>
-        {selected.meal.note && <div style={{ fontSize: 12, color: FUEL.amber, marginTop: 4 }}>{selected.meal.note}</div>}
+      <div style={{ marginTop: 10 }}>
+        <MealCard selected={selected} items={shownItems} totals={shownTotals} />
       </div>
 
       {editable ? (
         <>
-          <button onClick={logSelected} disabled={saving || !selected.meal.items.length} style={{ marginTop: 12, height: 52, borderRadius: 14, border: "none", background: "linear-gradient(140deg, var(--accent) 0%, var(--accent-deep) 100%)", boxShadow: "0 4px 14px color-mix(in srgb, var(--accent) 25%, transparent)", color: FUEL.onText, fontSize: 16, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-            {editing ? "Log with these amounts" : selected.isToday ? "Log as planned" : `Log ${selected.title}`}
+          <button onClick={() => logSelected(false)} disabled={saving || !selected.meal.items.length} style={{ marginTop: 12, height: 52, borderRadius: 14, border: "none", background: "linear-gradient(140deg, var(--accent) 0%, var(--accent-deep) 100%)", boxShadow: "0 4px 14px color-mix(in srgb, var(--accent) 25%, transparent)", color: FUEL.onText, fontSize: 16, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+            {selected.isToday ? "Log as planned" : `Log ${selected.title}`}
           </button>
           <div style={{ ...fuelLbl, color: FUEL.text, fontWeight: 600, margin: "18px 2px 8px" }}>Something different?</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {!editing && <ActionRow title="Change amounts" sub="Ate more or less of this meal" icon={ScaleIcon} onClick={() => setEditing(true)} />}
-            {editing && <ActionRow title="Back to planned amounts" sub="Undo your amount changes" icon={ScaleIcon} onClick={() => { setEditing(false); setQtys({}); }} />}
-            <ActionRow title="Eating out" sub="Describe what you ate at the restaurant" icon={OutIcon} onClick={() => setOutOpen(!outOpen)} />
-            {outOpen && (
-              <div style={{ padding: 12, borderRadius: 16, background: FUEL.card, border: `1px solid ${FUEL.lineSoft}`, display: "flex", flexDirection: "column", gap: 8 }}>
-                <label htmlFor="eat-out" style={{ fontSize: 14, fontWeight: 600 }}>What did you eat?</label>
-                <textarea id="eat-out" value={outText} onChange={(e) => setOutText(e.target.value)} autoFocus rows={3} placeholder="e.g. Grilled chicken shawarma plate, half the fries, Diet Coke"
-                  style={{ width: "100%", boxSizing: "border-box", resize: "none", borderRadius: 12, border: `1px solid ${FUEL.line}`, background: "var(--sheet)", color: FUEL.text, padding: "10px 12px", fontSize: 15, fontFamily: "inherit" }} />
-                <div style={{ fontSize: 12, color: FUEL.dim }}>Grilled protein first, one starch, skip fried food and sweet drinks. Coach Denis sees this.</div>
-                <button onClick={logEatingOut} disabled={saving || !outText.trim()} style={{ height: 46, borderRadius: 12, border: "none", background: FUEL.red, color: FUEL.onText, fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Log eating out</button>
-              </div>
-            )}
-            <ActionRow title="Log something else" sub="Describe it or snap a photo" icon={<PlusIcon color={FUEL.red} />} onClick={() => setSheet(true)} />
+            <ActionRow title="Change amounts" sub="Ate more or less of this meal" icon={ScaleIcon} onClick={() => setAmountsOpen(true)} />
+            <ActionRow title="Eating out" sub="Describe what you ate at the restaurant" icon={OutIcon} onClick={() => setSheet("out")} />
+            <ActionRow title="Log something else" sub="Describe it or snap a photo" icon={<PlusIcon color={FUEL.red} />} onClick={() => setSheet("else")} />
           </div>
         </>
       ) : (
@@ -276,9 +268,29 @@ function PlanMealLog({ client, plan, meal, dateISO, entries, dateMarks, editable
       )}
 
       {sheet && (
-        <FuelSwap only="else" client={client} plan={plan} meal={meal} todayISO={dateISO} entries={entries} todayMarks={dateMarks}
+        <FuelSwap only={sheet} client={client} plan={plan} meal={meal} todayISO={dateISO} entries={entries} todayMarks={dateMarks}
           onWrite={async (e, m) => { await onWrite(e, m); sheetSaved.current = true; }}
-          onClose={() => { setSheet(false); if (sheetSaved.current) onBack(); }} />
+          onClose={() => { setSheet(null); if (sheetSaved.current) onBack(); }} />
+      )}
+      {amountsOpen && (
+        <div className="fx-scrim" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(10,20,19,.6)", fontFamily: "var(--sans)" }}>
+          <div data-fuel-amounts-sheet="compact" className="fx-sheet" style={{ position: "absolute", left: 0, right: 0, bottom: 0, top: "auto", maxHeight: "calc(100dvh - 16px)", background: "var(--sheet)", boxShadow: "0 -12px 40px rgba(0,0,0,.35)", borderTop: `1px solid ${FUEL.lineSoft}`, borderRadius: "26px 26px 0 0", padding: "10px 20px calc(16px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 12, overflowY: "auto", color: FUEL.text, fontWeight: 500 }}>
+            <div style={{ width: 40, height: 4, borderRadius: 9, background: FUEL.lineDashed, margin: "0 auto" }} />
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div>
+                <div style={fuelLbl}>{meal.name} · {meal.time}</div>
+                <div style={{ fontFamily: "var(--display)", fontSize: 22, fontWeight: 500, marginTop: 4 }}>Change amounts</div>
+              </div>
+              <button onClick={() => { setAmountsOpen(false); setQtys({}); }} aria-label="Close" style={{ width: 44, height: 44, borderRadius: 99, background: FUEL.card2, border: "1px solid var(--line-strong)", boxShadow: "0 6px 18px -10px rgba(60,45,30,.35)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke={FUEL.text} strokeWidth="2.4" strokeLinecap="round" /></svg>
+              </button>
+            </div>
+            <MealCard selected={selected} items={adjustedItems} totals={adjustedTotals} editing onStep={step} />
+            <button onClick={() => { setAmountsOpen(false); logSelected(true); }} disabled={saving || !selected.meal.items.length} style={{ height: 50, borderRadius: 16, background: FUEL.text, color: FUEL.onText, border: "none", fontSize: 13, letterSpacing: ".12em", textTransform: "uppercase", cursor: "pointer", fontFamily: "inherit" }}>
+              {saving ? "Saving..." : "Log with these amounts"}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
