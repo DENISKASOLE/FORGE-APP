@@ -18,6 +18,7 @@ import { habitLogFor } from "../../lib/nutrition.js";
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
 import { EXERCISE_TAXONOMY } from "../train/exerciseTaxonomy.js";
 import { categoryForExercise, TRAINING_CATEGORIES, REPORT_SECTIONS, REPORT_SECTION_LABELS } from "./progressReportModel.js";
+import { athleteCardFor } from "./athleteCard.js";
 
 function mean(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null; }
 function diffDaysISO(aISO, bISO) { return Math.round((new Date(`${bISO}T00:00:00`) - new Date(`${aISO}T00:00:00`)) / 86400000); }
@@ -39,7 +40,7 @@ export function dateWindowFor(period, customA, customB, todayISO) {
     if (len > 182) return { ...fallback, err: "Choose 26 weeks or fewer." };
     return { a: customA, b: customB, err: null };
   }
-  const n = { "7d": 7, "4w": 28, "12w": 84 }[period] || 28;
+  const n = { "1w": 7, "7d": 7, "2w": 14, "4w": 28, "6w": 42, "8w": 56, "12w": 84 }[period] || 28;
   return { a: addDaysISO(todayISO, -(n - 1)), b: todayISO, err: null };
 }
 export function comparisonWindowFor(cmp, window, trackingStartISO) {
@@ -95,8 +96,13 @@ export function sessionWindowFor(program, logs, fromISO, toISO) {
   const planned = days.filter((d) => !d.isRest);
   const completed = planned.filter((d) => d.state === "completed");
   const missed = planned.filter((d) => d.state === "missed");
+  // Exercises in the client's actual program this window (planned), so the
+  // report can stay adaptive to what they train. Logged names come from
+  // the completed sessions themselves.
+  const programExerciseNames = [...new Set(planned.flatMap((d) => (d.workout?.blocks || []).flatMap((b) => (b.exercises || []).map((e) => e.name)).filter(Boolean)))];
   return {
     planned: planned.length, completedCount: completed.length, missed: missed.length,
+    programExerciseNames,
     sessions: completed.map((d) => ({ date: d.dateISO, session: d.session, workout: d.workout })),
   };
 }
@@ -300,7 +306,7 @@ export function buildReportModel(client, trainerName, { period = "4w", customA =
     training: { ...sessionWindow, weeklyVolume, progression, categories, pbs, totalVolume, completionRate },
     nutrition, heart, recovery: { ...sleepSteps, checkins },
   };
-  return { ...model, wins: suggestWins(model), challenge: suggestChallenge(model) };
+  return { ...model, athlete: athleteCardFor(model), wins: suggestWins(model), challenge: suggestChallenge(model) };
 }
 export function suggestWins(model) {
   const sugg = [];

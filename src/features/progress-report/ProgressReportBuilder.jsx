@@ -140,8 +140,8 @@ export function ProgressReportBuilder({ client, updateClient, onClose }) {
         <div style={label}>Coach notes</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <label>
-            <div style={{ fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, marginBottom: 4 }}>Your note to the client</div>
-            <textarea value={notes.summary} onChange={(e) => setNotes((n) => ({ ...n, summary: e.target.value }))} placeholder="A few sentences to the client, in your words. Shown in the box near the top." style={textareaStyle({ minHeight: 70 })} />
+            <div style={{ fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, marginBottom: 4 }}>Coach verdict (shown on the Athlete Card)</div>
+            <textarea value={notes.summary} onChange={(e) => setNotes((n) => ({ ...n, summary: e.target.value }))} placeholder="Your verdict in your words. Shown on the card, signed by you. Blank = headline from the data." style={textareaStyle({ minHeight: 70 })} />
           </label>
           <label>
             <div style={{ fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, marginBottom: 4 }}>Headline (blank = written from the data)</div>
@@ -149,7 +149,7 @@ export function ProgressReportBuilder({ client, updateClient, onClose }) {
           </label>
           {[0, 1, 2].map((i) => (
             <label key={i}>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, marginBottom: 4 }}>Focus {i + 1} for the next 4 weeks{i === 0 ? " (blank = suggested)" : ""}</div>
+              <div style={{ fontFamily: BRAND.sans, fontSize: 11, color: BRAND.muted, marginBottom: 4 }}>Focus {i + 1} for the next block{i === 0 ? " (blank = suggested)" : ""}</div>
               <input value={notes.prios[i] || ""} onChange={(e) => setPrio(i, e.target.value)} placeholder={autoIns.priorities[i]?.title || ""} style={inputStyle()} />
             </label>
           ))}

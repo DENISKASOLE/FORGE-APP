@@ -13,6 +13,7 @@ import { BodyCompositionCard } from "./BodyComposition.jsx";
 import { TrendChart } from "./TrendChart.jsx";
 import { ProgressReportBuilder } from "../progress-report/ProgressReportBuilder.jsx";
 import { MeasurementsTab } from "./MeasurementsTab.jsx";
+import { LiftingHistorySheet } from "./LiftingHistorySheet.jsx";
 import { Sheet } from "../../components/ui/Sheet.jsx";
 import { HeroCard, KpiRow, SectionCard, ListRow, PaceChart, InsightCard } from "../../components/ui/DesignSystem.jsx";
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
@@ -222,6 +223,7 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
   const isMobile = useIsMobile(520);
   const [showProgressReport, setShowProgressReport] = useState(false);
   const [showMeasurements, setShowMeasurements] = useState(false);
+  const [showLiftingHistory, setShowLiftingHistory] = useState(false);
   const logs = client.trainingLogs;
   const volumeTrend = weeklyVolumeTrend(logs, 4);
   const pbs = recentPBsAcrossHistory(logs, 5);
@@ -289,6 +291,17 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
 
     <BodyCompositionCard client={client} updateClient={updateClient} isCoach={isCoach} />
 
+    {!isCoach && (
+      <button type="button" onClick={() => setShowLiftingHistory(true)} className="glass"
+        style={{ width: "100%", textAlign: "left", border: "none", cursor: "pointer", padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <span>
+          <span style={{ display: "block", fontFamily: BRAND.sans, fontWeight: 800, fontSize: 14, color: BRAND.text }}>Lifting history</span>
+          <span style={{ display: "block", fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, marginTop: 2 }}>Every workout, missed session and rest day as a PDF</span>
+        </span>
+        <span aria-hidden="true" style={{ fontFamily: BRAND.sans, fontWeight: 800, fontSize: 16, color: BRAND.muted }}>›</span>
+      </button>
+    )}
+
     <div>
       <div style={{ ...sectionLabel, marginBottom: 7 }}>Personal records</div>
       <div className="glass" style={{ padding: "4px 14px" }}>
@@ -345,6 +358,7 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
     {isCoach && <AITrainingInsightCard client={client} />}
 
     {showProgressReport && <ProgressReportBuilder client={client} updateClient={updateClient} onClose={() => setShowProgressReport(false)} />}
+    {showLiftingHistory && <LiftingHistorySheet client={client} onClose={() => setShowLiftingHistory(false)} />}
     {showMeasurements && <Sheet title={`Measurements · ${client.name}`} onClose={() => setShowMeasurements(false)}><MeasurementsTab client={client} updateClient={updateClient} isCoach /></Sheet>}
   </div>;
 }
