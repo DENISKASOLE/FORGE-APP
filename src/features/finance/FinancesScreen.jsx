@@ -9,7 +9,7 @@ import { showToast } from "../../components/ui/Toast.jsx";
 import { isoDate } from "../../lib/dateUtils.js";
 import { useIsMobile } from "../../lib/browser.js";
 import {
-  BUSINESS_EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS,
+  BUSINESS_EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS, paymentMethodLabel,
   PERSONAL_BUCKETS, PERSONAL_EXPENSE_CATEGORIES, PROFIT_FIRST_SPLIT, SPLIT_BUCKETS, TRANSFER_KINDS,
   addTransaction, bucketBalances, businessKpis,
   clientFinanceRows, comingUp, effectivePersonalBucket, expenseCategoryTotals, formatAED,
@@ -666,8 +666,7 @@ function ReconciliationCard({ items, total, onRecord, recordingKey }) {
   return (
     <SectionCard title="Unrecorded payments" pill={formatAED(total)}>
       <div style={{ ...mutedStyle, marginTop: 8 }}>
-        Marked paid in the app but missing from your ledger, for example PayPal checkout,
-        which runs in the client's session and can't write your private finances. One tap records each.
+        Marked paid in the app but missing from your ledger. One tap records each.
       </div>
       {items.map((item) => (
         <div key={item.key} style={rowStyle}>
@@ -1230,7 +1229,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
                       : tx.type === "contribution" ? (tx.contributionBucket === "savingsGoals" ? `savings${tx.vaultName ? ` · ${tx.vaultName}` : ""}` : "investments")
                       : tx.scope === "personal"
                         ? (effectivePersonalBucket(tx) === "fixedCosts" ? "fixed costs" : effectivePersonalBucket(tx) === "guiltFree" ? "guilt-free" : "personal · uncategorized")
-                        : tx.scope}${tx.method ? ` · ${tx.method}` : ""}${tx.note ? ` · ${tx.note}` : ""}${tx.currency === "USD" ? ` · $${tx.amount.toLocaleString()}` : ""}`}
+                        : tx.scope}${tx.method ? ` · ${paymentMethodLabel(tx.method)}` : ""}${tx.note ? ` · ${tx.note}` : ""}${tx.currency === "USD" ? ` · $${tx.amount.toLocaleString()}` : ""}`}
                     value={`${tx.type === "income" ? "+" : (tx.type === "transfer" || tx.type === "contribution") ? "→ " : "−"}${formatAED(tx.baseAmount)}`}
                     valueColor={tx.type === "income" ? BRAND.green : (tx.type === "transfer" || tx.type === "contribution") ? BRAND.blue : BRAND.orange}
                     last={i === activityRows.length - 1}

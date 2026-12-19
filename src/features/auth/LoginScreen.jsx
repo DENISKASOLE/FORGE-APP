@@ -5,6 +5,7 @@ import { useIsMobile } from "../../lib/browser.js";
 import { humanError } from "../../lib/humanError.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
 import { inviteCodeFromUrl, validateInviteSignup } from "./inviteSignup.js";
+import { TermsPrivacySheet } from "../legal/TermsPrivacy.jsx";
 
 // Text box for the sign-in screens (Nov 2026 redesign, after the UP login):
 // sentence-case label above a rounded pill field; the border turns ink
@@ -58,6 +59,7 @@ export function LoginScreen({ onReady, onBack }) {
   const [inviteCode, setInviteCode] = useState(urlInvite);
   const [resetCode, setResetCode] = useState("");
   const [msg, setMsg] = useState("");
+  const [showTerms, setShowTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   async function login() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setMsg("Enter a valid email."); return; }
@@ -154,6 +156,12 @@ export function LoginScreen({ onReady, onBack }) {
           {loading ? "…" : isInvite ? "Create account" : isForgot ? "Email me a reset link" : isCode ? "Save & log in" : "Continue"}
         </button>
         </form>
+        {isInvite && (
+          <div style={{ marginTop: 16, textAlign: "center", fontFamily: BRAND.sans, fontSize: 12.5, lineHeight: 1.6, color: BRAND.muted }}>
+            By creating an account you confirm you are 18 or older and agree to the{" "}
+            <button type="button" onClick={() => setShowTerms(true)} style={{ ...linkBtn, fontSize: 12.5, textDecoration: "underline" }}>Terms &amp; Privacy</button>.
+          </div>
+        )}
 
         <div style={{ marginTop: 28, textAlign: "center" }}>
           {isForgot ? (
@@ -175,6 +183,7 @@ export function LoginScreen({ onReady, onBack }) {
           </div>
         )}
       </div>
+      {showTerms && <TermsPrivacySheet onClose={() => setShowTerms(false)} />}
     </div>
   );
 }

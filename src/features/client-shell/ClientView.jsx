@@ -20,6 +20,7 @@ import { LearnTab } from "../learn/LearnTab.jsx";
 import { ProfileTab } from "../profile/ProfileTab.jsx";
 import { ParqGate } from "../screening/ParqGate.jsx";
 import { CoachingPoliciesSheet } from "../screening/CoachingPolicies.jsx";
+import { TermsPrivacyPage } from "../legal/TermsPrivacy.jsx";
 import { IntakeForm } from "../profile/IntakeForm.jsx";
 import { ProgressHub, ProgressTab } from "../progress/ProgressTab.jsx";
 import { TransformPhotos } from "../progress/TransformPhotos.jsx";
@@ -47,7 +48,7 @@ import { openWhatsApp } from "../../lib/externalLinks.js";
 // this component's own internal state - unchanged from how it always
 // worked before routes existed.
 const MAIN_TABS = ["home", "program", "train_hub", "nutrition", "progress_hub", "me_hub"];
-const FALLBACK_PARENT = { payments: "me_hub", profile: "me_hub", ai_coach: "me_hub", sessions: "me_hub", notifications: "me_hub", photos: "home", progress: "home", checkins: "home", messages: "home", learn: "home", intake: "home", challenge: "home" };
+const FALLBACK_PARENT = { payments: "me_hub", terms: "me_hub", profile: "me_hub", ai_coach: "me_hub", sessions: "me_hub", notifications: "me_hub", photos: "home", progress: "home", checkins: "home", messages: "home", learn: "home", intake: "home", challenge: "home" };
 
 function sessionsSub(client) {
   const p = activePackage(client);
@@ -148,7 +149,8 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     {tab === "checkins" && <CheckInsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
     {tab === "learn" && <LearnTab client={client} />}
     {tab === "intake" && <IntakeForm client={client} updateClient={updateClient} goTo={setTab} />}
-    {tab === "payments" && <PaymentsTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+    {tab === "payments" && <PaymentsTab client={client} updateClient={updateClient} isCoach={isCoach} onOpenTerms={!isCoach ? () => setTab("terms") : undefined} />}
+    {tab === "terms" && !isCoach && <TermsPrivacyPage />}
     {tab === "invite" && <InviteTab client={client} updateClient={updateClient} />}
     {tab === "notes" && isCoach && <CoachNotesTab client={client} updateClient={updateClient} />}
     {tab === "messages" && <MessagesTab client={client} updateClient={updateClient} isCoach={isCoach} />}
@@ -274,7 +276,8 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
             {/* Coaching policies live in Settings (Denis, 2026-12-16),
                 not in the profile Health screening section. */}
             <SettingsGroup label="Policies">
-              <SettingsRow icon="book" color={BRAND.green} title="Coaching policies" sub="Cancellation, expiry, payments, pauses" onClick={() => setShowPolicies(true)} last />
+              <SettingsRow icon="book" color={BRAND.green} title="Coaching policies" sub="Cancellation, expiry, payments, pauses" onClick={() => setShowPolicies(true)} />
+              <SettingsRow icon="book" color={BRAND.muted} title="Terms & privacy" sub="How Forge works, your data, your rights" onClick={() => setTab("terms")} last />
             </SettingsGroup>
             <SettingsLogout onClick={() => supabase.auth.signOut()} />
           </div>

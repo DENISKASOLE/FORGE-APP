@@ -916,7 +916,7 @@ export function CoachSettingsTab({ user, trainer, onEditProfile, clientsCount, s
         <SettingsRow icon="moon" color={BRAND.gold} title="Theme" right={<ThemeToggle />} last />
       </SettingsGroup>
       <SettingsGroup label="Business">
-        <SettingsRow coachIcon="payments" color={BRAND.yellow} title="Payments" sub="PayPal · client payments" onClick={() => onOpenTool?.("payments")} />
+        <SettingsRow coachIcon="payments" color={BRAND.yellow} title="Payments" sub="Cash · client payments" onClick={() => onOpenTool?.("payments")} />
         <SettingsRow icon="progress" color={BRAND.green} title="Finances" sub="Income, burn, owner pay" onClick={() => onOpenTool?.("finances")} />
         <SettingsRow coachIcon="automations" color={BRAND.blue} title="Automations" sub="Reminders & follow-ups" onClick={() => onOpenTool?.("automations")} last />
       </SettingsGroup>

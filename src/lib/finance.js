@@ -33,7 +33,14 @@ export const PERSONAL_EXPENSE_CATEGORIES = [
   "Rent", "Food & groceries", "Utilities & bills", "Transport",
   "Health", "Dining out", "Shopping", "Other personal",
 ];
-export const PAYMENT_METHODS = ["Bank transfer", "Cash", "Card", "PayPal", "Other"];
+export const PAYMENT_METHODS = ["Cash", "Bank transfer", "Card", "Other"];
+
+// Historical records may carry a retired method name. They stay readable
+// in the ledger under a plain label, never rewritten or deleted.
+export function paymentMethodLabel(method) {
+  if (!method) return "";
+  return PAYMENT_METHODS.includes(method) ? method : "Payment";
+}
 
 // Auto-split buckets, in display order. Defaults are a starting proposal
 // Denis can edit in settings; they must always sum to 100.
@@ -893,9 +900,8 @@ export function transactionsToCsv(transactions) {
 }
 
 // Paid-but-unrecorded payments: clients/packages marked paid with no
-// matching ledger income. This is how PayPal checkout payments (which
-// run in the client's session and must not write the coach ledger)
-// surface for one-tap recording by Denis. Each item carries the exact
+// matching ledger income surface for one-tap recording by Denis. Each
+// item carries the exact
 // transaction input to record, reusing the existing dedupe keys so a
 // payment can never be recorded twice.
 export function unrecordedPayments(clients, transactions, { today = isoDate(), usdToAed = DEFAULT_USD_TO_AED } = {}) {
@@ -944,13 +950,13 @@ export function unrecordedPayments(clients, transactions, { today = isoDate(), u
         items.push({
           key: `monthly:${client.id}:${lastPaidDate || dueDate || today}`,
           clientId: client.id, clientName: client.name || "", kind: "monthly",
-          label: `Monthly coaching · marked paid${lastPaidDate ? ` ${lastPaidDate}` : ""}, no ledger entry (e.g. PayPal checkout)`,
+          label: `Monthly coaching · marked paid${lastPaidDate ? ` ${lastPaidDate}` : ""}, no ledger entry`,
           amount: num(client.price), currency: "USD", baseAmount: toBase(client.price, "USD", usdToAed),
           transaction: {
             type: "income", scope: "business", category: "Monthly coaching",
             amount: num(client.price), currency: "USD", exchangeRate: usdToAed, date,
             clientId: client.id, clientName: client.name || "",
-            method: "PayPal", note: client.profile?.packageName || "", source: "reconciliation",
+            method: "Cash", note: client.profile?.packageName || "", source: "reconciliation",
             dedupeKey: `monthly:${client.id}:${lastPaidDate || dueDate || today}`,
           },
         });
