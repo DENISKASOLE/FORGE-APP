@@ -111,7 +111,7 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
       weight: Number(nextWeight || 0), age: ageFromBirthday(nextProfile.birthday) ?? client.age,
       photo: nextProfile.photo || client.photo, color: nextProfile.color || client.color,
       goals: nextProfile.goals, goal: nextProfile.goals?.[0] || client.goal,
-      clientType: nextProfile.clientType || client.clientType, notes: nextProfile.notes,
+      clientType: nextProfile.clientType || client.clientType, accessMode: nextProfile.accessMode || "coach-led", notes: nextProfile.notes,
     });
   }
   const setAndSave = (patch) => persist({ ...profile, ...patch });
@@ -191,6 +191,31 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
               })}
             </div>
             <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11.5, marginTop: 8, lineHeight: 1.5 }}>{(profile.clientType || "1:1") === "Online" ? "Online: gets Check-ins & Payments." : "In-person: gets Schedule & Packages."} Switches instantly.</div>
+          </div>
+          <div>
+            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>App access</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {[["coach-led", "Coach-led"], ["self-guided", "Self-guided"]].map(([mode, label]) => {
+                const active = (profile.accessMode || "coach-led") === mode;
+                return (
+                  <button key={mode} onClick={() => setAndSave({ accessMode: mode })} style={{ flex: 1, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : "transparent", color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 0", minHeight: 44, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11.5, marginTop: 8, lineHeight: 1.5 }}>
+              {(profile.accessMode || "coach-led") === "self-guided"
+                ? "Self-guided: answers a few questions, gets a recommended Coach Denis program, can use, edit or create their own. You see and can edit everything."
+                : "Coach-led: your program only, unless you allow them to create workouts below. Coach sessions are always protected from client edits."}
+            </div>
+            {(profile.accessMode || "coach-led") !== "self-guided" && (
+              <button onClick={() => setAndSave({ selfGuided: { ...(profile.selfGuided || {}), canCreateWorkouts: !profile.selfGuided?.canCreateWorkouts } })}
+                aria-pressed={!!profile.selfGuided?.canCreateWorkouts}
+                style={{ marginTop: 10, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${profile.selfGuided?.canCreateWorkouts ? "transparent" : BRAND.line}`, background: profile.selfGuided?.canCreateWorkouts ? BRAND.btnBg : "transparent", color: profile.selfGuided?.canCreateWorkouts ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 16px", minHeight: 44, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+                Can create own workouts
+              </button>
+            )}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, alignItems: "end" }}>
             <Field label="Weight (kg)" value={weight} onChange={setWeight} type="number" />

@@ -130,6 +130,10 @@ export function emptyProfile() {
     proudGoal: "",
     motivationStyle: "",
     celebrationStyle: "",
+    // Access (Denis, 2026-12-19): coach-led default for every existing
+    // client; self-guided only when the coach switches it on.
+    accessMode: "coach-led",
+    selfGuided: { canCreateWorkouts: false, answers: null, myWorkouts: [], myExercises: [] },
     emergencyContactName: "",
     emergencyContactPhone: "",
     notes: "",
@@ -176,6 +180,7 @@ export function mapClient(row, dataRows = [], index = 0) {
     workoutLogs: sections.workoutLogs || [],
     trialData: sections.trial || null,
     clientType: profile.clientType || "1:1",
+    accessMode: profile.accessMode === "self-guided" ? "self-guided" : "coach-led",
     paymentDueDate: profile.paymentDueDate || "",
     paymentPaid: !!profile.paymentPaid,
     price: profile.price || "",

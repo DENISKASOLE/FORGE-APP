@@ -61,6 +61,8 @@ import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 import { METHOD_TEMPLATES, METHOD_SECTIONS, QUALITIES, ATHLETIC_CATALOGUE, programFromMethodTemplate, blankMethodProgram, weekBalance, suggestionsFor, exerciseFromCatalogue } from "./forgeMethod.js";
 import { buildProgramPDF } from "../../lib/programPdf.js";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
+import { SelfGuidedPanel } from "./SelfGuided.jsx";
+import { normalizeAccess } from "./selfGuided.js";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
 // so every Train surface resolves library video thumbnails from one fetch.
@@ -2087,10 +2089,13 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
   const [openKey, setOpenKey] = useState(deepLink?.dayKey || null);
   const [weekNum, setWeekNum] = useState(() => currentProgramWeek(client.program));
   const [monthCursor, setMonthCursor] = useState(() => new Date());
+  const [selfImmersive, setSelfImmersive] = useState(false);
+  const access = normalizeAccess(client?.profile);
+  const showSelfGuided = !isCoach && access.canCreateWorkouts;
   useEffect(() => {
-    onImmersiveChange?.(isTrainImmersive(live, openKey));
+    onImmersiveChange?.(isTrainImmersive(live, openKey) || selfImmersive);
     return () => onImmersiveChange?.(false);
-  }, [live, openKey, onImmersiveChange]);
+  }, [live, openKey, selfImmersive, onImmersiveChange]);
   const days = useMemo(() => buildProgramDays(program, logs), [program, logs]);
   // Notification deep link: resume goes straight into the logger for
   // that session; today/missed open that day's preview (openKey above).
@@ -2116,6 +2121,16 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
   }
   function saveProgram(p) { setProgram(p); persist(p, logs); setBuilder(false); setAiDraft(null); setWeekNum(currentProgramWeek(p)); }
   function saveLogs(l) { setLogs(l); persist(program, l); }
+  async function saveProfile(nextProfile) {
+    updateClient({ ...client, program, trainingLogs: logs, profile: nextProfile, accessMode: nextProfile.accessMode || "coach-led" });
+    const r = await upsertSection(client.id, "profile", nextProfile);
+    if (r?.error) showToast("Heads up: that save was rejected by the server. It is kept on this device and will keep retrying.", "error");
+  }
+  function openSelfWorkout(workout) {
+    const day = days.find((d) => d.weekNum === weekNum && d.workout?.id === workout.id)
+      || days.find((d) => d.workout?.sourceWorkoutId && d.workout.sourceWorkoutId === (workout.sourceWorkoutId || workout.id));
+    if (day) setOpenKey(day.key);
+  }
   async function applyAiDraft(draft) {
     const next = program ? await askStartWeekAndSplice(program, draft, "Use this AI-drafted program?") : normalizeProgramDays(draft);
     if (!next) return;
@@ -2182,7 +2197,7 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
           preview/report (Denis, 2026-12-16): with a day open the
           header card is gone entirely, coach included - coach Share /
           Ask AI / Edit Program stay on the coach program home. */}
-      {openDay ? null : !isCoach && program ? (
+      {openDay || selfImmersive ? null : !isCoach && program ? (
         <>
           {/* Unified sticky title; Week|Month rides in the bar, the
               program subtitle scrolls away under it. */}
@@ -2206,19 +2221,25 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
         </div>
       </Card>
       )}
-      {!program && <div style={{ borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 16 }}><div style={{ ...trainTitle, fontSize: 20 }}>{isCoach ? "No program assigned" : "No program yet"}</div><div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>{isCoach ? "Click Build Program to design one." : "Your coach hasn't assigned a program yet. It will appear here as soon as they do."}</div></div>}
+      {!program && !showSelfGuided && <div style={{ borderTop: `1px solid ${TRAIN.hairline}`, paddingTop: 16 }}><div style={{ ...trainTitle, fontSize: 20 }}>{isCoach ? "No program assigned" : "No program yet"}</div><div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 7 }}>{isCoach ? "Click Build Program to design one." : "Your coach hasn't assigned a program yet. It will appear here as soon as they do."}</div></div>}
       {program && openDay && (
         openDay.state === "completed" && openDay.dateISO <= isoDate(new Date())
           ? <SessionReport client={client} day={openDay} logs={logs} isCoach={isCoach} onBack={() => (onBackToOrigin && deepLink?.dayKey === openDay.key ? onBackToOrigin() : setOpenKey(null))} onSaveCoachNote={saveCoachNote} onEdit={editSession} />
           : <DayDetail isCoach={isCoach} day={openDay} onBack={() => (onBackToOrigin && deepLink?.dayKey === openDay.key ? onBackToOrigin() : setOpenKey(null))} onStart={startOrContinue} canStart={canStartOpenDay} trainerId={client?.trainer_id} logs={logs} startLabel={openDay.session?.status === "in_progress" ? "Resume workout" : timing.phase === "ended" && openDay.weekNum === finalWeekNum && openDay.dateISO < isoDate(new Date()) ? "Catch up workout" : "Start workout"} />
       )}
-      {program && !openDay && (
+      {program && !openDay && !selfImmersive && (
         <>
           {isCoach && modeToggle}
           {mode === "week"
             ? <ProgramWeekView program={program} days={days} weekNum={weekNum} setWeekNum={setWeekNum} onOpen={(d) => setOpenKey(d.key)} clientMode={!isCoach} trainerId={client?.trainer_id} />
             : <ProgramMonthView days={days} cursor={monthCursor} setCursor={setMonthCursor} program={program} weekNum={weekNum} setWeekNum={setWeekNum} onPickWeek={() => setMode("week")} onOpen={(d) => setOpenKey(d.key)} />}
         </>
+      )}
+      {showSelfGuided && !openDay && (
+        <SelfGuidedPanel key="self-guided" client={client} program={program} weekNum={weekNum}
+          onSaveProgram={(p) => { setProgram(p); persist(p, logs); setWeekNum(currentProgramWeek(p)); }}
+          onSaveProfile={saveProfile} onOpenWorkout={openSelfWorkout}
+          onImmersiveChange={setSelfImmersive} />
       )}
       {assistant && <CoachAssistantModal client={client} program={program} onClose={() => setAssistant(false)} onApply={(p) => { setAiDraft(p); setAssistant(false); setBuilder(true); }} onApplyNew={applyAiDraft} />}
       {builder && <ProgramBuilder client={client} program={aiDraft || program} onClose={() => { setBuilder(false); setAiDraft(null); }} onSave={saveProgram} />}
