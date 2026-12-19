@@ -1,4 +1,6 @@
 // Exercise swaps (Nov 2026). The coach picks allowed substitutes per
+import { EXERCISE_LIBRARY } from "../features/train/exerciseLibraryData.js";
+
 // exercise in the Exercise Library (`substitutes: [names]` on the library
 // item) as the default, and can override it for one client on the program
 // exercise itself (`ex.substitutes`). In the client app "Swap exercise"
@@ -24,7 +26,11 @@ export function swapOptions({ originalName, library = [], programSubs = null, is
     return { options: q ? subs.filter((n) => norm(n).includes(q)) : subs, allowTyped: false, limited: true, total: subs.length };
   }
   if (!q) return { options: [], allowTyped: false, limited: false, total: 0 };
-  const names = (library || []).map((it) => it.name).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  // Coach search covers the whole merged library: his saved exercises
+  // plus every catalogue exercise, deduped by normalized name.
+  const byKey = new Map(EXERCISE_LIBRARY.map((n) => [norm(n), n]));
+  for (const it of library || []) if (it?.name) byKey.set(norm(it.name), byKey.get(norm(it.name)) || it.name);
+  const names = [...byKey.values()].sort((a, b) => a.localeCompare(b));
   const options = names.filter((n) => norm(n).includes(q) && norm(n) !== norm(originalName)).slice(0, 12);
   const exact = names.some((n) => norm(n) === q);
   return { options, allowTyped: !exact, limited: false, total: options.length };

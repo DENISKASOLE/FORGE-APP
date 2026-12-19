@@ -7,6 +7,7 @@ import { normalizeSlotLabel } from "./browser.js";
 import { CLIENT_COLORS } from "./constants.js";
 import { BRAND } from "../theme/tokens.js";
 import { normalizeNutritionState } from "./nutrition.js";
+import { emptyClientSetup, normalizeClientType, accessModeForType } from "./clientTypes.js";
 
 export function ageFromBirthday(birthday) {
   if (!birthday) return null;
@@ -133,6 +134,7 @@ export function emptyProfile() {
     // Access (Denis, 2026-12-19): coach-led default for every existing
     // client; self-guided only when the coach switches it on.
     accessMode: "coach-led",
+    clientSetup: emptyClientSetup(),
     selfGuided: { canCreateWorkouts: false, answers: null, myWorkouts: [], myExercises: [] },
     emergencyContactName: "",
     emergencyContactPhone: "",
@@ -147,6 +149,9 @@ export function mapClient(row, dataRows = [], index = 0) {
     if (r.client_id === row.id) sections[r.section] = r.data || {};
   });
   const profile = { ...emptyProfile(), ...(sections.profile || {}) };
+  profile.clientSetup = { ...emptyClientSetup(), ...(profile.clientSetup || {}) };
+  profile.clientType = normalizeClientType(profile);
+  profile.accessMode = accessModeForType(profile.clientType);
   profile.goals = normalizeGoals(profile.goals?.length ? profile.goals : row.goal);
   if (!profile.injuries && row.injuries) profile.injuries = normalizeInjuries(row.injuries).join("\n");
   if (profile.injuries != null && typeof profile.injuries !== "string") profile.injuries = injuriesText(profile.injuries);
@@ -179,8 +184,8 @@ export function mapClient(row, dataRows = [], index = 0) {
     sessions: sections.sessions?.sessions || row.sessions_conducted || 0,
     workoutLogs: sections.workoutLogs || [],
     trialData: sections.trial || null,
-    clientType: profile.clientType || "1:1",
-    accessMode: profile.accessMode === "self-guided" ? "self-guided" : "coach-led",
+    clientType: profile.clientType,
+    accessMode: profile.accessMode,
     paymentDueDate: profile.paymentDueDate || "",
     paymentPaid: !!profile.paymentPaid,
     price: profile.price || "",

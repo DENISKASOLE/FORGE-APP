@@ -107,7 +107,9 @@ describe("resolveExerciseThumb priority", () => {
   });
 
   it("null when no video anywhere", () => {
-    expect(resolveExerciseThumb({ name: "Plank", library })).toBeNull();
+    expect(resolveExerciseThumb({ name: "Totally Made Up Move", library })).toBeNull();
+    // Catalogue fallback: Plank now resolves its built-in demo.
+    expect(resolveExerciseThumb({ name: "Plank", library })).not.toBeNull();
     expect(resolveExerciseThumb({})).toBeNull();
   });
 });

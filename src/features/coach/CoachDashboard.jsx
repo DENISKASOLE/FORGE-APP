@@ -20,7 +20,8 @@ import {
   ageFromBirthday, daysUntil, daysSince, nextBirthdayDaysAway, initials, getClientColor,
   emptyProfile, paymentStatus, makeInviteCode, upsertSection, upsertTrainerData, loadTrainerTemplates,
 } from "../../lib/clientData.js";
-import { GOAL_OPTIONS, CLIENT_TYPES, CLIENT_COLORS } from "../../lib/constants.js";
+import { GOAL_OPTIONS, CLIENT_COLORS } from "../../lib/constants.js";
+import { CLIENT_TYPE_OPTIONS, CHECKIN_DAYS, REVIEW_RHYTHMS, applyClientType, clientTypeOption, validateClientSetup, initialPackage } from "../../lib/clientTypes.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { recentAlertSignals, LOW_ADHERENCE_WINDOW_DAYS, HEAVY_EXTRAS_DAYS_OF_7 } from "../nutrition-v2/nutritionV2Math.js";
@@ -55,65 +56,150 @@ async function loadExerciseLibraryData(trainerId) {
   return Array.isArray(data?.data?.items) ? data.data.items : [];
 }
 
+const typeChipStyle = (active) => ({ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : BRAND.card2, color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "8px 16px", minHeight: 44, fontWeight: 600, fontSize: 13, cursor: "pointer" });
+const typeLabelStyle = { color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 8 };
+
 export function AddClientModal({ onClose, onCreate }) {
-  const [form, setForm] = useState({ name: "", email: "", phone: "", weight: "", color: CLIENT_COLORS[0], profile: emptyProfile() });
+  const [step, setStep] = useState(1);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState(() => {
+    const profile = emptyProfile();
+    profile.clientSetup = { ...profile.clientSetup, accessStart: isoDate() };
+    return { name: "", email: "", phone: "", weight: "", color: CLIENT_COLORS[0], profile };
+  });
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const setProfile = (k, v) => setForm((f) => ({ ...f, profile: { ...f.profile, [k]: v } }));
+  const setSetup = (k, v) => setForm((f) => ({ ...f, profile: { ...f.profile, clientSetup: { ...f.profile.clientSetup, [k]: v } } }));
+  const chooseType = (t) => setForm((f) => ({ ...f, profile: applyClientType(f.profile, t) }));
   const toggleGoal = (g) => setProfile("goals", form.profile.goals.includes(g) ? form.profile.goals.filter((x) => x !== g) : [...form.profile.goals, g]);
+  // Online and self-guided are the private app-only business: they only
+  // appear once private mode is unlocked, same as the client list.
+  const typeOptions = CLIENT_TYPE_OPTIONS.filter((t) => t.value === "1:1" || isPrivateUnlocked());
+  const type = form.profile.clientType;
+  const setup = form.profile.clientSetup;
   function pickPhoto(file) {
     if (!file) return;
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
   }
+  function submit() {
+    const problem = validateClientSetup(form);
+    if (problem) { setError(problem); return; }
+    setError("");
+    onCreate({ ...form, photoFile });
+  }
   return (
     <div style={modalBackdrop()}>
       <Card style={{ width: "100%", maxWidth: 780, maxHeight: "92dvh", overflow: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-          <div><div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Add new client</div><div style={{ color: BRAND.muted, fontSize: 14, fontWeight: 400, marginTop: 4 }}>Create the profile first. Invite the client later.</div></div>
+          <div>
+            <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>{step === 1 ? "Create client" : `New ${clientTypeOption(type).short.toLowerCase()} client`}</div>
+            <div style={{ color: BRAND.muted, fontSize: 14, fontWeight: 400, marginTop: 4 }}>{step === 1 ? "Step 1 of 2. What kind of client is this?" : "Step 2 of 2. Create the profile first. Invite the client later."}</div>
+          </div>
           <CloseButton onClick={onClose} />
         </div>
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 8 }}>Client type</div>
-          <div style={{ display: "flex", gap: 8 }}>{CLIENT_TYPES.filter((t) => t !== "Online" || isPrivateUnlocked()).map((t) => <button key={t} onClick={() => setProfile("clientType", t)} style={{ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${form.profile.clientType === t ? "transparent" : BRAND.line}`, background: form.profile.clientType === t ? BRAND.btnBg : BRAND.card2, color: form.profile.clientType === t ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "8px 16px", fontWeight: 500, fontSize: 13, cursor: "pointer" }}>{t}</button>)}</div>
-          <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 6 }}>{form.profile.clientType === "Online" ? "Online clients get Check-ins and Payments instead of Schedule and Packages." : "1:1 clients keep the in-person Schedule and Packages tabs."}</div>
-        </div>
-        <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 14 }}>
-          <div style={{ fontFamily: BRAND.display, width: 72, height: 72, borderRadius: BRAND.radiusCard, background: form.color, overflow: "hidden", display: "grid", placeItems: "center", color: inkOn(form.color), fontWeight: 500 }}>{photoPreview ? <img src={photoPreview} alt="client" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(form.name)}</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 6 }}>Client photo</div>
-            <input type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} style={inputStyle()} />
-          </div>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
-          <Field label="Client name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
-          <Field label="Email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
-          <Field label="Phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
-          <Field label="Birthday (age is calculated from this)" value={form.profile.birthday} onChange={(v) => setProfile("birthday", v)} type="date" />
-          <Field label="Weight kg" value={form.weight} onChange={(v) => setForm({ ...form, weight: v })} type="number" />
-          <Field label="Monthly price USD" value={form.profile.price || ""} onChange={(v) => setForm({ ...form, profile: { ...form.profile, price: v } })} type="number" />
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <Button variant="dark" onClick={() => setShowColorPicker((v) => !v)}>{showColorPicker ? "Hide client color" : "Change client color"}</Button>
-          {showColorPicker && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>{CLIENT_COLORS.map((c) => <button key={c} type="button" aria-label={`Client colour ${c}`} aria-pressed={form.color === c} onClick={() => setForm({ ...form, color: c, profile: { ...form.profile, color: c } })} style={{ width: 44, height: 44, borderRadius: BRAND.radiusControl, border: form.color === c ? `2px solid ${BRAND.text}` : `${BRAND.hairline} solid ${BRAND.line}`, background: c, cursor: "pointer" }} />)}</div>}
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 8 }}>Goals</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{GOAL_OPTIONS.map((g) => <button key={g} onClick={() => toggleGoal(g)} style={{ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${form.profile.goals.includes(g) ? "transparent" : BRAND.line}`, background: form.profile.goals.includes(g) ? BRAND.btnBg : BRAND.card2, color: form.profile.goals.includes(g) ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "7px 12px", fontWeight: 500, fontSize: 12 }}>{g}</button>)}</div>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12, marginTop: 14 }}>
-          <Field label="Injuries" value={form.profile.injuries} onChange={(v) => setProfile("injuries", v)} textarea />
-          <Field label="Medical issues" value={form.profile.medicalIssues} onChange={(v) => setProfile("medicalIssues", v)} textarea />
-          <Field label="Barriers" value={form.profile.barriers} onChange={(v) => setProfile("barriers", v)} textarea />
-          <Field label="Sleep" value={form.profile.sleep} onChange={(v) => setProfile("sleep", v)} textarea />
-          <Field label="NEAT / Daily Activity" value={form.profile.neat} onChange={(v) => setProfile("neat", v)} textarea />
-          <Field label="Work Schedule" value={form.profile.workSchedule} onChange={(v) => setProfile("workSchedule", v)} textarea />
-        </div>
-        <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
-          <Button onClick={() => onCreate({ ...form, photoFile })} style={{ flex: 1 }}>Create client</Button>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        </div>
+        {step === 1 ? (
+          <>
+            <div style={{ display: "grid", gap: 10 }}>
+              {typeOptions.map((t) => {
+                const active = type === t.value;
+                return (
+                  <button key={t.value} type="button" aria-pressed={active} onClick={() => chooseType(t.value)}
+                    style={{ fontFamily: BRAND.sans, textAlign: "left", background: BRAND.card, color: BRAND.text, border: `${active ? 2 : BRAND.hairline} solid ${active ? BRAND.btnBg : BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 16, cursor: "pointer" }}>
+                    <div style={{ fontFamily: BRAND.display, fontSize: 18, fontWeight: 600, letterSpacing: "-0.01em" }}>{t.label}</div>
+                    <div style={{ display: "grid", gap: 3, marginTop: 8 }}>
+                      {t.lines.map(([k, v]) => (
+                        <div key={k} style={{ fontSize: 13, lineHeight: 1.45 }}><span style={{ color: BRAND.dim, fontWeight: 600 }}>{k}: </span><span style={{ color: BRAND.muted }}>{v}</span></div>
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 12, lineHeight: 1.5 }}>Type can change later in their Profile. Their history stays.</div>
+            <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+              <Button onClick={() => setStep(2)} style={{ flex: 1 }}>Continue</Button>
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ marginBottom: 14 }}>
+              <div style={typeLabelStyle}>Client type</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{typeOptions.map((t) => <button key={t.value} type="button" aria-pressed={type === t.value} onClick={() => chooseType(t.value)} style={typeChipStyle(type === t.value)}>{t.label}</button>)}</div>
+            </div>
+            <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 14 }}>
+              <div style={{ fontFamily: BRAND.display, width: 72, height: 72, borderRadius: BRAND.radiusCard, background: form.color, overflow: "hidden", display: "grid", placeItems: "center", color: inkOn(form.color), fontWeight: 500 }}>{photoPreview ? <img src={photoPreview} alt="client" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(form.name)}</div>
+              <div style={{ flex: 1 }}>
+                <div style={typeLabelStyle}>Client photo</div>
+                <input type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} style={inputStyle()} />
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+              <Field label="Client name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
+              <Field label="Email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
+              <Field label="Phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
+              <Field label="Birthday (age is calculated from this)" value={form.profile.birthday} onChange={(v) => setProfile("birthday", v)} type="date" />
+              <Field label="Weight kg" value={form.weight} onChange={(v) => setForm({ ...form, weight: v })} type="number" />
+              <Field label={type === "1:1" ? "Package price AED" : "Monthly price USD"} value={form.profile.price || ""} onChange={(v) => setProfile("price", v)} type="number" />
+            </div>
+            <div style={{ border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 16, marginTop: 14, background: BRAND.card }}>
+              <div style={typeLabelStyle}>{type === "1:1" ? "Package" : type === "Online" ? "Check-ins" : "Self-guided access"}</div>
+              {type === "1:1" && (
+                <>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+                    <Field label="Package sessions" value={setup.packageSessions} onChange={(v) => setSetup("packageSessions", v)} type="number" placeholder="12" />
+                    <Field label="Package expiry" value={setup.packageExpiry} onChange={(v) => setSetup("packageExpiry", v)} type="date" />
+                  </div>
+                  <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 10, lineHeight: 1.5 }}>Sessions create their first package now. Leave blank to add a package later. Schedule and Packages tabs included.</div>
+                </>
+              )}
+              {type === "Online" && (
+                <>
+                  <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>Check-in day</div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{CHECKIN_DAYS.map((d) => <button key={d} type="button" aria-pressed={setup.checkInDay === d} onClick={() => setSetup("checkInDay", d)} style={typeChipStyle(setup.checkInDay === d)}>{d.slice(0, 3)}</button>)}</div>
+                  <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 600, margin: "14px 0 8px" }}>You review</div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{REVIEW_RHYTHMS.map((r) => <button key={r} type="button" aria-pressed={setup.reviewRhythm === r} onClick={() => setSetup("reviewRhythm", r)} style={typeChipStyle(setup.reviewRhythm === r)}>{r}</button>)}</div>
+                  <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 10, lineHeight: 1.5 }}>Online clients get Check-ins and Payments instead of Schedule and Packages.</div>
+                </>
+              )}
+              {type === "Self-guided" && (
+                <>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+                    <Field label="Access starts" value={setup.accessStart} onChange={(v) => setSetup("accessStart", v)} type="date" />
+                    <Field label="Access length (weeks)" value={setup.accessWeeks} onChange={(v) => setSetup("accessWeeks", v)} type="number" placeholder="8" />
+                  </div>
+                  <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 10, lineHeight: 1.5 }}>No package sessions. They answer a few questions, get a recommended program, and can use, edit or create their own. You see everything.</div>
+                </>
+              )}
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <Button variant="dark" onClick={() => setShowColorPicker((v) => !v)}>{showColorPicker ? "Hide client color" : "Change client color"}</Button>
+              {showColorPicker && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>{CLIENT_COLORS.map((c) => <button key={c} type="button" aria-label={`Client colour ${c}`} aria-pressed={form.color === c} onClick={() => setForm({ ...form, color: c, profile: { ...form.profile, color: c } })} style={{ width: 44, height: 44, borderRadius: BRAND.radiusControl, border: form.color === c ? `2px solid ${BRAND.text}` : `${BRAND.hairline} solid ${BRAND.line}`, background: c, cursor: "pointer" }} />)}</div>}
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <div style={typeLabelStyle}>Goals</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{GOAL_OPTIONS.map((g) => <button key={g} onClick={() => toggleGoal(g)} style={{ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${form.profile.goals.includes(g) ? "transparent" : BRAND.line}`, background: form.profile.goals.includes(g) ? BRAND.btnBg : BRAND.card2, color: form.profile.goals.includes(g) ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "7px 12px", fontWeight: 500, fontSize: 12 }}>{g}</button>)}</div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12, marginTop: 14 }}>
+              <Field label="Injuries" value={form.profile.injuries} onChange={(v) => setProfile("injuries", v)} textarea />
+              <Field label="Medical issues" value={form.profile.medicalIssues} onChange={(v) => setProfile("medicalIssues", v)} textarea />
+              <Field label="Barriers" value={form.profile.barriers} onChange={(v) => setProfile("barriers", v)} textarea />
+              <Field label="Sleep" value={form.profile.sleep} onChange={(v) => setProfile("sleep", v)} textarea />
+              <Field label="NEAT / Daily Activity" value={form.profile.neat} onChange={(v) => setProfile("neat", v)} textarea />
+              <Field label="Work Schedule" value={form.profile.workSchedule} onChange={(v) => setProfile("workSchedule", v)} textarea />
+            </div>
+            <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 14, lineHeight: 1.5 }}>An invite code is created with the client. Send it from their Invite tab when you are ready.</div>
+            {error && <div role="alert" style={{ color: "var(--red)", fontFamily: BRAND.sans, fontSize: 13, fontWeight: 600, marginTop: 12 }}>{error}</div>}
+            <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+              <Button variant="ghost" onClick={() => setStep(1)}>Back</Button>
+              <Button onClick={submit} style={{ flex: 1 }}>Create client</Button>
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            </div>
+          </>
+        )}
       </Card>
     </div>
   );
@@ -902,15 +988,15 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
     return () => { active = false; };
   }, [user.id, screen]);
   async function createClient(form) {
-    if (!form.name?.trim()) { showToast("Add the client name first.", "warn"); return; }
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { showToast("That email does not look right.", "warn"); return; }
+    const problem = validateClientSetup(form);
+    if (problem) { showToast(problem, "warn"); return; }
     if (typeof navigator !== "undefined" && !navigator.onLine) { showToast("You're offline. Creating a new client needs an internet connection - please try again once you're back online.", "warn"); return; }
     const color = form.color || getClientColor(uid(), clients.length);
     const invite_code = makeInviteCode();
     const payload = { trainer_id: user.id, name: form.name, email: form.email, phone: form.phone, age: ageFromBirthday(form.profile.birthday) || 0, weight_kg: Number(form.weight || 0), goal: form.profile.goals?.[0] || "General Fitness", color, invite_code, invite_status: "not_sent" };
     const { data, error } = await supabase.from("clients").insert(payload).select("*").single();
     if (error) { showToast(error.message, "error"); return; }
-    let profile = form.profile;
+    let profile = applyClientType(form.profile, form.profile.clientType);
     try {
       if (form.photoFile) {
         const blob = await compressImage(form.photoFile);
@@ -918,10 +1004,13 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
         profile = { ...profile, photo: path };
       }
       await upsertSection(data.id, "profile", profile);
+      const pkg = initialPackage({ ...form, profile }, uid());
+      if (pkg) await upsertSection(data.id, "packages", [pkg]);
     } catch (error) {
       showToast(`${form.name} was created, but saving their photo/profile details failed: ${error.message || "please add them from the client's Profile tab."}`, "error");
     }
     setShowAdd(false);
+    showToast(`${form.name} created. Invite code ${invite_code}, send it from their Invite tab.`);
     await refresh();
   }
   async function convertTrialToClient(trial) {
@@ -990,11 +1079,11 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
             </button>
           )}
         </div>
-        <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 3 }}>{filtered.length} {typeFilter === "1:1" ? "in-person" : "online"}</div>
+        <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 3 }}>{filtered.length} {clientTypeOption(typeFilter).short.toLowerCase()}</div>
       </div>
       {(() => { const stats = coachStats(clients); const flaggedCount = stats.cold.length; return (
         <HeroCard
-          eyebrow={typeFilter === "1:1" ? "In-person clients" : "Online clients"}
+          eyebrow={`${clientTypeOption(typeFilter).short} clients`}
           value={String(filtered.length)}
           support={flaggedCount ? `${flaggedCount} client${flaggedCount === 1 ? " has" : "s have"} not logged a session in 7+ days.` : "Nobody flagged cold this week."}
           stats={[
@@ -1004,7 +1093,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
           ]}
         />
       ); })()}
-      {privateOn && <SegmentedControl options={[{ key: "1:1", label: "In-Person" }, { key: "Online", label: "Online" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />}
+      {privateOn && <SegmentedControl options={[{ key: "1:1", label: "In-Person" }, { key: "Online", label: "Online" }, { key: "Self-guided", label: "Self-guided" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto auto", gap: 10 }}>
         <input className="liquid-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients..." style={inputStyle()} />
         <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={inputStyle({ width: "auto" })}>
@@ -1022,7 +1111,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       }}>
         {sorted.map((c, i) => <ClientCard key={c.id} client={c} onClick={() => selectClient(c)} index={i} />)}
       </div>
-      {filtered.length === 0 && <SectionCard title={`No ${typeFilter === "1:1" ? "in-person" : "online"} clients`} sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
+      {filtered.length === 0 && <SectionCard title={`No ${clientTypeOption(typeFilter).short.toLowerCase()} clients`} sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
     </div>
   );
   else if (tab === "tools") body = <CoachToolsTab onOpen={(k) => openTool(k, "tools")} />;

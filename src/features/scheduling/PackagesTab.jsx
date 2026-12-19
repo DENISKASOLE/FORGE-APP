@@ -73,7 +73,7 @@ export function PackagesTab({ client, updateClient, isCoach }) {
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontFamily: BRAND.sans, fontWeight: 500, fontSize: 14, color: BRAND.text }}>{p.name}</div>
                   <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, lineHeight: 1.6, marginTop: 2 }}>
-                    {used}/{total} used · {left} left · {moneyAED(p.price)} · {p.paid ? <span style={{ color: BRAND.green }}>Paid</span> : <span style={{ color: BRAND.yellow }}>Unpaid</span>}
+                    {used}/{total} used · {left} left · {moneyAED(p.price)}{p.expiry ? ` · expires ${p.expiry}` : ""} · {p.paid ? <span style={{ color: BRAND.green }}>Paid</span> : <span style={{ color: BRAND.yellow }}>Unpaid</span>}
                   </div>
                   <div style={{ height: 4, borderRadius: 999, background: BRAND.lineSoft, overflow: "hidden", marginTop: 8 }}>
                     <div style={{ height: "100%", width: `${pct}%`, background: BRAND.green, borderRadius: 999 }} />

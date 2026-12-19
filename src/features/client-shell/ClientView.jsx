@@ -104,15 +104,18 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   // Matches CoachSidebarShell's own breakpoint exactly (DESKTOP_SIDEBAR_MIN).
   const isDesktop = !useIsMobile(1180);
   const isOnline = client.clientType === "Online";
+  const isSelfGuided = client.clientType === "Self-guided";
+  const isInPerson = !isOnline && !isSelfGuided;
   const forbiddenTab = (!isCoach && ["notes", "invite", "schedule", "packages"].includes(tab))
+    || (!isCoach && isSelfGuided && tab === "checkins")
     || (isCoach && isOnline && ["schedule", "packages", "sessions"].includes(tab))
-    || (isCoach && !isOnline && ["checkins", "payments"].includes(tab));
+    || (isCoach && isSelfGuided && ["schedule", "packages", "sessions", "checkins"].includes(tab))
+    || (isCoach && isInPerson && ["checkins", "payments"].includes(tab));
   if (forbiddenTab) return <NotFound home={isCoach ? "/coach/clients" : "/"} label={isCoach ? "Back to clients" : "Back to home"} />;
   const tabs = isCoach ? [
     ["profile", "Profile"], ["program", "Program"], ["nutrition", "Nutrition"], ["progress", "Progress"], ["photos", "Photos"],
-    isOnline ? ["checkins", "Check-ins"] : ["schedule", "Schedule"],
-    ...(isOnline ? [] : [["sessions", "Sessions"]]),
-    isOnline ? ["payments", "Payments"] : ["packages", "Packages"],
+    ...(isOnline ? [["checkins", "Check-ins"]] : isInPerson ? [["schedule", "Schedule"], ["sessions", "Sessions"]] : []),
+    ...(isInPerson ? [["packages", "Packages"]] : [["payments", "Payments"]]),
     ["notes", "Notes"], ["invite", "Invite"],
   ] : [
     ["home", "Home"], ["nutrition", "Nutrition"], ["program", "Program"], ["progress", "Progress"], ["photos", "Photos"],
@@ -251,13 +254,13 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               onClick={() => setTab("profile")}
               name={client.name}
               goal={client.goals?.[0] || client.goal}
-              badge={client.clientType === "Online" ? "ONLINE" : "IN-PERSON"}
+              badge={client.clientType === "Online" ? "ONLINE" : client.clientType === "Self-guided" ? "SELF-GUIDED" : "IN-PERSON"}
               avatar={<ClientAvatar client={client} size={54} />}
             />
             <SettingsGroup label="Your coaching">
               {!isCoach && <SettingsRow icon="msg" color={BRAND.green} title="Message your coach" sub="Opens WhatsApp" onClick={() => handleMeOpen("whatsapp")} />}
               {!isCoach && <SettingsRow icon="sparkle" color={BRAND.blue} title="AI Coach" sub="Chat anytime" onClick={() => setTab("ai_coach")} />}
-              {!isOnline && <SettingsRow icon="calendar" color={BRAND.yellow} title="My sessions" sub={sessionsSub(client)} onClick={() => setTab("sessions")} />}
+              {isInPerson && <SettingsRow icon="calendar" color={BRAND.yellow} title="My sessions" sub={sessionsSub(client)} onClick={() => setTab("sessions")} />}
               <SettingsRow icon="bell" color={BRAND.green} title="Notifications" sub="Check-ins, sessions, payments" onClick={() => setTab("notifications")} last
                 right={<span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>{unreadNotifications > 0 && <span data-notification-badge="true" style={{ background: "var(--red)", color: "#fff", borderRadius: 999, fontSize: 11, fontWeight: 800, padding: "3px 8px" }}>{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}<span style={{ color: BRAND.dim, fontSize: 17, lineHeight: 1 }}>›</span></span>} />
             </SettingsGroup>

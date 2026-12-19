@@ -6,9 +6,9 @@ import { inputStyle } from "../../components/ui/Field.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { TRAIN, trainCard, trainLabel, trainTitle } from "./trainTheme.js";
 import { TrainPrimary, TrainGhost, TrainField } from "./trainUi.jsx";
-import { EXERCISE_LIBRARY } from "./exerciseLibraryData.js";
 import { EXERCISE_TAXONOMY, MUSCLE_GROUPS } from "./exerciseTaxonomy.js";
-import { ATHLETIC_CATALOGUE } from "./forgeMethod.js";
+import { mergeExerciseLibrary, searchExerciseRows, catalogueVideoFor } from "../../lib/exerciseCatalogue.js";
+import { getVideoThumb } from "../../lib/exerciseVideos.js";
 import { newExercise, newBlock, exerciseCountOf, DOW_LABEL, cloneWithNewIds } from "../../lib/programModel.js";
 import { uid } from "../../lib/uid.js";
 import {
@@ -25,6 +25,8 @@ import {
 // no hero slabs. Workouts land in the existing program model, so the
 // week view, preview and logger are the same screens as coach work.
 
+const GENDERS = ["Female", "Male"];
+const AGE_BANDS = ["18–29", "30–39", "40–49", "50+"];
 const GOALS = ["Build muscle", "Lose fat", "Get stronger", "Athletic"];
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 const EQUIPMENT = ["Full gym", "Home, no equipment"];
@@ -86,7 +88,7 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
   const selfGuided = access.mode === "self-guided";
   const savedAnswers = client?.profile?.selfGuided?.answers || {};
   const [screen, setScreen] = useState(() => (selfGuided && !program && !savedAnswers.days ? "questions" : "home"));
-  const [answers, setAnswers] = useState({ days: 4, goal: "Build muscle", level: "Intermediate", equipment: "Full gym", sessionLength: "60 min", injuries: ["None"], ...savedAnswers });
+  const [answers, setAnswers] = useState({ days: 4, gender: "", ageBand: "", goal: "Build muscle", level: "Intermediate", equipment: "Full gym", sessionLength: "60 min", injuries: ["None"], ...savedAnswers });
   const [template, setTemplate] = useState(null);
   const [filter, setFilter] = useState("All");
   const [draft, setDraft] = useState(null); // workout being built/edited
@@ -114,6 +116,8 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
   });
 
   function findProgram() {
+    if (!answers.gender || !answers.ageBand) { setError("Tell us who you are first, so the program is designed for you."); return; }
+    setError("");
     const t = recommendTemplate(answers);
     setTemplate(t);
     onSaveProfile?.(applySelfGuidedAnswers(client.profile, answers));
@@ -193,7 +197,7 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
           <div style={{ ...trainLabel, paddingTop: 12 }}>Create your own</div>
           <Row title="Create your workout" sub="Build it your way, log it like any session" onClick={() => openBuilder(null)} />
           {selfGuided && <Row title="Find my program" sub="Answer a few questions, get a Coach Denis program" onClick={() => setScreen("questions")} />}
-          {selfGuided && <Row title="Explore more workouts" sub="All six Coach Denis programs" onClick={() => setScreen("explore")} last />}
+          {selfGuided && <Row title="Explore more workouts" sub="Gym, home, athletic, glute and functional programs" onClick={() => setScreen("explore")} last />}
         </div>
         {(weekWorkouts.length > 0 || myWorkouts.length > 0) && (
           <div style={{ ...trainCard, padding: "4px 16px 12px" }}>
@@ -245,6 +249,12 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
             })}
           </div>
         </div>
+        <QuestionGroup label="I am">
+          {GENDERS.map((g) => <Chip key={g} selected={answers.gender === g} onClick={() => setAnswer({ gender: g })}>{g}</Chip>)}
+        </QuestionGroup>
+        <QuestionGroup label="My age">
+          {AGE_BANDS.map((a) => <Chip key={a} selected={answers.ageBand === a} onClick={() => setAnswer({ ageBand: a })}>{a}</Chip>)}
+        </QuestionGroup>
         <QuestionGroup label="Your goal">
           {GOALS.map((g) => <Chip key={g} selected={answers.goal === g} onClick={() => setAnswer({ goal: g })}>{g}</Chip>)}
         </QuestionGroup>
@@ -260,7 +270,8 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
         <QuestionGroup label="Anything to work around?">
           {INJURIES.map((i) => <Chip key={i} selected={(answers.injuries || []).includes(i)} onClick={() => toggleInjury(i)}>{i}</Chip>)}
         </QuestionGroup>
-        <div style={{ color: TRAIN.muted, fontSize: 13, lineHeight: 1.55 }}>Coach Denis sees your answers. Athletic goal? You get Athletic Performance. Home? You get Home Zero Equipment.</div>
+        <div style={{ color: TRAIN.muted, fontSize: 13, lineHeight: 1.55 }}>Your answers shape the program, including glute-led, strength-led and 40+ functional design. Coach Denis sees your answers.</div>
+        {error && <div role="alert" style={{ color: BRAND.red, fontSize: 13.5, lineHeight: 1.55 }}>{error}</div>}
         <div><TrainPrimary onClick={findProgram}>Find my program</TrainPrimary></div>
       </div>
     );
@@ -298,7 +309,7 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
           </div>
         </div>
         <div style={{ ...trainCard, padding: "4px 16px" }}>
-          <Row title="Explore more workouts" sub="All six Coach Denis programs" onClick={() => setScreen("explore")} last />
+          <Row title="Explore more workouts" sub="Gym, home, athletic, glute and functional programs" onClick={() => setScreen("explore")} last />
         </div>
         <div><TrainPrimary onClick={() => setScreen("start")}>Continue</TrainPrimary></div>
       </div>
@@ -307,24 +318,24 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
 
   // ---------- explore ----------
   if (screen === "explore") {
-    const list = SELF_GUIDED_TEMPLATES.filter((t) => filter === "All" || t.category === filter.toLowerCase());
+    const list = SELF_GUIDED_TEMPLATES.filter((t) => filter === "All" || t.category === filter.toLowerCase() || (filter === "Glute" && /glute/i.test(t.goal)));
     return (
       <div style={{ display: "grid", gap: 16 }}>
         {back(template ? "recommended" : "home")}
         <div>
           <div style={{ ...trainTitle, fontSize: 28 }}>Explore workouts</div>
-          <div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 6 }}>Six programs designed by Coach Denis. Use one as designed, or edit your copy.</div>
+          <div style={{ color: TRAIN.muted, fontSize: 14.5, lineHeight: 1.55, marginTop: 6 }}>Programs designed by Coach Denis, by goal and age. Use one as designed, or edit your copy.</div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {["All", "Gym", "Home", "Athletic"].map((f) => <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{f}</Chip>)}
+          {["All", "Gym", "Home", "Athletic", "Functional", "Glute"].map((f) => <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{f}</Chip>)}
         </div>
         <div style={{ display: "grid", gap: 10 }}>
           {list.map((t) => (
             <button key={t.id} type="button" onClick={() => { setTemplate(t); setScreen("start"); }} style={{ ...trainCard, fontFamily: BRAND.sans, textAlign: "left", cursor: "pointer", color: TRAIN.ink, display: "flex", gap: 13, alignItems: "center", padding: 14 }}>
               <span style={{ width: 54, height: 54, borderRadius: 16, flexShrink: 0, display: "grid", placeItems: "center", background: "color-mix(in srgb, var(--accent) 12%, var(--card))", color: TRAIN.deep }}>
                 <span style={{ textAlign: "center" }}>
-                  <span style={{ display: "block", fontFamily: BRAND.display, fontWeight: 700, fontSize: t.category === "gym" ? 20 : 11, letterSpacing: t.category === "gym" ? 0 : "0.06em" }}>{t.category === "home" ? "HOME" : t.category === "athletic" ? "FORGE" : t.days}</span>
-                  <span style={{ display: "block", fontSize: 10.5, color: TRAIN.muted }}>{t.category === "home" ? "zero kit" : t.category === "athletic" ? "method" : "days"}</span>
+                  <span style={{ display: "block", fontFamily: BRAND.display, fontWeight: 700, fontSize: t.category === "gym" ? 20 : 11, letterSpacing: t.category === "gym" ? 0 : "0.06em" }}>{t.category === "home" ? "HOME" : t.category === "athletic" ? "FORGE" : t.category === "functional" ? "40+" : t.days}</span>
+                  <span style={{ display: "block", fontSize: 10.5, color: TRAIN.muted }}>{t.category === "home" ? "zero kit" : t.category === "athletic" ? "method" : t.category === "functional" ? "functional" : "days"}</span>
                 </span>
               </span>
               <span style={{ flex: 1, minWidth: 0 }}>
@@ -389,7 +400,7 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
         customNames={(client?.profile?.selfGuided?.myExercises || [])}
         onBack={() => setScreen("builder")}
         onPick={(name) => {
-          const blocks = draft.blocks.map((b, i) => (i === pickerFor ? { ...b, exercises: [...b.exercises, { ...newExercise(name), sets: [1, 2, 3].map(() => ({ id: uid(), targetReps: "10", targetLoad: "", targetRpe: "" })) }] } : b));
+          const blocks = draft.blocks.map((b, i) => (i === pickerFor ? { ...b, exercises: [...b.exercises, { ...newExercise(name), videoUrl: catalogueVideoFor(name), sets: [1, 2, 3].map(() => ({ id: uid(), targetReps: "10", targetLoad: "", targetRpe: "" })) }] } : b));
           setDraft({ ...draft, blocks });
           setScreen("builder");
         }}
@@ -472,28 +483,34 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
 function ExercisePicker({ customNames = [], onBack, onPick, onCreateOwn }) {
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState("All");
-  const all = useMemo(() => {
-    const names = new Set([...EXERCISE_LIBRARY, ...ATHLETIC_CATALOGUE.map((c) => c.name), ...customNames]);
-    return [...names].sort((a, b) => a.localeCompare(b));
-  }, [customNames]);
-  const results = all.filter((n) => {
-    if (muscle !== "All" && EXERCISE_TAXONOMY[n]?.muscleGroup !== muscle) return false;
-    return n.toLowerCase().includes(query.trim().toLowerCase());
+  // Same merged library as everywhere else: full catalogue with demo
+  // videos plus the client's own exercises, no duplicates.
+  const all = useMemo(
+    () => mergeExerciseLibrary((customNames || []).map((name) => ({ name }))),
+    [customNames],
+  );
+  const results = searchExerciseRows(all, {
+    query, muscleGroup: muscle === "All" ? null : muscle,
   }).slice(0, 60);
-  const exact = all.some((n) => n.toLowerCase() === query.trim().toLowerCase());
+  const exact = all.some((r) => r.name.toLowerCase() === query.trim().toLowerCase());
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div><BackButton onClick={onBack} /></div>
       <div style={{ ...trainTitle, fontSize: 26 }}>Add exercise</div>
-      <input className="liquid-search" aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={(e) => setQuery(e.target.value)} style={inputStyle()} />
+      <input className="liquid-search" aria-label="Search exercises" placeholder={`Search ${all.length} exercises`} value={query} onChange={(e) => setQuery(e.target.value)} style={inputStyle()} />
       <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2 }}>
         {["All", ...MUSCLE_GROUPS].map((m) => <Chip key={m} selected={muscle === m} onClick={() => setMuscle(m)}>{m}</Chip>)}
       </div>
       <div style={{ ...trainCard, padding: "4px 16px" }}>
-        {results.map((n, i) => (
-          <Row key={n} title={n} sub={EXERCISE_TAXONOMY[n]?.muscleGroup || (customNames.includes(n) ? "Your exercise" : "Forge Method")}
-            onClick={() => onPick(n)} last={i === results.length - 1 && !(query.trim() && !exact)} />
-        ))}
+        {results.map((r, i) => {
+          const t = getVideoThumb(r.videoUrl);
+          return (
+            <Row key={r.id} title={r.name}
+              sub={[r.muscleGroup, r.isForgeMethod ? "Forge Method" : null, r.isCustom && !r.isCatalogue ? "Your exercise" : null].filter(Boolean).join(" · ")}
+              right={t ? <img src={t.thumb} alt="" loading="lazy" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} /> : null}
+              onClick={() => onPick(r.name)} last={i === results.length - 1 && !(query.trim() && !exact)} />
+          );
+        })}
         {query.trim() && !exact && (
           <Row title={`Create “${query.trim()}”`} sub="Your own exercise, saved for next time" last
             onClick={() => { onCreateOwn(query.trim()); onPick(query.trim()); }} />

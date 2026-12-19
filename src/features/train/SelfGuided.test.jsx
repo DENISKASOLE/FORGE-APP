@@ -23,6 +23,10 @@ describe("SelfGuidedPanel", () => {
     expect(html).toContain("Be honest with yourself");
     expect(html).toContain("Home, no equipment");
     expect(html).toContain("Athletic");
+    expect(html).toContain("Female");
+    expect(html).toContain("Male");
+    expect(html).toContain("40–49");
+    expect(html).toContain("I am");
     expect(html).not.toContain("✓");
     expect(html).not.toContain("Push Pull");
   });

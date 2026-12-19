@@ -10,6 +10,7 @@ import { modalBackdrop } from "../../components/ui/modal.js";
 import { Sheet, SHEET_ABOVE_DOCK } from "../../components/ui/Sheet.jsx";
 import { SettingsGroup, SettingsRow } from "../../components/ui/SettingsList.jsx";
 import { GOAL_OPTIONS, CLIENT_COLORS } from "../../lib/constants.js";
+import { CLIENT_TYPE_OPTIONS, CHECKIN_DAYS, REVIEW_RHYTHMS, applyClientType, emptyClientSetup } from "../../lib/clientTypes.js";
 import { ageFromBirthday, initials, emptyProfile, upsertSection } from "../../lib/clientData.js";
 import { SEX_OPTIONS, EXPERIENCE_OPTIONS, INJURY_AREAS, ALLERGY_ITEMS, injuriesSummary, allergiesSummary, emergencySummary, dobLabel } from "../../lib/profileFields.js";
 import { updateClientRow } from "../../lib/cache.js";
@@ -179,37 +180,32 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
         <Card style={{ padding: 16, display: "grid", gap: 14 }}>
           <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.1em" }}>Coach only</div>
           <div>
-            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>Coaching type</div>
-            <div style={{ display: "flex", gap: 8 }}>
-              {["1:1", "Online"].map((t) => {
-                const active = (profile.clientType || "1:1") === t;
+            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>Client type</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {CLIENT_TYPE_OPTIONS.map((t) => {
+                const active = (profile.clientType || "1:1") === t.value;
                 return (
-                  <button key={t} onClick={() => setAndSave({ clientType: t })} style={{ flex: 1, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : "transparent", color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 0", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
-                    {t === "1:1" ? "In-person (1:1)" : "Online"}
-                  </button>
-                );
-              })}
-            </div>
-            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11.5, marginTop: 8, lineHeight: 1.5 }}>{(profile.clientType || "1:1") === "Online" ? "Online: gets Check-ins & Payments." : "In-person: gets Schedule & Packages."} Switches instantly.</div>
-          </div>
-          <div>
-            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>App access</div>
-            <div style={{ display: "flex", gap: 8 }}>
-              {[["coach-led", "Coach-led"], ["self-guided", "Self-guided"]].map(([mode, label]) => {
-                const active = (profile.accessMode || "coach-led") === mode;
-                return (
-                  <button key={mode} onClick={() => setAndSave({ accessMode: mode })} style={{ flex: 1, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : "transparent", color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 0", minHeight: 44, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
-                    {label}
+                  <button key={t.value} type="button" aria-pressed={active} onClick={() => persist(applyClientType(profile, t.value))} style={{ flex: 1, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : "transparent", color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 8px", minHeight: 44, fontWeight: 600, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
+                    {t.short}
                   </button>
                 );
               })}
             </div>
             <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11.5, marginTop: 8, lineHeight: 1.5 }}>
-              {(profile.accessMode || "coach-led") === "self-guided"
-                ? "Self-guided: answers a few questions, gets a recommended Coach Denis program, can use, edit or create their own. You see and can edit everything."
-                : "Coach-led: your program only, unless you allow them to create workouts below. Coach sessions are always protected from client edits."}
+              {(profile.clientType || "1:1") === "Self-guided"
+                ? "Self-guided: app only, no sessions. Answers a few questions, gets a recommended program, can use, edit or create their own. You see and can edit everything."
+                : (profile.clientType || "1:1") === "Online"
+                  ? "Online coaching: coach-led, weekly check-ins and Payments instead of Schedule and Packages."
+                  : "One-on-one in person: coach-led, Schedule and Packages tabs."}
+              {" "}Changing type keeps all their history.
             </div>
-            {(profile.accessMode || "coach-led") !== "self-guided" && (
+            <ClientSetupFields
+              key={profile.clientType || "1:1"}
+              type={profile.clientType || "1:1"}
+              setup={{ ...emptyClientSetup(), ...(profile.clientSetup || {}) }}
+              onSave={(setup) => persist(applyClientType(profile, profile.clientType, setup))}
+            />
+            {(profile.clientType || "1:1") !== "Self-guided" && (
               <button onClick={() => setAndSave({ selfGuided: { ...(profile.selfGuided || {}), canCreateWorkouts: !profile.selfGuided?.canCreateWorkouts } })}
                 aria-pressed={!!profile.selfGuided?.canCreateWorkouts}
                 style={{ marginTop: 10, fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${profile.selfGuided?.canCreateWorkouts ? "transparent" : BRAND.line}`, background: profile.selfGuided?.canCreateWorkouts ? BRAND.btnBg : "transparent", color: profile.selfGuided?.canCreateWorkouts ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 16px", minHeight: 44, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
@@ -271,6 +267,42 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
         />
       )}
       {showTrialLink && <TrialLinkModal client={client} onClose={() => setShowTrialLink(false)} onLinked={(t) => { setTrialData(t); setShowTrialLink(false); updateClient({ ...client, trialData: t }); }} />}
+    </div>
+  );
+}
+
+
+function ClientSetupFields({ type, setup, onSave }) {
+  const [draft, setDraft] = useState(setup);
+  const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
+  const chip = (active) => ({ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : "transparent", color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "8px 14px", minHeight: 44, fontWeight: 600, fontSize: 13, cursor: "pointer" });
+  return (
+    <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
+      {type === "1:1" && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <Field label="Package sessions" value={draft.packageSessions} onChange={(v) => set("packageSessions", v)} type="number" placeholder="12" />
+          <Field label="Package expiry" value={draft.packageExpiry} onChange={(v) => set("packageExpiry", v)} type="date" />
+        </div>
+      )}
+      {type === "Online" && (
+        <>
+          <div>
+            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>Check-in day</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{CHECKIN_DAYS.map((d) => <button key={d} type="button" aria-pressed={draft.checkInDay === d} onClick={() => set("checkInDay", d)} style={chip(draft.checkInDay === d)}>{d.slice(0, 3)}</button>)}</div>
+          </div>
+          <div>
+            <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>You review</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{REVIEW_RHYTHMS.map((r) => <button key={r} type="button" aria-pressed={draft.reviewRhythm === r} onClick={() => set("reviewRhythm", r)} style={chip(draft.reviewRhythm === r)}>{r}</button>)}</div>
+          </div>
+        </>
+      )}
+      {type === "Self-guided" && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <Field label="Access starts" value={draft.accessStart} onChange={(v) => set("accessStart", v)} type="date" />
+          <Field label="Access length (weeks)" value={draft.accessWeeks} onChange={(v) => set("accessWeeks", v)} type="number" placeholder="8" />
+        </div>
+      )}
+      <div><Button variant="dark" onClick={() => onSave(draft)}>Save setup</Button></div>
     </div>
   );
 }

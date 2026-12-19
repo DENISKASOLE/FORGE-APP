@@ -3,6 +3,7 @@
 // attached anywhere - on the program exercise, in the coach's custom
 // library, or in exercise meta - shows its real YouTube thumbnail.
 // Thumbnails are served by YouTube's CDN: zero Supabase storage/egress.
+import { EXERCISE_TAXONOMY } from "../features/train/exerciseTaxonomy.js";
 
 // Every YouTube URL form a coach might paste: watch, youtu.be, shorts,
 // embed, live, music, mobile, with or without protocol / extra params.
@@ -61,9 +62,41 @@ export function findLibraryExercise(name, library = []) {
   return (library || []).find((it) => it && normalizeExerciseName(it.name) === key) || null;
 }
 
+// Custom-library links Denis reported dead (2026-12-19 screenshot:
+// Sled Pull "Video unavailable"). His DB row cannot be edited from
+// code, so these names play the verified catalogue replacement.
+// Every other custom link is left exactly as he saved it.
+export const DEAD_CUSTOM_VIDEO_OVERRIDES = {
+  "sled pull": "https://www.youtube.com/watch?v=VXW3kByTDME",
+};
+
+export function deadVideoOverrideFor(name) {
+  return DEAD_CUSTOM_VIDEO_OVERRIDES[normalizeExerciseName(name)] || "";
+}
+
+export function applyDeadVideoOverride(name, videoUrl) {
+  const override = deadVideoOverrideFor(name);
+  if (override && youtubeVideoId(videoUrl) !== youtubeVideoId(override)) return override;
+  return videoUrl || "";
+}
+
+// Built-in catalogue demo videos by normalized name, so every
+// catalogue exercise shows its thumbnail/video even when the coach
+// never saved it to his own library.
+const catalogueVideoByKey = new Map(
+  Object.entries(EXERCISE_TAXONOMY)
+    .filter(([, tax]) => tax.videoUrl)
+    .map(([name, tax]) => [normalizeExerciseName(name), tax.videoUrl]),
+);
+
+export function catalogueVideoFor(name) {
+  return applyDeadVideoOverride(name, catalogueVideoByKey.get(normalizeExerciseName(name)) || "");
+}
+
 export function libraryVideoFor(name, library = []) {
   const item = findLibraryExercise(name, library);
-  return item?.videoUrl && youtubeVideoId(item.videoUrl) ? item.videoUrl : "";
+  const own = item?.videoUrl && youtubeVideoId(item.videoUrl) ? item.videoUrl : "";
+  return applyDeadVideoOverride(name, own || catalogueVideoFor(name));
 }
 
 // The single thumbnail resolver. Priority:
@@ -77,9 +110,10 @@ export function resolveExerciseThumb({ exercise = null, name = "", substitutedNa
   const effectiveName = substitutedName || name || exercise?.name || "";
   const candidates = [
     substitutedName ? libraryVideoFor(substitutedName, library) : "",
-    exercise?.videoUrl || "",
+    applyDeadVideoOverride(effectiveName, exercise?.videoUrl || ""),
     libraryVideoFor(effectiveName, library),
-    meta?.videoUrl || "",
+    applyDeadVideoOverride(effectiveName, meta?.videoUrl || ""),
+    catalogueVideoFor(effectiveName),
   ];
   for (const url of candidates) {
     const thumb = getVideoThumb(url);

@@ -116,9 +116,9 @@ describe("100 new exercises", () => {
     expect(new Set(NEW_EXERCISES).size).toBe(100);
   });
 
-  it("has each new exercise exactly once in the library, 496 total, no duplicates", () => {
-    expect(EXERCISE_LIBRARY).toHaveLength(496);
-    expect(new Set(EXERCISE_LIBRARY.map((n) => n.toLowerCase())).size).toBe(496);
+  it("has each new exercise exactly once in the library, 513 total, no duplicates", () => {
+    expect(EXERCISE_LIBRARY).toHaveLength(513);
+    expect(new Set(EXERCISE_LIBRARY.map((n) => n.toLowerCase())).size).toBe(513);
     for (const name of NEW_EXERCISES) {
       expect(EXERCISE_LIBRARY.filter((n) => n === name)).toHaveLength(1);
     }

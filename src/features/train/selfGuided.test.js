@@ -106,6 +106,46 @@ describe("recommendation routing", () => {
     expect(recommendTemplate().id).toBe("full-body-3");
     expect(recommendTemplate({ daysPerWeek: 4 }).id).toBe("upper-lower-4");
   });
+  it("routes by gender, age, goal, days and equipment", () => {
+    const F = (a) => recommendTemplate({ gender: "Female", equipment: "Full gym", goal: "Build muscle", ...a }).id;
+    const M = (a) => recommendTemplate({ gender: "Male", equipment: "Full gym", goal: "Build muscle", ...a }).id;
+    expect(F({ ageBand: "18–29", days: 3 })).toBe("female-glute-full-body-3");
+    expect(F({ ageBand: "18–29", days: 4 })).toBe("female-glute-upper-4");
+    expect(F({ ageBand: "30–39", days: 5 })).toBe("female-glute-5");
+    expect(F({ ageBand: "30–39", days: 6 })).toBe("female-glute-6");
+    expect(F({ ageBand: "40–49", days: 4 })).toBe("female-functional-strength");
+    expect(F({ ageBand: "50+", days: 6, goal: "Get stronger" })).toBe("female-functional-strength");
+    expect(F({ ageBand: "18–29", days: 4, equipment: "Home, no equipment" })).toBe("female-home-zero-equipment");
+    expect(F({ ageBand: "40–49", days: 4, equipment: "Home, no equipment" })).toBe("female-home-zero-equipment");
+    expect(F({ ageBand: "18–29", days: 4, goal: "Athletic" })).toBe("athletic-performance");
+    expect(M({ ageBand: "18–29", days: 4 })).toBe("upper-lower-4");
+    expect(M({ ageBand: "40–49", days: 4 })).toBe("upper-lower-4");
+    expect(M({ ageBand: "30–39", days: 3, equipment: "Home, no equipment" })).toBe("home-zero-equipment");
+  });
+  it("male and female same days differ, female is glute-led", () => {
+    const names = (id, a) => SELF_GUIDED_TEMPLATES.find((t) => t.id === id).build(a)
+      .flatMap((w) => w.blocks.flatMap((b) => b.exercises.map((e) => e.name)));
+    const female = names("female-glute-upper-4", { gender: "Female", ageBand: "18–29" });
+    const male = names("upper-lower-4", { gender: "Male", ageBand: "18–29" });
+    expect(female).not.toEqual(male);
+    expect(female.filter((n) => /Hip Thrust|Kickback|Abduction|Frog Pump/.test(n)).length).toBeGreaterThan(4);
+    expect(male).toContain("Back Squat");
+  });
+  it("40+ swaps jumping out and adds balance, fat loss adds engine", () => {
+    const older = SELF_GUIDED_TEMPLATES.find((t) => t.id === "athletic-performance")
+      .build({ gender: "Male", ageBand: "40–49", goal: "Athletic" });
+    const olderNames = older.flatMap((w) => w.blocks.flatMap((b) => b.exercises.map((e) => e.name)));
+    expect(olderNames.some((n) => /Jump|Bounds|Plyometric|Pogo/.test(n))).toBe(false);
+    expect(olderNames).toContain("Single-Leg Balance Reach");
+    const functional = SELF_GUIDED_TEMPLATES.find((t) => t.id === "female-functional-strength")
+      .build({ gender: "Female", ageBand: "40–49" });
+    const fNames = functional.flatMap((w) => w.blocks.flatMap((b) => b.exercises.map((e) => e.name)));
+    expect(fNames.some((n) => /Jump|Burpee/.test(n))).toBe(false);
+    expect(fNames).toContain("Suitcase Carry");
+    const fatLoss = SELF_GUIDED_TEMPLATES.find((t) => t.id === "female-glute-upper-4")
+      .build({ gender: "Female", ageBand: "18–29", goal: "Lose fat" });
+    expect(fatLoss[0].blocks.at(-1).exercises.map((e) => e.name)).toContain("Assault Bike Intervals");
+  });
   it("whyTemplateFits gives plain reasons with no ticks", () => {
     const home = recommendTemplate({ equipment: "home", days: 3 });
     const reasons = whyTemplateFits(home, { equipment: "home", days: 3 });
@@ -118,17 +158,23 @@ describe("recommendation routing", () => {
 });
 
 describe("templates", () => {
-  it("has exactly the six templates with full metadata", () => {
+  it("has male, female, home, athletic and functional templates", () => {
     expect(SELF_GUIDED_TEMPLATES.map((t) => t.id)).toEqual([
       "full-body-3", "upper-lower-4", "ppl-upper-lower-5", "ppl-6",
       "home-zero-equipment", "athletic-performance",
+      "female-glute-full-body-3", "female-glute-upper-4", "female-glute-5",
+      "female-glute-6", "female-home-zero-equipment", "female-functional-strength",
     ]);
+    expect(SELF_GUIDED_TEMPLATES.filter((t) => t.sex === "female")).toHaveLength(6);
     for (const t of SELF_GUIDED_TEMPLATES) {
       for (const field of ["name", "days", "level", "equipment", "duration", "goal", "description"]) {
         expect(t[field], `${t.id} ${field}`).toBeTruthy();
       }
-      expect(["gym", "home", "athletic"]).toContain(t.category);
+      expect(["gym", "home", "athletic", "functional"]).toContain(t.category);
       expect(t.build({})).toHaveLength(t.days);
+    }
+    for (const t of SELF_GUIDED_TEMPLATES) {
+      expect(`${t.name} ${t.description}`, `${t.id} visible wording`).not.toMatch(/\b(female|male|women|men)\b/i);
     }
     expect(SELF_GUIDED_TEMPLATES.find((t) => t.id === "home-zero-equipment").category).toBe("home");
     expect(SELF_GUIDED_TEMPLATES.find((t) => t.id === "athletic-performance").category).toBe("athletic");

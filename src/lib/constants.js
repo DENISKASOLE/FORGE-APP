@@ -10,7 +10,7 @@ export const GOAL_OPTIONS = [
   "Rehab",
   "Lifestyle",
 ];
-export const CLIENT_TYPES = ["1:1", "Online"];
+export const CLIENT_TYPES = ["1:1", "Online", "Self-guided"];
 export const DEFAULT_CHECKIN_QUESTIONS = [
   { id: "q1", text: "What's your current weight? (kg)", type: "text" },
   { id: "q9", text: "Roughly what % was your nutrition adherence this week?", type: "choice", options: ["90-100%", "75-89%", "50-74%", "Below 50%"] },
