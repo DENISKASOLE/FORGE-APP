@@ -1,5 +1,5 @@
-# This project has no local Supabase CLI link/config yet (forge-ai,
-# forge-fatsecret, forge-paypal were all deployed via the Dashboard's
+# This project has no local Supabase CLI link/config yet (forge-ai and
+# forge-fatsecret were deployed via the Dashboard's
 # copy-paste flow, not `supabase functions deploy`). This file only
 # exists to flip verify_jwt off for forge-mcp, which authenticates
 # requests itself (see forge-mcp/oauth.ts) - the platform's own JWT

@@ -3167,3 +3167,21 @@ Goal from Denis: both apps keep working with no signal; a client can complete a 
 - **Sync pill** (`SyncPill.jsx`): "Offline · saved on this phone", "Syncing…" (only after 1.5 s), "Some changes didn't sync · Retry", "All synced".
 - Verified with Playwright against the built app + service worker and a fake Supabase: client offline with expired token → full workout → reopen offline → reconnect → workout on server, coach program edit not overwritten and shown without reload; coach offline note → reopen → sync.
 - Not offline: video playback, photo uploads, AI features, barcode lookup, creating clients/buddy pairs.
+
+## Payments: no checkout, no method shown to clients, Terms & Privacy added (Dec 20 2026)
+
+Denis: remove the online checkout entirely, and clients must not see
+any payment method in the app. Client surfaces only show payment due;
+payment is arranged directly with Coach Denis outside the app, however
+he agrees with each client. The checkout buttons, wallet buttons, SDK
+loading and the server payment function are removed; the app only
+records package, price, due date and paid status, and the coach marks
+payments paid. Nothing auto-renews. Coach-only finance may still record
+a method. Historical ledger rows keep their stored method value and
+display under a plain "Payment" label. A Terms & Privacy page was added
+in client Settings (Policies group), linked from invite sign up and
+Payments: invite-only 18+, coaching is not medical advice, PAR-Q,
+payments arranged directly and coaching policies, data collected and
+why, Supabase / Vercel / YouTube processing, no analytics or session
+replay, deletion, copyright contact, UAE law. Earlier entries above
+describing the old checkout are history.

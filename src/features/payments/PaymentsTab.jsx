@@ -1,6 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { Skeleton } from "../../components/ui/Skeleton.jsx";
-import { supabase } from "../../supabaseClient.js";
+import { useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
@@ -14,9 +12,9 @@ import { showToast } from "../../components/ui/Toast.jsx";
 
 // Finance ledger hook for coach-side "mark paid" actions. Only called on
 // the unpaid -> paid transition and deduped by client + due date, so
-// repeated taps can't double count. Client-side PayPal checkout is NOT
-// hooked here: it runs in the client's session, which must not write the
-// coach's trainer_data finance ledger. Failures never block marking paid.
+// repeated taps can't double count. Payment is arranged directly with
+// Coach Denis outside the app and he marks them paid here; no checkout (Denis,
+// 2026-12-20). Failures never block marking paid.
 async function recordMonthlyIncome(client) {
   if (!(Number(client.price) > 0) || !client.trainer_id) return;
   try {
@@ -32,247 +30,9 @@ async function recordMonthlyIncome(client) {
   }
 }
 
-const PAYPAL_CLIENT_ID = "BAAZplCHKuyy27Zt231EShn67OIL9PM4OxNA_3m53HMV06ZrFkwT0YJFYOMA2XcMaqAIAH3_beCDJporPI"; // live
-
-async function createPayPalOrder(amount, description) {
-  const { data, error } = await supabase.functions.invoke("forge-paypal", { body: { action: "create", amount: String(amount), currency: "USD", description } });
-  if (error || !data || !data.id) throw new Error("create failed");
-  return data.id;
-}
-async function capturePayPalOrder(orderId) {
-  const { data, error } = await supabase.functions.invoke("forge-paypal", { body: { action: "capture", orderId } });
-  if (error || !data || data.status !== "COMPLETED") throw new Error("capture failed");
-  return data;
-}
-
-// Apple Pay only ever renders when PayPal's own eligibility check passes -
-// which requires Safari/an Apple device with a card in Wallet AND the
-// site's domain registered + verified for Apple Pay in the PayPal
-// business account (Account Settings > Website payments > Apple Pay). Not
-// visible on Android/Chrome or an unverified domain by design, not a bug.
-function ApplePayButton({ client, amount, onPaid, onError }) {
-  const [eligible, setEligible] = useState(false);
-  const [paying, setPaying] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        if (!window.paypal?.Applepay || !window.ApplePaySession?.canMakePayments?.()) return;
-        const applepay = window.paypal.Applepay();
-        const cfg = await applepay.config();
-        if (!cancelled && cfg?.isEligible) setEligible(cfg);
-      } catch { /* Apple Pay just stays hidden if the eligibility check itself fails */ }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-  async function pay() {
-    const applepay = window.paypal.Applepay();
-    const session = new window.ApplePaySession(4, {
-      countryCode: eligible.countryCode,
-      currencyCode: eligible.currencyCode || "USD",
-      merchantCapabilities: eligible.merchantCapabilities,
-      supportedNetworks: eligible.supportedNetworks,
-      requiredBillingContactFields: ["postalAddress", "name"],
-      total: { label: "Forge Performance coaching", amount: String(amount), type: "final" },
-    });
-    session.onvalidatemerchant = async (event) => {
-      try {
-        const { merchantSession } = await applepay.validateMerchant({ validationUrl: event.validationURL });
-        session.completeMerchantValidation(merchantSession);
-      } catch {
-        session.abort();
-        onError?.();
-      }
-    };
-    session.onpaymentauthorized = async (event) => {
-      setPaying(true);
-      try {
-        const orderId = await createPayPalOrder(amount, `Coaching - ${client.name}`);
-        const confirmed = await applepay.confirmOrder({ orderId, token: event.payment.token, billingContact: event.payment.billingContact });
-        if (!confirmed?.approveApplePayPayment) throw new Error("not approved");
-        const captured = await capturePayPalOrder(orderId);
-        session.completePayment(window.ApplePaySession.STATUS_SUCCESS);
-        onPaid(captured);
-      } catch {
-        session.completePayment(window.ApplePaySession.STATUS_FAILURE);
-        onError?.();
-      } finally {
-        setPaying(false);
-      }
-    };
-    session.begin();
-  }
-  if (!eligible) return null;
-  return (
-    <button
-      onClick={pay}
-      disabled={paying}
-      aria-label="Pay with Apple Pay"
-      className="forge-apple-pay-button"
-      style={{ marginTop: 8, cursor: paying ? "not-allowed" : "pointer", opacity: paying ? 0.6 : 1 }}
-    />
-  );
-}
-
-function loadScript(id, src) {
-  return new Promise((resolve, reject) => {
-    const existing = document.getElementById(id);
-    if (existing) {
-      if (existing.dataset.loaded === "true") { resolve(); return; }
-      existing.addEventListener("load", resolve);
-      existing.addEventListener("error", reject);
-      return;
-    }
-    const script = document.createElement("script");
-    script.id = id;
-    script.src = src;
-    script.onload = () => { script.dataset.loaded = "true"; resolve(); };
-    script.onerror = reject;
-    document.body.appendChild(script);
-  });
-}
-
-// Google Pay only ever renders once both Google's own Pay JS library and
-// PayPal's Googlepay() component report the browser/device as eligible
-// (any Chrome browser with a card saved to Google Pay - desktop or
-// Android, no domain verification step like Apple Pay needs). Uses
-// Google's own createButton() for the visible button (required for Google
-// brand compliance) and PayPal's confirmOrder() to settle it, same as
-// Apple Pay above.
-function GooglePayButton({ client, amount, onPaid, onError }) {
-  const containerRef = useRef(null);
-  const paymentsClientRef = useRef(null);
-  const configRef = useRef(null);
-  const payRef = useRef(null);
-  const [eligible, setEligible] = useState(false);
-  const [paying, setPaying] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        await loadScript("google-pay-sdk", "https://pay.google.com/gp/p/js/pay.js");
-        if (cancelled || !window.paypal?.Googlepay || !window.google?.payments?.api) return;
-        const googlepay = window.paypal.Googlepay();
-        const config = await googlepay.config();
-        if (cancelled || !config) return;
-        const paymentsClient = new window.google.payments.api.PaymentsClient({ environment: "PRODUCTION" });
-        const ready = await paymentsClient.isReadyToPay({
-          apiVersion: config.apiVersion,
-          apiVersionMinor: config.apiVersionMinor,
-          allowedPaymentMethods: config.allowedPaymentMethods,
-        });
-        if (cancelled || !ready?.result) return;
-        configRef.current = config;
-        paymentsClientRef.current = paymentsClient;
-        setEligible(true);
-      } catch { /* Google Pay just stays hidden if the eligibility check itself fails */ }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-  async function pay() {
-    setPaying(true);
-    try {
-      const config = configRef.current;
-      const paymentData = await paymentsClientRef.current.loadPaymentData({
-        apiVersion: config.apiVersion,
-        apiVersionMinor: config.apiVersionMinor,
-        allowedPaymentMethods: config.allowedPaymentMethods,
-        merchantInfo: config.merchantInfo,
-        transactionInfo: {
-          countryCode: config.countryCode,
-          currencyCode: "USD",
-          totalPriceStatus: "FINAL",
-          totalPrice: String(amount),
-        },
-      });
-      const orderId = await createPayPalOrder(amount, `Coaching - ${client.name}`);
-      await window.paypal.Googlepay().confirmOrder({ orderId, paymentMethodData: paymentData.paymentMethodData });
-      const captured = await capturePayPalOrder(orderId);
-      onPaid(captured);
-    } catch (e) {
-      if (e?.statusCode !== "CANCELED") onError?.(); // the user closing the Google Pay sheet isn't an error
-    } finally {
-      setPaying(false);
-    }
-  }
-  useEffect(() => { payRef.current = pay; });
-  useEffect(() => {
-    if (!eligible || !containerRef.current || !paymentsClientRef.current) return;
-    containerRef.current.innerHTML = "";
-    const button = paymentsClientRef.current.createButton({ onClick: () => payRef.current(), buttonType: "pay", buttonSizeMode: "fill" });
-    containerRef.current.appendChild(button);
-  }, [eligible]);
-  if (!eligible) return null;
-  return <div ref={containerRef} style={{ marginTop: 8, opacity: paying ? 0.6 : 1, pointerEvents: paying ? "none" : "auto" }} />;
-}
-
-export function PayPalCheckout({ client, amount, onPaid }) {
-  const ref = useRef(null);
-  const [status, setStatus] = useState("loading");
-  const [err, setErr] = useState("");
-  useEffect(() => {
-    let cancelled = false;
-    function render() {
-      if (cancelled || !ref.current || !window.paypal) return;
-      ref.current.innerHTML = "";
-      try {
-        window.paypal.Buttons({
-          style: { layout: "vertical", color: "black", shape: "pill", label: "pay" },
-          createOrder: () => createPayPalOrder(amount, `Coaching - ${client.name}`),
-          onApprove: async (d) => {
-            setStatus("paying");
-            try {
-              const data = await capturePayPalOrder(d.orderID);
-              setStatus("done");
-              onPaid?.(data);
-            } catch {
-              setErr("Payment did not complete. Try again.");
-              setStatus("ready");
-            }
-          },
-          onError: () => { setErr("Payment error. Please try again."); setStatus("ready"); },
-        }).render(ref.current);
-        setStatus("ready");
-      } catch (_e) { setErr("Could not load checkout."); setStatus("error"); }
-    }
-    if (window.paypal) { render(); return () => { cancelled = true; }; }
-    const id = "paypal-sdk";
-    let script = document.getElementById(id);
-    if (!script) {
-      script = document.createElement("script");
-      script.id = id;
-      script.src = `https://www.paypal.com/sdk/js?client-id=${PAYPAL_CLIENT_ID}&currency=USD&components=buttons,applepay,googlepay&enable-funding=card`;
-      script.onload = render;
-      script.onerror = () => { if (!cancelled) { setErr("Could not load PayPal."); setStatus("error"); } };
-      document.body.appendChild(script);
-    } else { script.addEventListener("load", render); render(); }
-    return () => { cancelled = true; };
-  }, [amount]);
-  if (status === "done") {
-    return (
-      <div style={{ background: BRAND.greenBg, border: `1px solid ${BRAND.green}`, borderRadius: BRAND.radiusControl, padding: 14, textAlign: "center" }}>
-        <div style={{ fontFamily: BRAND.sans, color: BRAND.green, fontWeight: 500, fontSize: 16 }}>Payment received</div>
-        <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12, marginTop: 4 }}>Thanks, you are all set.</div>
-      </div>
-    );
-  }
-  return (
-    <div>
-      {status === "loading" && <Skeleton rows={2} />}
-      {status === "paying" && <div style={{ fontFamily: BRAND.sans, color: BRAND.text, fontWeight: 500, fontSize: 13, marginBottom: 8 }}>Confirming payment...</div>}
-      <div ref={ref} />
-      {status === "ready" && <ApplePayButton client={client} amount={amount} onPaid={(data) => { setStatus("done"); onPaid?.(data); }} onError={() => setErr("Apple Pay payment did not complete. Try again.")} />}
-      {status === "ready" && <GooglePayButton client={client} amount={amount} onPaid={(data) => { setStatus("done"); onPaid?.(data); }} onError={() => setErr("Google Pay payment did not complete. Try again.")} />}
-      {err && <div style={{ fontFamily: BRAND.sans, color: BRAND.yellow, fontSize: 12, marginTop: 8 }}>{err}</div>}
-    </div>
-  );
-}
-
-// Shared by PaymentsTab's own checkout and PaymentLockedScreen's - same
-// "just paid" outcome (mark paid, push the due date forward a month, fan
-// out to a buddy partner if any) regardless of which screen the payment
-// happened on.
-export async function markClientPaidAfterCheckout(client, updateClient) {
+// Payment recorded by the coach: mark paid, push the due date
+// forward a month, fan out to a buddy partner if any.
+export async function markClientPaid(client, updateClient) {
   const next = new Date(); next.setDate(next.getDate() + 30);
   const patch = { paymentPaid: true, paymentDueDate: isoDate(next), lastPaidAt: new Date().toISOString() };
   await upsertSection(client.id, "profile", { ...client.profile, ...patch });
@@ -287,7 +47,7 @@ export async function markClientPaidAfterCheckout(client, updateClient) {
 function featuresToText(features) { return (features || []).join("\n"); }
 function textToFeatures(text) { return text.split("\n").map((l) => l.trim()).filter(Boolean); }
 
-export function PaymentsTab({ client, updateClient, isCoach }) {
+export function PaymentsTab({ client, updateClient, isCoach, onOpenTerms }) {
   const isMobile = useIsMobile(520);
   const [dueDate, setDueDate] = useState(client.paymentDueDate || "");
   const [price, setPrice] = useState(client.price || "");
@@ -306,7 +66,6 @@ export function PaymentsTab({ client, updateClient, isCoach }) {
   async function renew30() { const wasUnpaid = !client.paymentPaid; const next = new Date(); next.setDate(next.getDate() + 30); const nextDate = isoDate(next); setDueDate(nextDate); await persist({ paymentDueDate: nextDate, paymentPaid: false }); if (wasUnpaid) await recordMonthlyIncome(client); }
   async function savePrice() { setSaving(true); await persist({ price }); setSaving(false); }
   async function savePackage() { setSavingPackage(true); await persist({ packageName, packageFeatures: textToFeatures(featuresText) }); setSavingPackage(false); }
-  async function onPaid() { await markClientPaidAfterCheckout(client, updateClient); }
   return (
     <Card style={{ padding: isMobile ? 12 : 16 }}>
       <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 12 }}>Payments</div>
@@ -347,8 +106,17 @@ export function PaymentsTab({ client, updateClient, isCoach }) {
       {!isCoach && !client.price && !client.profile?.packageName && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, marginBottom: 8 }}>Your coach has not set a price yet.</div>}
       {!isCoach && client.price && !client.paymentPaid && (
         <div style={{ marginBottom: 8 }}>
-          <div style={{ fontFamily: BRAND.sans, fontSize: 13, fontWeight: 500, marginBottom: 8, color: BRAND.muted }}>Pay ${client.price}, PayPal, card, Apple Pay or Google Pay</div>
-          <PayPalCheckout client={client} amount={client.price} onPaid={onPaid} />
+          <div style={{ fontFamily: BRAND.sans, fontSize: 13.5, lineHeight: 1.6, color: BRAND.text }}>
+            Payment due: ${client.price}. Coach Denis will arrange payment with you directly.
+          </div>
+          <div style={{ fontFamily: BRAND.sans, fontSize: 12.5, lineHeight: 1.6, color: BRAND.muted, marginTop: 4 }}>
+            Nothing is taken automatically and nothing auto-renews. Once you have paid, Coach Denis marks you paid here.
+          </div>
+          {onOpenTerms && (
+            <button onClick={onOpenTerms} style={{ background: "transparent", border: "none", padding: "8px 0 0", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 13, fontWeight: 600, color: BRAND.text }}>
+              Terms, privacy and coaching policies
+            </button>
+          )}
         </div>
       )}
       {!isCoach && client.paymentPaid && <div style={{ fontFamily: BRAND.sans, color: BRAND.green, fontWeight: 500, fontSize: 14 }}>You are paid up. Thank you.</div>}

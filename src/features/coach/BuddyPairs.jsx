@@ -27,9 +27,9 @@ async function loadBuddyPairs(coachId) {
 // Fans a shared payment status out to the other member of clientId's buddy
 // pair (if any), reusing the exact per-client profile fields/call
 // PaymentsTab already uses for a single client - see DECISIONS.md "Billing:
-// grouped over the existing PayPal flow". Self-contained (only needs a
+// grouped over the existing payment flow". Self-contained (only needs a
 // client id and reads the partner's current profile fresh from the
-// database) so it can be called from anywhere a client's own paymentPaid
+// database) so it can be called from anywhere a client's paymentPaid
 // just flipped to true, including PaymentsTab.jsx, which only ever has one
 // client in scope and no access to the full clients array.
 export async function markBuddyPairPaid(clientId) {

@@ -271,7 +271,7 @@ export default function App() {
     : loading ? bootScreen
     : !session ? <SignedOut onReady={() => supabase.auth.getSession().then(({ data }) => data.session && boot(data.session.user))} />
     : clientPortal && paymentLockout(clientPortal).locked ? (
-      <PaymentLockedScreen client={clientPortal} updateClient={updateClient} overdueDays={paymentLockout(clientPortal).overdueDays} />
+      <PaymentLockedScreen client={clientPortal} overdueDays={paymentLockout(clientPortal).overdueDays} />
     ) : clientPortal ? (
       <Routes>
         <Route path="/" element={<ClientPortalRoute clientPortal={clientPortal} updateClient={updateClient} refresh={() => boot(session.user)} />} />

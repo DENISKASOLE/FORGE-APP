@@ -8,7 +8,7 @@ import {
   personalPlanForMonth, personalSummary, removeTransaction, renewalPipeline,
   incomeForecast, monthlyMoneyReport, recentMonthlyBurn, recentSessionVolume,
   sessionsDelivered, shiftMonth, simulatePriceChange, summarizeAllocations,
-  summarizeMonth, transactionsToCsv, unrecordedPayments,
+  summarizeMonth, transactionsToCsv, unrecordedPayments, paymentMethodLabel, PAYMENT_METHODS,
   updateFinanceSettings, updatePersonalPlan, updatePersonalSettings,
   validatePersonalPlan, validateSplit,
 } from "./finance.js";
@@ -533,13 +533,20 @@ describe("unrecorded payments reconciliation (Phase 4)", () => {
     expect(found.items.map((i) => i.key)).toEqual(["package:p1", "monthly:c2:2026-12-11"]);
     expect(found.total).toBe(3600 + 917.5);
     expect(found.items[1].transaction).toMatchObject({
-      date: "2026-12-11", method: "PayPal", dedupeKey: "monthly:c2:2026-12-11",
+      date: "2026-12-11", method: "Cash", dedupeKey: "monthly:c2:2026-12-11",
     });
     // Recording then re-checking clears the item (no double count).
     const after = addTransaction({ transactions: rows }, found.items[0].transaction);
     expect(after.added).toBe(true);
     expect(unrecordedPayments(clients, after.state.transactions, { today: "2026-12-13" }).items.map((i) => i.key))
       .toEqual(["monthly:c2:2026-12-11"]);
+  });
+
+  it("cash is the default method and retired methods stay readable as Payment", () => {
+    expect(PAYMENT_METHODS[0]).toBe("Cash");
+    expect(paymentMethodLabel("Cash")).toBe("Cash");
+    expect(paymentMethodLabel("Some retired method")).toBe("Payment");
+    expect(paymentMethodLabel("")).toBe("");
   });
 
   it("does not flag a manually logged monthly payment near the paid date", () => {
