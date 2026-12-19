@@ -11,8 +11,9 @@ function inviteCodeFromUrl() {
 }
 
 // Text box for the sign-in screens (Nov 2026 redesign, after the UP login):
-// sentence-case label above a rounded pill field; the border turns teal
-// while the field has focus. Password fields get a show/hide eye.
+// sentence-case label above a rounded pill field; the border turns ink
+// while the field has focus (no green on this screen except Continue).
+// Password fields get a show/hide eye.
 function AuthField({ label, value, onChange, type = "text", placeholder = "", autoComplete, required = true }) {
   const [focused, setFocused] = useState(false);
   const [show, setShow] = useState(false);
@@ -20,7 +21,7 @@ function AuthField({ label, value, onChange, type = "text", placeholder = "", au
   return (
     <label style={{ display: "block" }}>
       <div style={{ fontFamily: BRAND.sans, fontSize: 15, fontWeight: 500, color: BRAND.text, marginBottom: 8 }}>{label}</div>
-      <div style={{ display: "flex", alignItems: "center", background: BRAND.card, border: `1.5px solid ${focused ? BRAND.gold : "var(--line-strong)"}`, borderRadius: "var(--radius-control)", padding: "0 16px", height: 54, transition: "border-color .15s ease" }}>
+      <div style={{ display: "flex", alignItems: "center", background: BRAND.card, border: `1.5px solid ${focused ? BRAND.text : "var(--line-strong)"}`, borderRadius: "var(--radius-control)", padding: "0 16px", height: 54, transition: "border-color .15s ease" }}>
         <input
           type={isPw && !show ? "password" : isPw ? "text" : type}
           value={value || ""}
@@ -124,11 +125,11 @@ export function LoginScreen({ onReady, onBack }) {
           <BackButton onClick={onBack} style={{ alignSelf: "flex-start" }} />
         ) : <div style={{ height: 34 }} />}
 
-        <div style={{ marginTop: isMobile ? 30 : 48, background: "var(--hero-teal)", borderRadius: "var(--radius-hero)", padding: "22px 20px", boxShadow: "0 16px 36px -16px rgba(10,71,68,.55)" }}>
-          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.13em", textTransform: "uppercase", color: "var(--gold)" }}>Forge Performance</div>
-          <div style={{ fontFamily: BRAND.display, fontSize: 34, fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1.1, color: "#fff", marginTop: 8 }}>
+        <div style={{ marginTop: isMobile ? 30 : 48, paddingBottom: 20, borderBottom: `1px solid ${BRAND.line}` }}>
+          <div style={{ fontFamily: BRAND.sans, fontSize: 10, fontWeight: 800, letterSpacing: "0.13em", textTransform: "uppercase", color: BRAND.dim }}>Forge Performance</div>
+          <h1 style={{ fontFamily: BRAND.display, fontSize: 34, fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1.1, color: BRAND.text, margin: "8px 0 0" }}>
             {isInvite ? "Create your account" : isForgot ? "Forgot your password?" : isCode ? "Set a new password" : "Results that matter"}
-          </div>
+          </h1>
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); (isInvite ? acceptInvite : isForgot ? forgotPassword : isCode ? resetWithCode : login)(); }} noValidate>
@@ -140,7 +141,7 @@ export function LoginScreen({ onReady, onBack }) {
         </div>
 
         {msg && (
-          <div role="alert" style={{ fontFamily: BRAND.sans, marginTop: 16, background: msgIsGood ? BRAND.greenBg : BRAND.redBg, border: `1px solid ${msgIsGood ? BRAND.green : BRAND.red}`, borderRadius: "var(--radius-control)", padding: "11px 14px", color: msgIsGood ? BRAND.green : BRAND.red, fontSize: 13.5, fontWeight: 600, lineHeight: 1.5 }}>{msg}</div>
+          <div role="alert" style={{ fontFamily: BRAND.sans, marginTop: 16, background: msgIsGood ? BRAND.card : BRAND.redBg, border: `1px solid ${msgIsGood ? BRAND.lineStrong : BRAND.red}`, borderRadius: "var(--radius-control)", padding: "11px 14px", color: msgIsGood ? BRAND.text : BRAND.red, fontSize: 13.5, fontWeight: 600, lineHeight: 1.5 }}>{msg}</div>
         )}
 
         <button type="submit"
@@ -158,7 +159,7 @@ export function LoginScreen({ onReady, onBack }) {
 
         <div style={{ marginTop: 28, textAlign: "center" }}>
           {isForgot ? (
-            <button onClick={() => { setMode("code"); setMsg(""); }} style={{ ...linkBtn, color: BRAND.gold }}>I have a code from my coach</button>
+            <button onClick={() => { setMode("code"); setMsg(""); }} style={{ ...linkBtn, color: BRAND.text }}>I have a code from my coach</button>
           ) : isInvite || isCode ? (
             <button onClick={() => { setMode("login"); setMsg(""); }} style={linkBtn}>{isInvite ? "Already have an account? Log in" : "Back to log in"}</button>
           ) : (
@@ -172,7 +173,7 @@ export function LoginScreen({ onReady, onBack }) {
         )}
         {mode === "login" && (
           <div style={{ marginTop: 14, textAlign: "center", fontFamily: BRAND.sans, fontSize: 14, color: BRAND.muted }}>
-            New here? <button onClick={() => setMode("invite")} style={{ ...linkBtn, fontSize: 14, color: BRAND.gold }}>Create your account</button>
+            New here? <button onClick={() => setMode("invite")} style={{ ...linkBtn, fontSize: 14, color: BRAND.text }}>Create your account</button>
           </div>
         )}
       </div>
