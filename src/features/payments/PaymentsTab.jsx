@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
@@ -232,7 +233,7 @@ export function PayPalCheckout({ client, amount, onPaid }) {
           onError: () => { setErr("Payment error. Please try again."); setStatus("ready"); },
         }).render(ref.current);
         setStatus("ready");
-      } catch (e) { setErr("Could not load checkout."); setStatus("error"); }
+      } catch (_e) { setErr("Could not load checkout."); setStatus("error"); }
     }
     if (window.paypal) { render(); return () => { cancelled = true; }; }
     const id = "paypal-sdk";
@@ -257,7 +258,7 @@ export function PayPalCheckout({ client, amount, onPaid }) {
   }
   return (
     <div>
-      {status === "loading" && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, marginBottom: 8 }}>Loading secure checkout...</div>}
+      {status === "loading" && <Skeleton rows={2} />}
       {status === "paying" && <div style={{ fontFamily: BRAND.sans, color: BRAND.text, fontWeight: 500, fontSize: 13, marginBottom: 8 }}>Confirming payment...</div>}
       <div ref={ref} />
       {status === "ready" && <ApplePayButton client={client} amount={amount} onPaid={(data) => { setStatus("done"); onPaid?.(data); }} onError={() => setErr("Apple Pay payment did not complete. Try again.")} />}
@@ -321,7 +322,7 @@ export function PaymentsTab({ client, updateClient, isCoach }) {
             <div style={{ display: "grid", gap: 6, marginTop: 12 }}>
               {packageFeatures.map((f, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                  <span style={{ color: BRAND.green, fontSize: 13, fontWeight: 700, lineHeight: 1.5, flexShrink: 0 }}>✓</span>
+                  <span style={{ color: BRAND.green, fontSize: 13, fontWeight: 700, lineHeight: 1.5, flexShrink: 0 }}></span>
                   <span style={{ fontFamily: BRAND.sans, color: BRAND.text, fontSize: 13, lineHeight: 1.5 }}>{f}</span>
                 </div>
               ))}
@@ -346,7 +347,7 @@ export function PaymentsTab({ client, updateClient, isCoach }) {
       {!isCoach && !client.price && !client.profile?.packageName && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, marginBottom: 8 }}>Your coach has not set a price yet.</div>}
       {!isCoach && client.price && !client.paymentPaid && (
         <div style={{ marginBottom: 8 }}>
-          <div style={{ fontFamily: BRAND.sans, fontSize: 13, fontWeight: 500, marginBottom: 8, color: BRAND.muted }}>Pay ${client.price} — PayPal, card, Apple Pay or Google Pay</div>
+          <div style={{ fontFamily: BRAND.sans, fontSize: 13, fontWeight: 500, marginBottom: 8, color: BRAND.muted }}>Pay ${client.price}, PayPal, card, Apple Pay or Google Pay</div>
           <PayPalCheckout client={client} amount={client.price} onPaid={onPaid} />
         </div>
       )}

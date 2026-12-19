@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+const rgb = (r, g, b) => ({ type: "RGB", red: r, green: g, blue: b }); // pdf-lib colour shape, library itself loads lazily in the builder
 import { SCREENING_QUESTIONS, CLEARANCE_ADVISORY, CONSENT_ITEMS } from "./screeningText.js";
 
 // Signed PAR-Q copy (Denis, 2026-12-16): a serious black-and-white
@@ -19,6 +19,7 @@ function formatDate(value) {
 }
 
 export async function buildScreeningPdf({ signedName, signaturePngBytes, screeningVersion, signedAt, answers, needsClearance, consents }) {
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
   const pdfDoc = await PDFDocument.create();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);

@@ -23,6 +23,8 @@ createRoot(document.getElementById("root")).render(
 // foreground return. Never auto-reload mid-workout/mid-log: a
 // waiting update shows the "Update ready" pill instead (see
 // lib/appUpdate.js + components/ui/UpdatePill.jsx).
+window.addEventListener("error", (e) => console.error("Forge window error:", e.message));
+window.addEventListener("unhandledrejection", (e) => console.error("Forge unhandled rejection:", e.reason?.message || e.reason));
 startServiceWorkerUpdates();
 
 // Haptic tick on every tap, everywhere (Denis, 2026-12-17).

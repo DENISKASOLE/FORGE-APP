@@ -67,8 +67,11 @@ describe("PAR-Q PDF", () => {
     const source = readFileSync(new URL("./pdf.js", import.meta.url), "utf8");
     expect(source).not.toContain("[x]");
     expect(source).toContain("drawTick");
-    // No green/teal colour anywhere in the document builder.
-    expect(source.toLowerCase()).not.toMatch(/green|teal|0\.05, 0\.37|14, 94, 90/);
+    // No green/teal colour anywhere in the document builder. The lazy
+    // pdf-lib rgb() helper names its channels red/green/blue, which is
+    // the library colour shape, not a colour choice, so strip that line.
+    const withoutRgbHelper = source.split("\n").filter((l) => !l.startsWith("const rgb =")).join("\n");
+    expect(withoutRgbHelper.toLowerCase()).not.toMatch(/green|teal|0\.05, 0\.37|14, 94, 90/);
   });
 
   it("embeds the actual signature image above Signed by", async () => {

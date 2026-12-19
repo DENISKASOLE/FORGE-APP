@@ -43,7 +43,7 @@ export function CoachNotesTab({ client, updateClient }) {
           <BackButton onClick={() => setEditor(null)} />
           <div style={{ textAlign: "center", minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 700, color: BRAND.text }}>{editor.id ? "Edit note" : "New note"}</div>
-            <div style={{ fontSize: 12, fontWeight: 500, color: BRAND.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name} · 🔒 only you</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: BRAND.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name} ·  only you</div>
           </div>
           <button onClick={commit} disabled={!editor.text.trim()} style={{ ...linkBtn(BRAND.gold, 16), opacity: editor.text.trim() ? 1 : 0.4 }}>Save</button>
         </div>
@@ -59,7 +59,7 @@ export function CoachNotesTab({ client, updateClient }) {
       <Card style={{ padding: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 12 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 700, letterSpacing: "-0.01em", color: BRAND.text }}>Notes</div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: BRAND.muted }}>🔒 Only you see these</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: BRAND.muted }}> Only you see these</div>
         </div>
         <Button onClick={() => setEditor({ id: null, text: "" })} style={{ width: "100%", fontWeight: 700 }}>+ New note</Button>
       </Card>

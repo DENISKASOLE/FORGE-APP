@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { useEffect, useRef } from "react";
 import { T } from "../../theme/tokens.js";
 import { CloseButton } from "./BubbleButton.jsx";
 
@@ -17,6 +18,14 @@ export const SHEET_ABOVE_DOCK = "calc(92px + env(safe-area-inset-bottom, 0px))";
 // (client dock); the sheet hugs its content and caps at the space
 // left above that chrome, title/numbers/Save visible on open.
 export function Sheet({ title, onClose, children, maxWidth = 520, bottomOffset = "0px" }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const prev = document.activeElement;
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    document.addEventListener("keydown", onKey);
+    ref.current?.querySelector("button, input, select, textarea, [tabindex]")?.focus?.();
+    return () => { document.removeEventListener("keydown", onKey); prev?.focus?.(); };
+  }, [onClose]);
   const sheet = (
     <div
       onClick={onClose}
@@ -29,7 +38,7 @@ export function Sheet({ title, onClose, children, maxWidth = 520, bottomOffset =
         padding: `calc(12px + env(safe-area-inset-top, 0px)) 0 ${bottomOffset}`,
       }}
     >
-      <div
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title || "Sheet"}
         onClick={(e) => e.stopPropagation()}
         className="glass fx-sheet liquid-sheet-edge"
         data-sheet="true"
@@ -48,7 +57,7 @@ export function Sheet({ title, onClose, children, maxWidth = 520, bottomOffset =
         <div style={{ width: 36, height: 4, borderRadius: 999, background: T.lineStrong, margin: "4px auto 14px" }} />
         {title && (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-            <div style={{ fontFamily: "var(--display)", fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ink)" }}>{title}</div>
+            <h2 style={{ fontFamily: "var(--display)", fontSize: 19, margin: 0, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ink)" }}>{title}</h2>
             <CloseButton onClick={onClose} />
           </div>
         )}

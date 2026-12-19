@@ -15,8 +15,8 @@ export class ErrorBoundary extends Component {
     super(props);
     this.state = { hasError: false, message: "" };
   }
-  static getDerivedStateFromError(error) {
-    return { hasError: true, message: String(error?.message || error || "").slice(0, 200) };
+  static getDerivedStateFromError() {
+    return { hasError: true, message: "" };
   }
   componentDidCatch(error, info) {
     console.error("Forge crashed:", error, info?.componentStack);
@@ -24,17 +24,16 @@ export class ErrorBoundary extends Component {
   render() {
     if (!this.state.hasError) return this.props.children;
     return (
-      <div style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
+      <main role="alert" style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
         <div style={{ maxWidth: 320 }}>
-          <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 700, marginBottom: 10 }}>Something went wrong</div>
+          <h1 style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 700, marginBottom: 10 }}>Something went wrong</h1>
           <div style={{ color: BRAND.muted, fontSize: 14, lineHeight: 1.6, marginBottom: 22 }}>Forge hit a snag and needs to reload. Your data is saved - nothing should be lost.</div>
+          <button onClick={() => this.setState({ hasError: false })} style={{ width: "100%", background: "transparent", color: BRAND.text, border: `1px solid ${BRAND.line}`, borderRadius: 14, padding: 14, fontFamily: BRAND.sans, fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 10 }}>Try again</button>
           <button onClick={() => window.location.reload()} style={{ width: "100%", background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 14, padding: 14, fontFamily: BRAND.sans, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
             Reload Forge
           </button>
-          {/* Small error text so a screenshot tells us what broke. */}
-          {this.state.message ? <div style={{ marginTop: 18, color: BRAND.muted, fontSize: 11, lineHeight: 1.5, wordBreak: "break-word", opacity: 0.8 }}>{this.state.message}</div> : null}
         </div>
-      </div>
+      </main>
     );
   }
 }

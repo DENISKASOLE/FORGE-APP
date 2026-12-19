@@ -84,7 +84,7 @@ function AdherenceCard({ result }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 4, fontFamily: NT.sans, fontSize: 12 }}>
         {breakdown.map((b) => <div key={b.key} style={{ display: "flex", justifyContent: "space-between", color: NT.muted }}><span>{b[0]}</span><span>{b.n}</span></div>)}
       </div>
-      <span style={{ fontFamily: NT.sans, fontSize: 11, color: NT.dim, lineHeight: 1.5 }}>Adherence rule: meals logged exactly as planned ÷ prescribed meals with a logged outcome. Not-logged meals are excluded — never counted as missed.{result.unplannedCount ? ` ${result.unplannedCount} unplanned entr${result.unplannedCount === 1 ? "y" : "ies"} logged this period.` : ""}</span>
+      <span style={{ fontFamily: NT.sans, fontSize: 11, color: NT.dim, lineHeight: 1.5 }}>Adherence rule: meals logged exactly as planned ÷ prescribed meals with a logged outcome. Not-logged meals are excluded, never counted as missed.{result.unplannedCount ? ` ${result.unplannedCount} unplanned entr${result.unplannedCount === 1 ? "y" : "ies"} logged this period.` : ""}</span>
     </div>
   );
 }

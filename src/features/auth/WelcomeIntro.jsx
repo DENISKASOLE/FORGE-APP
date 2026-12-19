@@ -6,9 +6,9 @@ import { useEffect, useRef, useState } from "react";
 // muted, play inline, and each slide moves on when its clip ends; swipe or
 // tap the dots to move by hand.
 const SLIDES = [
-  { key: "goal", kicker: "Set your", title: "Goal", body: "Set goals that create lasting habits. With insights from your sleep, nutrition, and exercise, build a healthier routine that's designed for real, sustainable change." },
-  { key: "diet", kicker: "Perfect your", title: "Diet", body: "Support metabolic health and reach your body composition goals with a nutrition plan tailored to you." },
-  { key: "results", kicker: "See your", title: "Results", body: "Stay on top of your goals with insights from over 50 data points, helping you see real changes and stay accountable every step of the way." },
+  { key: "goal", kicker: "Set your", title: "Goal", body: "Coach Denis builds your week around your life in Dubai. Power, strength, rotation and engine, not just push and pull." },
+  { key: "diet", kicker: "Perfect your", title: "Diet", body: "Your meals, protein and calories are planned in Forge, with swaps you can actually stick to." },
+  { key: "results", kicker: "See your", title: "Results", body: "Log the work, see the proof. Still lift heavy, just do not stop there. This is the Forge Method." },
 ];
 
 export function WelcomeIntro({ onLogin }) {

@@ -34,7 +34,7 @@ export function UseSessionPrompt({ client, updateClient, date }) {
   const slot = scheduledOn(client, date)[0];
   const already = usedEventFor(client, date, slot?.time || "");
   const p = activePackage(client);
-  if (already || done === "used") return <div style={{ ...card, padding: 12, textAlign: "center", color: "var(--accent)", fontWeight: 600, marginBottom: 12 }}>✓ Session used · {leftText(client)}</div>;
+  if (already || done === "used") return <div style={{ ...card, padding: 12, textAlign: "center", color: "var(--accent)", fontWeight: 600, marginBottom: 12 }}> Session used · {leftText(client)}</div>;
   if (done === "skipped") return null;
   async function use() {
     const { client: next } = spendSession(client, { date, time: slot?.time || "" });
@@ -105,7 +105,7 @@ export function CoachSessionsToday({ clients, updateClient }) {
                     <div style={{ color: BRAND.muted, fontSize: 13 }}>{time} · {leftText(c)}{left === 1 && !used ? " · last session" : ""}</div>
                   </div>
                   {used ? (
-                    <button onClick={() => saveSessionState(c, undoUse(c, used.id), updateClient)} title="Undo" style={{ ...btn(), color: "var(--accent)" }}>✓ Used · Undo</button>
+                    <button onClick={() => saveSessionState(c, undoUse(c, used.id), updateClient)} title="Undo" style={{ ...btn(), color: "var(--accent)" }}> Used · Undo</button>
                   ) : cancelled ? (
                     <span style={{ color: BRAND.muted, fontSize: 13 }}>{cancelled.late && !cancelled.decision ? "Cancelled late" : "Cancelled"}</span>
                   ) : null}

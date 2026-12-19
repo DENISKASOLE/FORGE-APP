@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Routes, Route, Navigate, useParams, useNavigate, useLocation } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Routes, Route, useParams, useNavigate, useLocation } from "react-router-dom";
 import { loadCoachRows, legacyPhotoRows, moveLegacyProfilePhotos } from "./lib/coachRows.js";
 import { supabase } from "./supabaseClient.js";
 import { BRAND } from "./theme/tokens.js";
@@ -17,38 +17,12 @@ import { PaymentLockedScreen } from "./features/auth/PaymentLockedScreen.jsx";
 import { ResetPasswordScreen } from "./features/auth/ResetPasswordScreen.jsx";
 import { LoginScreen } from "./features/auth/LoginScreen.jsx";
 import { WelcomeIntro } from "./features/auth/WelcomeIntro.jsx";
-import { CoachDashboard } from "./features/coach/CoachDashboard.jsx";
-import { ClientView } from "./features/client-shell/ClientView.jsx";
-/*
-  FORGE V6.7 - Tablet Coach UI + Client Program Label Polish
-  ------------------------------------------------
-  What this version includes:
-  - One clean login screen: "Welcome back"
-  - Seamless trainer account creation
-  - Forgot password via Supabase Auth
-  - Coach dashboard: each trainer sees only their own clients
-  - Denis keeps existing unassigned clients if logged in with kendenis361@gmail.com
-  - Invite-based client access: coach creates profile first, client claims it with invite code
-  - Client portal: food log, workout log, progress photos, profile view
-  - Program builder restored to previous week/day style, with AI builder and recap
-  - Program day has small X button to delete whole day
-  - Trials split into Consultation and Fitness Assessment
-  - Calendar has editable visible time slots and auto-scheduled recurring clients
-  - AED currency and simple number time labels
-  - Dead Hang added to exercise library and progress tracking
-  - Fast resume from local cache instead of showing Forge loading every time
-  - Offline-first client/program/nutrition/session saves with pending sync queue
-  - Program session view shows Personal Best, Recent, and New entry area for each exercise
-  - Metric Data returned to each program day: kcal, max HR, average HR
-  - Client tabs are round pill tabs for a cleaner mobile feel
-  - Program Templates: Men's Fat Loss, Female Fat Loss, Muscle Gain, Upper Lower, PPL
-  - Use Template button applies a reusable program to any client, then you can edit it
-  - V6.1: true phone-first client portal across Home, Nutrition, Program, Progress, Photos, Profile
-  - V6.1: tablet-friendly coach dashboard with cleaner cards and compact layout
-  - V6.1: fixed mobile viewport so the app does not render as a wide desktop page on phones
-  - V6.5: smart custom food macro estimator for combined meals like chapati + chicken curry + rice
-  - V6.5: spreadsheet-style calendar zoom slider with Fit Week view
-*/
+import { NotFound } from "./components/NotFound.jsx";
+import { applyPageMeta } from "./lib/pageMeta.js";
+import { Skeleton } from "./components/ui/Skeleton.jsx";
+const CoachDashboard = lazy(() => import("./features/coach/CoachDashboard.jsx").then(m => ({ default: m.CoachDashboard })));
+const ClientView = lazy(() => import("./features/client-shell/ClientView.jsx").then(m => ({ default: m.ClientView })));
+/* Forge by Coach Denis. Private coaching app. */
 export default function App() {
   const isMobile = useIsMobile(520);
   const [session, setSession] = useState(null);
@@ -63,6 +37,9 @@ export default function App() {
   const [isCoachConfirmed, setIsCoachConfirmed] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [accountNotActive, setAccountNotActive] = useState(false);
+  const [bootError, setBootError] = useState(false);
+  const location = useLocation();
+  useEffect(() => { applyPageMeta(location.pathname); }, [location.pathname]);
   const sync = useSyncStatus();
   const syncStatus = sync.offline ? "offline" : sync.syncing || sync.pending ? "syncing" : "online";
   const recoveryModeRef = useRef(false);
@@ -92,7 +69,7 @@ export default function App() {
     if (hasRecoveryCode) {
       recoveryModeRef.current = true;
       setRecoveryMode(true);
-      supabase.auth.exchangeCodeForSession(url.searchParams.get("code")).then(({ data }) => { if (data?.session) setSession(data.session); setLoading(false); });
+      supabase.auth.exchangeCodeForSession(url.searchParams.get("code")).then(({ data, error }) => { if (error) setBootError(true); if (data?.session) setSession(data.session); setLoading(false); }).catch(() => { setBootError(true); setLoading(false); });
     } else if (hasRecoveryHash) {
       recoveryModeRef.current = true;
       setRecoveryMode(true);
@@ -153,9 +130,10 @@ export default function App() {
         await flushSyncQueue();
         await ensureTrainer(user).catch(() => {});
         await loadRole(user);
+        setBootError(false);
         lastRefreshRef.current = Date.now();
       } catch (error) {
-        console.warn("Forge: background refresh failed (offline or weak signal)", error?.message || error);
+        console.warn("Forge: background refresh failed (offline or weak signal)", error?.message || error); setBootError(true);
       } finally {
         refreshingRef.current = null;
       }
@@ -280,7 +258,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<ClientPortalRoute clientPortal={clientPortal} updateClient={updateClient} refresh={() => boot(session.user)} />} />
         <Route path="/:tab" element={<ClientPortalRoute clientPortal={clientPortal} updateClient={updateClient} refresh={() => boot(session.user)} />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     ) : isCoachConfirmed ? (
       <Routes>
@@ -288,14 +266,17 @@ export default function App() {
         <Route path="/coach/:tab" element={<CoachDashboardRoute user={session.user} trainer={trainer} setTrainer={setTrainer} clients={clients} setClients={setClients} refresh={() => loadCoach(session.user)} syncStatus={syncStatus} />} />
         <Route path="/coach/clients/:clientId" element={<CoachClientRoute clients={clients} updateClient={updateClient} refresh={() => loadCoach(session.user)} />} />
         <Route path="/coach/clients/:clientId/:tab" element={<CoachClientRoute clients={clients} updateClient={updateClient} refresh={() => loadCoach(session.user)} />} />
-        <Route path="*" element={<Navigate to="/coach" replace />} />
+        <Route path="*" element={<NotFound home="/coach" label="Back to coach home" />} />
       </Routes>
-    ) : (
-      // Role not yet positively confirmed either way (mid loadRole() fetch,
-      // no cache to fast-resume from) - never default to the coach dashboard
-      // just because clientPortal happens to be empty at this instant.
-      bootScreen
-    )}
+    ) : bootError ? (
+      <main role="alert" style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24, fontFamily: BRAND.sans, color: BRAND.text }}>
+        <div style={{ textAlign: "center", maxWidth: 400 }}>
+          <h1 style={{ fontFamily: BRAND.display, fontSize: 30 }}>Forge could not load.</h1>
+          <p style={{ color: BRAND.muted, lineHeight: 1.55 }}>Check your connection, then try again. Nothing you logged is lost.</p>
+          <button onClick={() => { setBootError(false); setLoading(true); boot(session.user); }} style={{ minHeight: 48, padding: "0 24px", borderRadius: 999, border: "none", background: BRAND.gold, color: "#fff", fontWeight: 700, cursor: "pointer" }}>Try again</button>
+        </div>
+      </main>
+    ) : bootScreen}
     {session && !loading && <SyncPill />}
     <UpdatePill />
     <ToastHost />
@@ -303,6 +284,9 @@ export default function App() {
   </>;
 }
 
+const CLIENT_TABS = new Set(["home","profile","program","nutrition","progress","progress_hub","notifications","photos","schedule","packages","sessions","challenge","checkins","learn","intake","payments","invite","messages","ai_coach","train_hub","me_hub"]);
+const COACH_TABS = new Set(["home","clients","tools","alerts","settings","templates","exercise_library","calendar","analytics","trials","challenges","buddypairs","content","packages","finances","forms","broadcast","automations","foods","nutrition_dashboard","whatsapp","payments","trials"]);
+const COACH_CLIENT_TABS = new Set([...CLIENT_TABS, "notes"]);
 // Thin route adapters: they translate URL params <-> the tab/screen props
 // that ClientView and CoachDashboard already accepted before routing
 // existed (see the "optionally controlled" comments on those components),
@@ -310,24 +294,27 @@ export default function App() {
 function ClientPortalRoute({ clientPortal, updateClient, refresh }) {
   const { tab } = useParams();
   const navigate = useNavigate();
-  return <ClientView client={clientPortal} updateClient={updateClient} isCoach={false} refresh={refresh}
-    tab={tab || "home"} setTab={(t) => navigate(t === "home" ? "/" : `/${t}`)} />;
+  if (tab && !CLIENT_TABS.has(tab)) return <NotFound />;
+  return <Suspense fallback={<Skeleton />}><ClientView client={clientPortal} updateClient={updateClient} isCoach={false} refresh={refresh}
+    tab={tab || "home"} setTab={(t) => navigate(t === "home" ? "/" : `/${t}`)} /></Suspense>;
 }
 function CoachDashboardRoute(props) {
   const { tab } = useParams();
   const navigate = useNavigate();
-  return <CoachDashboard {...props} tab={tab || "home"} setTab={(t) => navigate(t === "home" ? "/coach" : `/coach/${t}`)}
-    selectClient={(c) => navigate(`/coach/clients/${c.id}`, { state: { from: tab === "home" ? "/coach" : `/coach/${tab}` } })} />;
+  if (tab && !COACH_TABS.has(tab)) return <NotFound home="/coach" label="Back to coach home" />;
+  return <Suspense fallback={<Skeleton />}><CoachDashboard {...props} tab={tab || "home"} setTab={(t) => navigate(t === "home" ? "/coach" : `/coach/${t}`)}
+    selectClient={(c) => navigate(`/coach/clients/${c.id}`, { state: { from: tab === "home" ? "/coach" : `/coach/${tab}` } })} /></Suspense>;
 }
 function CoachClientRoute({ clients, updateClient, refresh }) {
   const { clientId, tab } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const client = clients.find((c) => c.id === clientId);
-  if (!client) return <Navigate to="/coach/clients" replace />;
-  return <ClientView client={client} updateClient={updateClient} isCoach refresh={refresh}
+  if (tab && !COACH_CLIENT_TABS.has(tab)) return <NotFound home="/coach/clients" label="Back to clients" />;
+  if (!client) return <NotFound home="/coach/clients" label="Back to clients" />;
+  return <Suspense fallback={<Skeleton />}><ClientView client={client} updateClient={updateClient} isCoach refresh={refresh}
     back={() => navigate(location.state?.from || "/coach/clients")}
-    tab={tab || "profile"} setTab={(t) => navigate(`/coach/clients/${clientId}/${t}`)} />;
+    tab={tab || "profile"} setTab={(t) => navigate(`/coach/clients/${clientId}/${t}`)} /></Suspense>;
 }
 
 // The saved Supabase login, read straight from the phone. Used only when

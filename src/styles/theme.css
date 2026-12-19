@@ -16,13 +16,13 @@
   /* Opaque surface for bottom sheets. */
   --sheet:#FFFFFF;
   --line:#E7E1D7; --line-soft:#F1ECE3; --line-strong:#D9D0C2;
-  --ink:#152321; --ink-2:#5E6B68; --ink-3:#8F9A97;
-  --green:#3A9A68; --green-bg:rgba(95,167,127,.16);
-  --blue:#3E8FC4;  --blue-bg:rgba(62,143,196,.14);
-  --yellow:#D4921F; --yellow-bg:rgba(227,162,59,.18);
-  --violet:#B4846C; --violet-bg:rgba(180,132,108,.16);
+  --ink:#152321; --ink-2:#4E5B57; --ink-3:#5F6D69;
+  --green:#24784C; --green-bg:rgba(95,167,127,.16);
+  --blue:#256D9E;  --blue-bg:rgba(62,143,196,.14);
+  --yellow:#9A6508; --yellow-bg:rgba(227,162,59,.18);
+  --violet:#8A5A43; --violet-bg:rgba(180,132,108,.16);
   --red:#C2412D; --red-bg:rgba(194,65,45,.12);
-  --orange:#D9644A; --orange-bg:rgba(217,100,74,.14);
+  --orange:#B8452B; --orange-bg:rgba(217,100,74,.14);
   --accent:#0E5E5A; --accent-deep:#0A4744; --gold:#F6C76B;
   --btn-bg:var(--accent); --btn-ink:#FFFFFF;
   /* Calendar today pill (Denis fancy, 2026-12-16): pale mint fill,
@@ -52,6 +52,10 @@
   --hero-teal: linear-gradient(150deg,#0E5E5A,#0A4744);
   --hero-support:#CFE3DF;
   --radius-hero:22px; --radius-card-v2:19px; --radius-control-v2:15px;
+  --radius-sm:10px; --radius-md:14px; --radius-lg:19px; --radius-xl:24px; --radius-pill:999px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px;
+  --text-xs:11px; --text-sm:13px; --text-base:15px; --text-lg:17px; --text-xl:20px; --text-2xl:26px; --text-3xl:33px;
+  --bp-phone:520px; --bp-tablet:760px; --bp-desktop:1020px; --bp-wide:1180px;
   --seg-track:#ECE6DA;
   --insight-bg:#FFF7E6; --insight-border:#F3DFB8;
   --display:'Sora Variable', 'Sora', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -66,14 +70,14 @@
   --shell:#0A0A0A; --page:#0A0A0A; --card:#1C1C1E; --card-soft:#161618; --chip:#2C2C2E;
   --sheet:#1C1C1E;
   --line:#2C2C2E; --line-soft:#262628; --line-strong:#3A3A3C;
-  --ink:#FFFFFF; --ink-2:#B4B4BA; --ink-3:#8E8E93;
+  --ink:#FFFFFF; --ink-2:#C7C7CC; --ink-3:#A7A7AD;
   --green:#5FBB8A; --green-bg:rgba(95,187,138,.16);
   --blue:#5EA4D6;  --blue-bg:rgba(94,164,214,.16);
   --yellow:#E9B95B; --yellow-bg:rgba(233,185,91,.16);
   --violet:#C99C84; --violet-bg:rgba(201,156,132,.16);
   --red:#E26B57; --red-bg:rgba(226,107,87,.16);
   --orange:#E0805F; --orange-bg:rgba(224,128,95,.16);
-  --accent:#2A9288; --accent-deep:#1F756D; --gold:#F0C36A;
+  --accent:#1F756D; --accent-deep:#175C55; --gold:#F0C36A;
   --btn-bg:var(--accent); --btn-ink:#FFFFFF;
   --today-bg:#1E2B29;
   --glass-hi:rgba(255,255,255,.06); --glass-hi-2:rgba(255,255,255,.015); --glass-shadow:rgba(0,0,0,.5);

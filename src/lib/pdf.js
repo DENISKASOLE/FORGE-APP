@@ -1,8 +1,9 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+const rgb = (r, g, b) => ({ type: "RGB", red: r, green: g, blue: b }); // pdf-lib colour shape, library itself loads lazily in the builder
 
 const PDF_PAGE = { width: 595.28, height: 841.89, margin: 50 }; // A4, points
 
 export async function buildPdfDoc(title, subtitle, sections) {
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
   const pdfDoc = await PDFDocument.create();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);

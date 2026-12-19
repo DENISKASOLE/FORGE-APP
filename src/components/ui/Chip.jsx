@@ -4,7 +4,7 @@ export function Chip({ children, selected = false, onClick, style = {} }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={onClick} aria-pressed={selected}
       style={{
         fontFamily: "var(--sans)",
         border: `var(--hairline) solid ${selected ? "transparent" : T.line}`,
@@ -12,7 +12,7 @@ export function Chip({ children, selected = false, onClick, style = {} }) {
         color: selected ? "var(--btn-ink)" : T.muted,
         boxShadow: selected ? "0 6px 20px color-mix(in srgb, var(--accent) 22%, transparent)" : "inset 0 1px 0 var(--glass-hi)",
         borderRadius: 999,
-        padding: "8px 14px",
+        padding: "10px 14px", minHeight: 44,
         fontSize: 12,
         fontWeight: 700,
         whiteSpace: "nowrap",

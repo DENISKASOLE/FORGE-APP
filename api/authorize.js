@@ -26,7 +26,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Qdb11LbLJGIC4vr323_PgQ_6QEx5rtV";
 function b64url(bytes) {
   return Buffer.from(bytes).toString("base64url");
 }
-function b64urlDecode(s) {
+function _b64urlDecode(s) {
   return new Uint8Array(Buffer.from(s, "base64url"));
 }
 const enc = new TextEncoder();

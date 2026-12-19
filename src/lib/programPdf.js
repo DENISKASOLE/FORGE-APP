@@ -2,7 +2,7 @@
 // well designed, on-device pdf-lib, zero Supabase storage/egress.
 // No emojis, no em dashes. Only what is in the program is printed:
 // video links appear only when the exercise actually has one.
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+const rgb = (r, g, b) => ({ type: "RGB", red: r, green: g, blue: b }); // pdf-lib colour shape, library itself loads lazily in the builder
 import { safe } from "./progressReportPdf.js";
 import { DOW_LABEL, weekDayMap } from "./programModel.js";
 import { fmtExerciseSummary } from "./trainingLogs.js";
@@ -48,6 +48,7 @@ export function programPdfModel(client, program) {
 }
 
 export async function buildProgramPDF(client, program) {
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
   const model = programPdfModel(client, program);
   const doc = await PDFDocument.create();
   doc.setTitle(`${model.clientName} - ${model.programName}`);

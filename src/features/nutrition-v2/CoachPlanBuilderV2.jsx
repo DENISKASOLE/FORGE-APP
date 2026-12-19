@@ -14,6 +14,7 @@ import { NT, MACRO_COLORS } from "./nutritionV2Theme.js";
 import { PLATE_LIBRARY, plateImageForMeal } from "./plateLibrary.js";
 import { MealPlate } from "./MealPlate.jsx";
 import { PlanDownloadButtons } from "./PlanDownloadButtons.jsx";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 
 const MAC_LABEL = { kcal: "Calories", protein: "Protein", carbs: "Carbs", fat: "Fat" };
 
@@ -91,7 +92,7 @@ function MealCard({ meal, foods, templates, onChangeTime, onChangeNote, onChange
   const totals = mealTotals(meal);
   return (
     <div style={{ background: NT.card, border: `1px solid ${NT.line}`, borderRadius: 20, overflow: "hidden" }}>
-      <div onClick={() => setOpen((v) => !v)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", cursor: "pointer", borderBottom: open ? `1px solid ${NT.line}` : "none" }}>
+      <div role="button" tabIndex={0} aria-expanded={open} aria-label={`${meal.name}, ${open ? "collapse" : "expand"}`} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setOpen((v) => !v); } }} onClick={() => setOpen((v) => !v)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", cursor: "pointer", minHeight: 44, borderBottom: open ? `1px solid ${NT.line}` : "none" }}>
         <MealPlate meal={meal} size={52} radius={12} />
         <input value={meal.time} onClick={(e) => e.stopPropagation()} onChange={(e) => onChangeTime(e.target.value)} style={{ width: 48, background: "transparent", border: "none", color: NT.dim, fontFamily: NT.sans, fontWeight: 600, fontSize: 11.5, outline: "none" }} />
         <div style={{ flex: 1, fontFamily: NT.sans, fontWeight: 600, fontSize: 14, color: NT.text }}>{meal.name}</div>
@@ -179,7 +180,7 @@ function PublishSheet({ draft, warnings, onClose, onConfirm }) {
             {warnings.map((w, i) => <div key={i}>{w}</div>)}
           </div>
         )}
-        <div style={{ color: NT.muted, fontFamily: NT.sans, fontSize: 12, marginBottom: 14, lineHeight: 1.5 }}>Your client will see this from {fmtDate(from)}. Earlier dates keep whatever version was live then — past days are never rewritten.</div>
+        <div style={{ color: NT.muted, fontFamily: NT.sans, fontSize: 12, marginBottom: 14, lineHeight: 1.5 }}>Your client will see this from {fmtDate(from)}. Earlier dates keep whatever version was live then, past days are never rewritten.</div>
         <div style={{ display: "flex", gap: 10 }}>
           <button onClick={onClose} style={{ flex: 1, background: "transparent", border: `1px solid ${NT.lineSoft}`, color: NT.muted, fontFamily: NT.sans, fontSize: 13, fontWeight: 600, padding: 13, borderRadius: 14, cursor: "pointer" }}>Cancel</button>
           <button onClick={() => onConfirm(from)} style={{ flex: 1, background: NT.accent, border: "none", color: NT.bg, fontFamily: NT.sans, fontSize: 13, fontWeight: 700, padding: 13, borderRadius: 14, cursor: "pointer" }}>{warnings.length ? "Publish anyway" : `Publish v${draft.version}`}</button>
@@ -352,14 +353,14 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
     showToast("Plan removed. The client now logs food without a plan.", "success");
   }
 
-  if (loading) return <div style={{ background: NT.card, border: `1px solid ${NT.line}`, borderRadius: 20, padding: 18, color: NT.muted, fontFamily: NT.sans }}>Loading the plan…</div>;
+  if (loading) return <Skeleton label="Loading the plan" />;
 
   const totals = dayTotals(draft);
   const emptyMeals = draft.meals.filter((m) => !m.items.length).map((m) => m.name);
   const targetWarnings = ["kcal", "protein", "carbs", "fat"].filter((k) => draft.targets[k] && Math.abs(totals[k] - draft.targets[k]) / draft.targets[k] > 0.05)
     .map((k) => `${MAC_LABEL[k]}: planned foods are ${Math.round(totals[k])} vs a ${draft.targets[k]} target.`);
   const warnings = [...emptyMeals.map((n) => `${n} has no foods.`), ...targetWarnings];
-  const statusPill = { draft: ["Unsaved changes", NT.muted], saving: ["Saving…", NT.muted], saved: ["Saved", NT.protein], offline: ["Offline — not saved", NT.bad] }[saveStatus];
+  const statusPill = { draft: ["Unsaved changes", NT.muted], saving: ["Saving…", NT.muted], saved: ["Saved", NT.protein], offline: ["Offline, not saved", NT.bad] }[saveStatus];
   const history = plans.filter((p) => p.status !== "draft").slice().sort((a, b) => b.version - a.version);
   const rotationDays = Object.entries(draft.days || {}).sort(([a], [b]) => Number(a) - Number(b));
 
@@ -367,7 +368,7 @@ export function CoachPlanBuilderV2({ client, updateClient }) {
     <div style={{ display: "grid", gap: 16 }}>
       <div style={{ position: "sticky", top: 0, zIndex: 60, background: "color-mix(in srgb, var(--page) 94%, transparent)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 0" }}>
         <div>
-          <div style={{ fontFamily: NT.display, fontSize: 20, fontWeight: 600, color: NT.text }}>Nutrition plan {persistedDraft ? `v${draft.version} (draft)` : livePlan ? `v${draft.version} draft` : "— new"}</div>
+          <div style={{ fontFamily: NT.display, fontSize: 20, fontWeight: 600, color: NT.text }}>Nutrition plan {persistedDraft ? `v${draft.version} (draft)` : livePlan ? `v${draft.version} draft` : ", new"}</div>
           <div style={{ color: statusPill[1], fontFamily: NT.sans, fontSize: 12, marginTop: 2 }}>{statusPill[0]}{livePlan && livePlan.version !== draft.version ? ` · live: v${livePlan.version}` : ""}</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>

@@ -1,6 +1,6 @@
 // Lifting-history PDF, generated on the client's device (pdf-lib, no
 // Supabase storage/egress). Every day in the chosen period is listed.
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+const rgb = (r, g, b) => ({ type: "RGB", red: r, green: g, blue: b }); // pdf-lib colour shape, library itself loads lazily in the builder
 import { safe } from "./progressReportPdf.js";
 
 const W = 595.28, H = 841.89, M = 44, CW = W - M * 2;
@@ -14,6 +14,7 @@ function dayLabel(iso) {
 }
 
 export async function buildLiftingHistoryPDF(history) {
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
   const doc = await PDFDocument.create();
   doc.setTitle(`${history.clientName} - lifting history`);
   const reg = await doc.embedFont(StandardFonts.Helvetica);

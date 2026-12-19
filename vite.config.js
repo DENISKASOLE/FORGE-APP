@@ -10,10 +10,10 @@ export default defineConfig({
       includeAssets: ["favicon.svg", "icons/*.png", "splash/mark-*.png"],
       manifest: {
         id: "/",
-        name: "Forge Coach",
+        name: "Forge by Coach Denis",
         short_name: "Forge",
-        description: "Personal training coaching app by Denis",
-        theme_color: "#0E5E5A",
+        description: "Forge is Coach Denis's private coaching app. Training, nutrition, check-ins and progress, built on the Forge Method.",
+        theme_color: "#F5F2EC",
         background_color: "#F5F2EC",
         display: "standalone",
         display_override: ["standalone"],
@@ -41,7 +41,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-        globIgnores: ["**/splash/light-*.png", "**/splash/dark-*.png"],
+        globIgnores: ["**/splash/light-*.png", "**/splash/dark-*.png", "**/*pdf*.js", "**/*worker*.js", "**/og-image.png", "**/assets/es-*.js", "**/assets/esm-*.js"], // barcode scanner chunks load on demand, never precache
         // forge-mcp's OAuth endpoints (DECISIONS.md "forge-mcp") live on
         // this same origin via vercel.json rewrites. Workbox's generated
         // service worker otherwise registers an unrestricted

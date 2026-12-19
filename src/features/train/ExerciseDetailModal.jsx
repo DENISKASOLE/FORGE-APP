@@ -34,7 +34,7 @@ export function ExerciseDetailModal({ name, videoUrl, meta, onClose }) {
         )}
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-          <MuscleGroupTag muscleGroup={meta?.muscleGroup} needsReview={meta?.needsReview} />
+          <MuscleGroupTag muscleGroup={meta?.muscleGroup} />
           <MovementPatternTag movementPattern={meta?.movementPattern} />
         </div>
 
@@ -56,11 +56,7 @@ export function ExerciseDetailModal({ name, videoUrl, meta, onClose }) {
           <div style={{ color: BRAND.dim, fontSize: 13 }}>No coaching cues yet.</div>
         )}
 
-        {meta?.needsReview && (
-          <div style={{ marginTop: 14, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: 10, color: BRAND.muted, fontSize: 12 }}>
-            Flagged for coach review — best-effort tagging, double-check before relying on it.
-          </div>
-        )}
+        
       </Card>
       {playingVideo && thumb && <VideoPlayerModal videoId={thumb.videoId} title={name} onClose={() => setPlayingVideo(false)} />}
     </div>,

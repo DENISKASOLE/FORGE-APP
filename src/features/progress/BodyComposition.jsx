@@ -59,7 +59,7 @@ function ScanEditor({ scan, onClose, onSave, onDelete }) {
       <div style={{ maxWidth: 460, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <BackButton onClick={onClose} disabled={busy} />
-          {scan && onDelete && <button onClick={onDelete} style={{ background: "none", border: "none", color: BRAND.red, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Delete</button>}
+          {scan && onDelete && <button type="button" aria-label="Delete" onClick={onDelete} style={{ background: "none", border: "none", color: BRAND.red, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Delete</button>}
         </div>
         <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" }}>{scan ? "Edit scan" : "Add body composition scan"}</div>
         <div style={{ fontSize: 14, color: BRAND.muted, lineHeight: 1.5, marginTop: -8 }}>Copy the numbers from the InBody, DEXA or scale report.</div>
@@ -73,7 +73,7 @@ function ScanEditor({ scan, onClose, onSave, onDelete }) {
         {field("Muscle mass", lean, setLean, "kg", autoLean != null ? `${autoLean} (worked out)` : "e.g. 64.6")}
         {!scan && (
           <label style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 54, borderRadius: 16, border: "1.5px dashed var(--line-strong)", color: BRAND.muted, fontSize: 14, cursor: "pointer", padding: "0 14px", textAlign: "center" }}>
-            {file ? `📎 ${file.name}` : "Attach the report (optional)"}
+            {file ? ` ${file.name}` : "Attach the report (optional)"}
             <input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} style={{ display: "none" }} />
           </label>
         )}

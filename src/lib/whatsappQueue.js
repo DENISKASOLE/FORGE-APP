@@ -24,11 +24,11 @@ export const KINDS = [
 ];
 
 export const DEFAULT_TEMPLATES = {
-  session_tomorrow: "Hi {name}, see you tomorrow at {time} for our session 💪",
-  session_today: "Hi {name}! Session today at {time}. Bring water and let's go 💪",
+  session_tomorrow: "Hi {name}, see you tomorrow at {time} for our session ",
+  session_today: "Hi {name}! Session today at {time}. Bring water and let's go ",
   followup: "Great work today {name}! How are you feeling?",
   missed: "Hey {name}, I saw yesterday's {workout} didn't get logged. All good? You can still do it today.",
-  food: "Quick one {name}, don't forget to log your meals today 🍽️",
+  food: "Quick one {name}, don't forget to log your meals today ",
   checkin: "Hi {name}, check-in time! It takes 2 minutes in the Forge app.",
   payment: "Hi {name}, friendly reminder: your payment is due {date}. Thank you!",
 };

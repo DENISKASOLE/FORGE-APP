@@ -30,13 +30,13 @@ function MealPhoto({ path, alt }) {
       <button onClick={() => url && setOpen(true)} aria-label={`Open photo of ${alt}`}
         style={{ display: "block", padding: 0, border: `1px solid ${BRAND.line}`, borderRadius: 8, overflow: "hidden", cursor: url ? "zoom-in" : "default", background: BRAND.card2, width: 44, height: 44, flexShrink: 0 }}>
         {url ? <img src={url} alt={alt} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-          : <span style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 14 }}>📷</span>}
+          : <span style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 14 }}></span>}
       </button>
       {open && createPortal(
         <div onClick={() => setOpen(false)} role="dialog" aria-label="Meal photo"
           style={{ position: "fixed", inset: 0, zIndex: 2000, background: "rgba(0,0,0,.92)", display: "grid", placeItems: "center", padding: 16, cursor: "zoom-out" }}>
           <img src={url} alt={alt} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 12 }} />
-          <div aria-hidden="true" style={{ position: "fixed", top: "calc(16px + env(safe-area-inset-top))", right: 18, width: 44, height: 44, borderRadius: "50%", background: "rgba(20,20,22,.72)", border: "1px solid rgba(255,255,255,.35)", color: "#fff", fontSize: 20, lineHeight: 1, display: "grid", placeItems: "center" }}>✕</div>
+          <div aria-hidden="true" style={{ position: "fixed", top: "calc(16px + env(safe-area-inset-top))", right: 18, width: 44, height: 44, borderRadius: "50%", background: "rgba(20,20,22,.72)", border: "1px solid rgba(255,255,255,.35)", color: "#fff", fontSize: 20, lineHeight: 1, display: "grid", placeItems: "center" }}></div>
         </div>, document.body)}
     </>
   );

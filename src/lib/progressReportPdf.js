@@ -13,7 +13,7 @@
 // data" placeholders. Charts are drawn as vector shapes (crisp, no canvas).
 // The story itself (headline, statuses, wins, priorities) comes from
 // features/progress-report/reportInsights.js.
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+const rgb = (r, g, b) => ({ type: "RGB", red: r, green: g, blue: b }); // pdf-lib colour shape, library itself loads lazily in the builder
 import { REPORT_COLORS } from "../features/progress-report/progressReportModel.js";
 import { buildInsights, niceName, shortDate, weeklySessions } from "../features/progress-report/reportInsights.js";
 
@@ -358,6 +358,7 @@ function hasDetail(model, notes) {
 }
 
 export async function buildProgressReportPDF(model, notes = {}) {
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
   const doc = await PDFDocument.create();
   doc.setTitle(`${model.client.name} - progress report`);
   const f = {

@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { showToast } from "../../components/ui/Toast.jsx";
+import { EmptyState } from "../../components/ui/DesignSystem.jsx";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
@@ -19,7 +22,7 @@ async function downloadTrialPDF(trial) {
     { heading: "Health", lines: [{ label: "Injuries", value: trial.injuries }, { label: "Medical issues", value: trial.medicalIssues }] },
     { heading: "Lifestyle", lines: [{ label: "Nutrition", value: trial.nutrition }, { label: "Sleep", value: trial.sleep }, { label: "Daily activity (NEAT)", value: trial.neat }] },
     { heading: "Priorities", lines: [{ label: "Fat loss", value: trial.fatLossImportance }, { label: "Muscle gain", value: trial.muscleGainImportance }, { label: "Strength/endurance", value: trial.strengthEnduranceImportance }, { label: "Mobility/flexibility", value: trial.mobilityFlexibilityImportance }] },
-    { heading: `Assessment${trial.assessmentDate ? ` — ${trial.assessmentDate}` : ""}`, lines: [{ label: "Cardiovascular", value: trial.cardiovascular }, { label: "Squat", value: trial.squat }, { label: "Push strength", value: trial.pushStrength }, { label: "Pull strength", value: trial.pullStrength }, { label: "Core strength", value: trial.coreStrength }, { label: "Flexibility", value: trial.flexibilityFitness }] },
+    { heading: `Assessment${trial.assessmentDate ? `, ${trial.assessmentDate}` : ""}`, lines: [{ label: "Cardiovascular", value: trial.cardiovascular }, { label: "Squat", value: trial.squat }, { label: "Push strength", value: trial.pushStrength }, { label: "Pull strength", value: trial.pullStrength }, { label: "Core strength", value: trial.coreStrength }, { label: "Flexibility", value: trial.flexibilityFitness }] },
   ];
   const subtitle = `Trial consultation${trial.savedAt ? `  ·  ${String(trial.savedAt).slice(0, 10)}` : ""}`;
   const blob = await buildPdfDoc(trial.name || "Trial", subtitle, sections);
@@ -40,16 +43,17 @@ export function RatingSelect({ label, value, onChange }) {
 export function Trials({ user, onConvert }) {
   const [trials, setTrials] = useState([]);
   const [loadingTrials, setLoadingTrials] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [tab, setTab] = useState("contact");
   const [openTrial, setOpenTrial] = useState(null);
   const [converting, setConverting] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", goal: "", fitnessHistory: "", barriers: "", injuries: "", medicalIssues: "", nutrition: "", sleep: "", neat: "", fatLossImportance: "", muscleGainImportance: "", strengthEnduranceImportance: "", mobilityFlexibilityImportance: "", assessmentDate: "", cardiovascular: "", squat: "", pushStrength: "", pullStrength: "", coreStrength: "", flexibilityFitness: "" });
   useEffect(() => { load(); }, []);
-  async function load() { const uidVal = user?.id || (await supabase.auth.getUser()).data.user?.id; const { data } = await supabase.from("trainer_data").select("data").eq("trainer_id", uidVal).eq("section", "trials").maybeSingle(); setTrials(data?.data?.trials || []); setLoadingTrials(false); }
+  async function load() { try { const uidVal = user?.id || (await supabase.auth.getUser()).data.user?.id; const { data, error } = await supabase.from("trainer_data").select("data").eq("trainer_id", uidVal).eq("section", "trials").maybeSingle(); if (error) throw error; setTrials(data?.data?.trials || []); } catch { setLoadError(true); } setLoadingTrials(false); }
   async function save(next) { setTrials(next); const uidVal = user?.id || (await supabase.auth.getUser()).data.user?.id; await upsertTrainerData(uidVal, "trials", { trials: next }); }
   function set(k, v) { setForm({ ...form, [k]: v }); }
-  function saveTrial() { const saved = { id: form.id || uid(), ...form, savedAt: new Date().toISOString() }; save([saved, ...trials.filter((t) => t.id !== saved.id)]); setForm({ name: "", phone: "", email: "", goal: "", fitnessHistory: "", barriers: "", injuries: "", medicalIssues: "", nutrition: "", sleep: "", neat: "", fatLossImportance: "", muscleGainImportance: "", strengthEnduranceImportance: "", mobilityFlexibilityImportance: "", assessmentDate: "", cardiovascular: "", squat: "", pushStrength: "", pullStrength: "", coreStrength: "", flexibilityFitness: "" }); }
+  function saveTrial() { if (loadError) { showToast("Trials did not load. Reload before saving so nothing is overwritten.", "error"); return; } if (!form.name.trim()) { showToast("Add the trial name first.", "warn"); return; } if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { showToast("That email does not look right.", "warn"); return; } const saved = { id: form.id || uid(), ...form, savedAt: new Date().toISOString() }; save([saved, ...trials.filter((t) => t.id !== saved.id)]); setForm({ name: "", phone: "", email: "", goal: "", fitnessHistory: "", barriers: "", injuries: "", medicalIssues: "", nutrition: "", sleep: "", neat: "", fatLossImportance: "", muscleGainImportance: "", strengthEnduranceImportance: "", mobilityFlexibilityImportance: "", assessmentDate: "", cardiovascular: "", squat: "", pushStrength: "", pullStrength: "", coreStrength: "", flexibilityFitness: "" }); }
   async function convertToClient(trial) {
     if (!onConvert) return;
     if (!await confirmDialog(`Convert ${trial.name} to a paying client? A client profile will be created with their trial details attached.`, { confirmLabel: "Convert" })) return;
@@ -74,7 +78,7 @@ export function Trials({ user, onConvert }) {
           {TRIAL_TABS.map((t) => <Button key={t.key} variant={tab === t.key ? "gold" : "dark"} onClick={() => setTab(t.key)}>{t.label}</Button>)}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
-          {tab === "contact" && <><Field label="Name" value={form.name} onChange={(v) => set("name", v)} /><Field label="Phone" value={form.phone} onChange={(v) => set("phone", v)} /><Field label="Email" value={form.email} onChange={(v) => set("email", v)} /></>}
+          {tab === "contact" && <><Field label="Name" value={form.name} onChange={(v) => set("name", v)} /><Field label="Phone" value={form.phone} onChange={(v) => set("phone", v)} /><Field label="Email" type="email" autoComplete="email" value={form.email} onChange={(v) => set("email", v)} /></>}
           {tab === "goals" && <><Field label="Goal" value={form.goal} onChange={(v) => set("goal", v)} textarea /><Field label="Fitness history" value={form.fitnessHistory} onChange={(v) => set("fitnessHistory", v)} textarea /><Field label="Barriers" value={form.barriers} onChange={(v) => set("barriers", v)} textarea /></>}
           {tab === "health" && <><Field label="Injuries" value={form.injuries} onChange={(v) => set("injuries", v)} textarea /><Field label="Medical issues" value={form.medicalIssues} onChange={(v) => set("medicalIssues", v)} textarea /></>}
           {tab === "lifestyle" && <><Field label="Nutrition" value={form.nutrition} onChange={(v) => set("nutrition", v)} textarea /><Field label="Sleep" value={form.sleep} onChange={(v) => set("sleep", v)} textarea /><Field label="NEAT / daily activity" value={form.neat} onChange={(v) => set("neat", v)} textarea /></>}
@@ -86,11 +90,12 @@ export function Trials({ user, onConvert }) {
       <Card>
         <div style={{ fontFamily: BRAND.display, fontSize: 18, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 10 }}>Saved Trials</div>
         {loadingTrials ? (
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14 }}>Loading...</div>
+          <Skeleton rows={2} />
+        ) : loadError ? (<EmptyState title="Trials could not load" sub="Nothing was changed. Reload and try again." />
         ) : trials.length === 0 ? (
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14 }}>No saved trials yet.</div>
+          <EmptyState title="No saved trials yet" sub="Save a trial above and it will appear here." />
         ) : trials.map((t) => (
-          <div key={t.id} onClick={() => setOpenTrial(t)} style={{ borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, paddingTop: 12, marginTop: 12, cursor: "pointer" }}>
+          <div key={t.id} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenTrial(t); } }} onClick={() => setOpenTrial(t)} style={{ borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, paddingTop: 12, marginTop: 12, cursor: "pointer" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: BRAND.sans }}>
               <span style={{ fontWeight: 500, fontSize: 14, color: BRAND.text }}>{t.name}</span>
               {t.convertedClientId && <span style={{ background: BRAND.greenBg, color: BRAND.green, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.08em", borderRadius: 999, padding: "3px 8px" }}>Client</span>}

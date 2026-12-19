@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
-import { Field, inputStyle, textareaStyle } from "../../components/ui/Field.jsx";
+import { Field, inputStyle } from "../../components/ui/Field.jsx";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
 import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
@@ -95,7 +96,7 @@ export function AddClientModal({ onClose, onCreate }) {
         </div>
         <div style={{ marginTop: 14 }}>
           <Button variant="dark" onClick={() => setShowColorPicker((v) => !v)}>{showColorPicker ? "Hide client color" : "Change client color"}</Button>
-          {showColorPicker && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>{CLIENT_COLORS.map((c) => <button key={c} onClick={() => setForm({ ...form, color: c, profile: { ...form.profile, color: c } })} style={{ width: 34, height: 34, borderRadius: BRAND.radiusControl, border: form.color === c ? `2px solid ${BRAND.text}` : `${BRAND.hairline} solid ${BRAND.line}`, background: c, cursor: "pointer" }} />)}</div>}
+          {showColorPicker && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>{CLIENT_COLORS.map((c) => <button key={c} type="button" aria-label={`Client colour ${c}`} aria-pressed={form.color === c} onClick={() => setForm({ ...form, color: c, profile: { ...form.profile, color: c } })} style={{ width: 44, height: 44, borderRadius: BRAND.radiusControl, border: form.color === c ? `2px solid ${BRAND.text}` : `${BRAND.hairline} solid ${BRAND.line}`, background: c, cursor: "pointer" }} />)}</div>}
         </div>
         <div style={{ marginTop: 14 }}>
           <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 8 }}>Goals</div>
@@ -217,7 +218,7 @@ export function computeNotifications(clients) {
       if (d < 0) {
         const overdueDays = -d;
         if (overdueDays >= 5) items.push({ id: `pay_locked_${c.id}`, type: "payment", severity: 0, client: c, text: `${c.name} is locked out of the app for a missed payment (${overdueDays} days overdue)` });
-        else items.push({ id: `pay_over_${c.id}`, type: "payment", severity: 0, client: c, text: `${c.name}'s payment is ${overdueDays} day${overdueDays === 1 ? "" : "s"} overdue — locks out in ${5 - overdueDays} day${5 - overdueDays === 1 ? "" : "s"}` });
+        else items.push({ id: `pay_over_${c.id}`, type: "payment", severity: 0, client: c, text: `${c.name}'s payment is ${overdueDays} day${overdueDays === 1 ? "" : "s"} overdue, locks out in ${5 - overdueDays} day${5 - overdueDays === 1 ? "" : "s"}` });
       } else if (d === 0) {
         items.push({ id: `pay_due_${c.id}`, type: "payment", severity: 1, client: c, text: `${c.name}'s payment is due today` });
       } else if (d === 3) {
@@ -250,7 +251,7 @@ export function computeNotifications(clients) {
   });
   return items.sort((a, b) => a.severity - b.severity);
 }
-export const NOTIF_ICONS = { message: "\u{1F4AC}", birthday: "\u{1F382}", payment: "\u{1F4B0}", food: "\u{1F37D}️", exercise: "\u{1F4AA}", nutrition_adherence: "\u{1F4C9}", no_nutrition_log: "\u{1F37D}️", heavy_extras: "\u{26A0}️" };
+export const NOTIF_ICONS = { message: "\u{1F4AC}", birthday: "\u{1F382}", payment: "\u{1F4B0}", food: "\u{1F37D}", exercise: "\u{1F4AA}", nutrition_adherence: "\u{1F4C9}", no_nutrition_log: "\u{1F37D}", heavy_extras: "\u{26A0}" };
 // severity 0 = overdue/urgent (red), 1-2 = payment reminder (green), 3 =
 // celebratory (violet), 4 = food (yellow)/exercise (orange) - each type gets
 // its own fixed category color rather than a shared brand accent.
@@ -336,7 +337,7 @@ export function CoachPaymentsScreen({ clients, selectClient, onBack }) {
         { label: "Paid", value: String(paid) },
       ]}
     />
-    {overdue > 0 && <InsightCard>{overdue} payment{overdue === 1 ? " is" : "s are"} overdue. Online clients lock out 5 days after the due date — chase these first.</InsightCard>}
+    {overdue > 0 && <InsightCard>{overdue} payment{overdue === 1 ? " is" : "s are"} overdue. Online clients lock out 5 days after the due date, chase these first.</InsightCard>}
     <SectionCard title="By client" sub="Tap a client to open their profile" pill={withDue.length ? `${withDue.length} tracked` : undefined}>
       {sorted.length === 0 && <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 8 }}>No payment dates set yet. Add a due date on a client to track it here.</div>}
       <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(280px,1fr))" : "minmax(0,1fr)", columnGap: 24, marginTop: 4 }}>
@@ -414,7 +415,7 @@ function ClientIntakeAnswers({ client, selectClient }) {
     </Card>
   );
 }
-export function CoachIntakeFormsScreen({ user, clients, selectClient, onBack }) {
+export function CoachIntakeFormsScreen({ user: _user, clients, selectClient, onBack }) {
   const isDesktop = !useIsMobile(1180);
   const submitted = clients.filter((c) => c.intake?.answers?.length);
   const pending = clients.filter((c) => !c.intake?.answers?.length);
@@ -449,7 +450,7 @@ export function CoachAutomationsScreen({ user, onBack }) {
     supabase.from("trainer_data").select("data").eq("trainer_id", user.id).eq("section", "automations").maybeSingle().then(({ data }) => setRules({ ...DEFAULTS, ...(data?.data?.rules || {}) }));
   }, [user.id]);
   async function persist(next) { setRules(next); await upsertTrainerData(user.id, "automations", { rules: next }); }
-  if (rules === null) return <div style={{ display: "grid", gap: 14 }}><BackButton onClick={onBack} style={{ justifySelf: "start" }} /><Card><div style={{ color: BRAND.muted }}>Loading...</div></Card></div>;
+  if (rules === null) return <div style={{ display: "grid", gap: 14 }}><BackButton onClick={onBack} style={{ justifySelf: "start" }} /><Skeleton /></div>;
   const Row = ({ k, title, desc }) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, paddingTop: 12, marginTop: 12 }}>
     <div><div style={{ fontWeight: 500, fontSize: 14 }}>{title}</div><div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 2 }}>{desc}</div></div>
     <button onClick={() => persist({ ...rules, [k]: !rules[k] })} style={{ width: 46, height: 26, borderRadius: 999, border: "none", cursor: "pointer", background: rules[k] ? BRAND.green : BRAND.card2, position: "relative", flexShrink: 0 }}><span style={{ position: "absolute", top: 3, left: rules[k] ? 23 : 3, width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "left .2s" }} /></button>
@@ -672,7 +673,7 @@ export function CoachTemplates({ user, clients, refresh, onBack }) {
         <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Templates</div>
         <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>{templates.length} saved program{templates.length === 1 ? "" : "s"}</div>
       </div>
-      {loading && <Card><div style={{ color: BRAND.muted }}>Loading...</div></Card>}
+      {loading && <Skeleton />}
       {!loading && templates.length === 0 && (
         <Card>
           <div style={{ color: BRAND.text, fontWeight: 500, marginBottom: 6 }}>No templates yet</div>
@@ -784,7 +785,7 @@ export function CoachAnalytics({ clients, selectClient, onBack }) {
           </div>
           </div>
       </SectionCard>
-      <SectionCard title="Adherence by client" sub="Lowest first — tap to open">
+      <SectionCard title="Adherence by client" sub="Lowest first, tap to open">
           <div style={{ marginTop: 4 }}>
           {rows.length === 0 && <div style={{ color: BRAND.muted, fontSize: 13 }}>No clients yet.</div>}
           {rows.map(({ client, adherence: a, last }, i) => {
@@ -792,7 +793,7 @@ export function CoachAnalytics({ clients, selectClient, onBack }) {
             const days = last ? daysSince(last) : null;
             const warn = pct < 70 || (days !== null && days >= 7);
             return (
-              <div key={client.id} onClick={() => selectClient(client)} style={{ padding: "10px 0", borderTop: i === 0 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, cursor: "pointer" }}>
+              <div key={client.id} role="button" tabIndex={0} aria-label={`Open ${client.name}`} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selectClient(client); } }} onClick={() => selectClient(client)} style={{ padding: "10px 0", borderTop: i === 0 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, cursor: "pointer" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 6 }}>
                   <span style={{ fontWeight: 500, fontSize: 13 }}>{client.name}</span>
                   <span style={{ color: warn ? BRAND.yellow : BRAND.muted, fontSize: 12, fontWeight: 500 }}>
@@ -863,7 +864,8 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   const [clientTypeFilter, setClientTypeFilter] = useState("1:1"); // In-Person by default
   const [sortBy, setSortBy] = useState("recent");
   const [screenState, setScreenState] = useState(null); // templates | calendar | analytics | trials
-  const screen = screenProp !== undefined ? screenProp : screenState;
+  const TOOL_KEYS = ["templates","calendar","analytics","trials","exercise_library","content","payments","forms","broadcast","automations","challenges","buddypairs","packages","finances","foods","whatsapp","nutrition_dashboard"];
+  const screen = screenProp !== undefined ? screenProp : (screenState || (TOOL_KEYS.includes(tab) ? tab : null));
   const setScreen = setScreenProp || setScreenState;
   const [toolOrigin, setToolOrigin] = useState("tools");
   const [navStack, setNavStack] = useState([]);
@@ -871,6 +873,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
     setToolOrigin(origin);
     setNavStack((stack) => pushHistory(stack, origin, `tool:${k}`));
     setScreen(k);
+    setTab(k);
   }
   const [query, setQuery] = useState("");
   const [templatesCount, setTemplatesCount] = useState(0);
@@ -899,6 +902,8 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
     return () => { active = false; };
   }, [user.id, screen]);
   async function createClient(form) {
+    if (!form.name?.trim()) { showToast("Add the client name first.", "warn"); return; }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { showToast("That email does not look right.", "warn"); return; }
     if (typeof navigator !== "undefined" && !navigator.onLine) { showToast("You're offline. Creating a new client needs an internet connection - please try again once you're back online.", "warn"); return; }
     const color = form.color || getClientColor(uid(), clients.length);
     const invite_code = makeInviteCode();

@@ -14,7 +14,8 @@ export const BRAND = {
   text: "var(--ink)",
   muted: "var(--ink-2)",
   dim: "var(--ink-3)",
-  gold: "var(--accent)",
+  accent: "var(--accent)", // teal, full strength only where it matters
+  gold: "var(--accent)", // legacy alias, misleading name, use accent in new code
   accentDeep: "var(--accent-deep)",
   red: "var(--red)",
   redBg: "var(--red-bg)",
@@ -36,6 +37,9 @@ export const BRAND = {
   sans: "var(--sans)",
   radiusCard: "var(--radius-card)",
   radiusControl: "var(--radius-control)",
+  radiusSm: "var(--radius-sm)", radiusMd: "var(--radius-md)", radiusLg: "var(--radius-lg)", radiusXl: "var(--radius-xl)", radiusPill: "var(--radius-pill)",
+  space1: "var(--space-1)", space2: "var(--space-2)", space3: "var(--space-3)", space4: "var(--space-4)", space5: "var(--space-5)", space6: "var(--space-6)",
+  textXs: "var(--text-xs)", textSm: "var(--text-sm)", textBase: "var(--text-base)", textLg: "var(--text-lg)", textXl: "var(--text-xl)",
   hairline: "var(--hairline)",
 };
 

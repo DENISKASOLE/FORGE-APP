@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { T } from "../../theme/tokens.js";
 import { Card } from "../../components/ui/Card.jsx";
 import { Button } from "../../components/ui/Button.jsx";
@@ -46,7 +47,7 @@ export function FatSecretServingSheet({ food, onClose, onAdd }) {
         <div style={{ fontFamily: T.sans, fontWeight: 600, fontSize: 15, color: T.text }}>{food.name}</div>
         {food.brand && <div style={{ color: T.muted, fontSize: 12, marginTop: 2, marginBottom: 10 }}>{food.brand}</div>}
         {!servings ? (
-          <div style={{ color: T.muted, fontSize: 13, padding: "20px 0", textAlign: "center" }}>Loading servings...</div>
+          <Skeleton rows={2} />
         ) : (
           <>
             {servings.length > 1 && (

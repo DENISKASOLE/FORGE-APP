@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
@@ -216,7 +217,7 @@ export function BuddyPairsScreen({ user, clients, updateClient, onBack }) {
 
       {showForm && <BuddyPairForm clients={clients} pairedClientIds={pairedClientIds} onCancel={() => setShowForm(false)} onCreate={createPair} />}
 
-      {loading && <Card><div style={{ color: BRAND.muted }}>Loading...</div></Card>}
+      {loading && <Skeleton />}
       {!loading && pairs.length === 0 && !showForm && (
         <Card>
           <div style={{ color: BRAND.text, fontWeight: 500, marginBottom: 6 }}>No buddy pairs yet</div>

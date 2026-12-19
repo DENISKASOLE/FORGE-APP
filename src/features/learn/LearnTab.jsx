@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { showToast } from "../../components/ui/Toast.jsx";
+import { EmptyState } from "../../components/ui/DesignSystem.jsx";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
@@ -12,7 +15,8 @@ import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 async function loadArticles(trainerId) {
   if (!trainerId) return [];
-  const { data } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "articles").maybeSingle();
+  const { data, error } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "articles").maybeSingle();
+  if (error) throw error;
   return data?.data?.articles || [];
 }
 
@@ -22,7 +26,7 @@ export const DEFAULT_ARTICLES = [
   { id: "seed3", cat: "Recovery", title: "Sleep is your best recovery tool", read: "3 min", date: "Starter", body: "You cannot out-train poor sleep.\n\nUnder six hours and strength, appetite, and mood all take a hit. Aim for seven to nine, keep a consistent wake time, and cut screens before bed." },
   { id: "seed4", cat: "Mindset", title: "Consistency beats intensity", read: "2 min", date: "Starter", body: "The best programme is the one you actually follow.\n\nThree solid sessions every week for a year will out-build a perfect plan you abandon in a month. Show up, log it, repeat." },
 ];
-const ART_ICON = { Training: "🏋", Nutrition: "🥗", Mindset: "🧠", Recovery: "😴" };
+const ART_ICON = { Training: "Train", Nutrition: "Eat", Mindset: "Mind", Recovery: "Rest" };
 const ART_COLOR = { Training: BRAND.orange, Nutrition: BRAND.green, Mindset: BRAND.violet, Recovery: BRAND.blue };
 
 export function CoachContentScreen({ user, onBack }) {
@@ -34,10 +38,12 @@ export function CoachContentScreen({ user, onBack }) {
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
   const [editId, setEditId] = useState(null);
-  useEffect(() => { loadArticles(user.id).then((a) => { setArticles(a); setLoading(false); }); }, [user.id]);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => { loadArticles(user.id).then((a) => { setArticles(a); setLoading(false); }).catch(() => { setLoadError(true); setLoading(false); }); }, [user.id]);
   async function persist(next) { setArticles(next); await upsertTrainerData(user.id, "articles", { articles: next }); }
   async function publish() {
-    if (!title.trim()) return;
+    if (!title.trim()) { showToast("Add a title first.", "warn"); return; }
+    if (loadError) { showToast("Articles did not load. Reload before publishing so nothing is overwritten.", "error"); return; }
     setSaving(true);
     const mins = Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 200)) + " min";
     const next = editId
@@ -70,8 +76,9 @@ export function CoachContentScreen({ user, onBack }) {
         </div>
       </Card>
       <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Published ({articles.length})</div>
-      {loading && <Card><div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14 }}>Loading...</div></Card>}
-      {!loading && articles.length === 0 && <Card><div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14 }}>No articles yet. Write your first one above.</div></Card>}
+      {loading && <Skeleton />}
+      {loadError && <EmptyState title="Articles could not load" sub="Nothing was changed. Reload before publishing." />}
+      {!loading && !loadError && articles.length === 0 && <EmptyState title="No articles yet" sub="Write your first one above." />}
       {articles.map((a) => (
         <Card key={a.id} flat style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <div style={{ minWidth: 0 }}>
@@ -93,7 +100,7 @@ export function LearnTab({ client }) {
   const [articles, setArticles] = useState(null);
   const [cat, setCat] = useState("All");
   const [open, setOpen] = useState(null);
-  useEffect(() => { loadArticles(client.trainer_id).then(setArticles); }, [client.trainer_id]);
+  useEffect(() => { loadArticles(client.trainer_id).then(setArticles).catch(() => setArticles([])); }, [client.trainer_id]);
   const header = (
     <div>
       <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Forge Academy</div>
@@ -113,8 +120,8 @@ export function LearnTab({ client }) {
       </div>
     );
   }
-  if (articles === null) return <div style={{ display: "grid", gap: 12 }}>{header}<Card><div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14 }}>Loading...</div></Card></div>;
-  const src = articles.length ? articles : DEFAULT_ARTICLES;
+  if (articles === null) return <div style={{ display: "grid", gap: 12 }}>{header}<Skeleton /></div>;
+  const src = articles;
   const list = cat === "All" ? src : src.filter((a) => a.cat === cat);
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -136,7 +143,7 @@ export function LearnTab({ client }) {
             <div style={{ fontFamily: BRAND.sans, color: BRAND.dim, fontSize: 11, fontWeight: 500, marginTop: 8 }}>{a.read} read · {a.date}</div>
           </Card>
         ))}
-        {list.length === 0 && <Card><div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14 }}>Nothing in {cat} yet.</div></Card>}
+        {list.length === 0 && <EmptyState title="Nothing here yet" sub="Coach Denis will publish articles here." />}
       </>
     </div>
   );
@@ -146,7 +153,7 @@ export function HomeLearnStrip({ client, goTo }) {
   const [arts, setArts] = useState([]);
   const ref = useRef(null);
   useEffect(() => { loadArticles(client.trainer_id).then((a) => setArts(a || [])); }, [client.trainer_id]);
-  const list = arts.length ? arts : DEFAULT_ARTICLES;
+  const list = arts;
   useEffect(() => {
     if (list.length < 2) return;
     const el = ref.current; if (!el) return;
@@ -163,9 +170,9 @@ export function HomeLearnStrip({ client, goTo }) {
         {list.map((a) => {
           const color = ART_COLOR[a.cat] || BRAND.gold;
           return (
-          <div key={a.id} onClick={() => goTo && goTo("learn")} style={{ flex: "0 0 210px", cursor: "pointer", borderRadius: BRAND.radiusCard, overflow: "hidden", border: `${BRAND.hairline} solid ${BRAND.line}`, background: BRAND.card }}>
+          <div key={a.id} role="button" tabIndex={0} aria-label={`Open article ${a.title || ""}`} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); goTo && goTo("learn"); } }} onClick={() => goTo && goTo("learn")} style={{ flex: "0 0 210px", cursor: "pointer", borderRadius: BRAND.radiusCard, overflow: "hidden", border: `${BRAND.hairline} solid ${BRAND.line}`, background: BRAND.card }}>
             <div style={{ height: 96, background: `linear-gradient(140deg, ${color} 0%, color-mix(in srgb, ${color} 55%, black) 100%)`, display: "grid", placeItems: "center", position: "relative" }}>
-              <span style={{ fontSize: 30 }}>{ART_ICON[a.cat] || "📖"}</span>
+              <span style={{ fontSize: 30 }}>{ART_ICON[a.cat] || ""}</span>
               <div style={{ position: "absolute", top: 8, left: 8, fontFamily: BRAND.sans, fontSize: 8, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.08em", color: "#0A0A0A", background: "#FFFFFF", borderRadius: 6, padding: "3px 7px" }}>{a.cat}</div>
             </div>
             <div style={{ padding: 11 }}>
