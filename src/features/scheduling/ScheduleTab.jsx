@@ -59,9 +59,9 @@ export function InviteTab({ client, updateClient }) {
     } finally { setBusy(false); }
   }
   const origin = window.location.origin;
-  const link = `${origin}?invite=${code}`;
+  const link = `${origin}?invite=${encodeURIComponent(code)}`;
   const first = (client.name || "").split(" ")[0] || "there";
-  const inviteMsg = `Hi ${first}! Here's your Forge app invite: ${link}\nOpen it, choose a password and you're in.`;
+  const inviteMsg = `Hi ${first}! Here's your Forge app invite: ${link}\nOpen it, enter your email, the invite code is already filled in, choose a password and you're in.`;
   const resetMsg = `Hi ${first}, here's your Forge password reset code: ${resetCode}\nOpen ${origin}, tap "Forgot Password?", then "I have a code from my coach", and enter your email (${client.email || "your email"}), this code and a new password.`;
   const label = { fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, lineHeight: 1.6, marginBottom: 12 };
   const wa = { display: "block", width: "100%", border: "none", cursor: "pointer", boxSizing: "border-box", textAlign: "center", marginTop: 10, padding: "12px 16px", borderRadius: 999, background: "#25D366", color: "#fff", fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, textDecoration: "none" };
@@ -84,7 +84,7 @@ export function InviteTab({ client, updateClient }) {
   return (
     <Card>
       <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 8 }}>Invite Client</div>
-      <div style={label}>Client opens this link, picks a password and is straight in - no confirmation email.</div>
+      <div style={label}>Client opens this link, enters their email, the invite code is already filled in, they pick a password and are straight in - no confirmation email.</div>
       <Field label="Invite Code" value={code} onChange={(v) => setCode(v.toUpperCase())} />
       <Button onClick={saveInvite} style={{ marginTop: 10 }}>Save Invite</Button>
       <div style={{ fontFamily: BRAND.sans, marginTop: 12, color: BRAND.green, fontSize: 13, wordBreak: "break-all" }}>{link}</div>

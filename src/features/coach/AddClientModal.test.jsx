@@ -5,9 +5,7 @@ import { setPrivateUnlocked } from "../../lib/privateMode.js";
 
 describe("AddClientModal client type setup", () => {
   it("step 1 offers one-on-one, online and self-guided with explanations, no ticks", () => {
-    setPrivateUnlocked(true);
     const html = renderToString(<AddClientModal onClose={() => {}} onCreate={() => {}} />);
-    setPrivateUnlocked(false);
     expect(html).toContain("Create client");
     expect(html).toContain("One-on-one in person");
     expect(html).toContain("Online coaching");
@@ -17,10 +15,11 @@ describe("AddClientModal client type setup", () => {
     expect(html).not.toContain("✓");
   });
 
-  it("online and self-guided stay hidden while private mode is locked", () => {
+  it("online and self-guided are creatable while private mode is locked", () => {
     setPrivateUnlocked(false);
     const html = renderToString(<AddClientModal onClose={() => {}} onCreate={() => {}} />);
     expect(html).toContain("One-on-one in person");
-    expect(html).not.toContain("Online coaching");
+    expect(html).toContain("Online coaching");
+    expect(html).toContain("Self-guided");
   });
 });

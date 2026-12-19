@@ -46,7 +46,7 @@ import { FinancesScreen } from "../finance/FinancesScreen.jsx";
 import { CoachSessionsToday } from "../sessions/SessionsScreens.jsx";
 import { COACH_NAV, TOOLS } from "./coachNav.js";
 import { inkOn } from "../../lib/colorUtils.js";
-import { usePrivateUnlocked, setPrivateUnlocked, isPrivateUnlocked, visibleClients, makeSecretTap } from "../../lib/privateMode.js";
+import { usePrivateUnlocked, setPrivateUnlocked, isPrivateUnlocked, makeSecretTap } from "../../lib/privateMode.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 import { pushHistory, popHistory } from "../../lib/navHistory.js";
 
@@ -74,9 +74,7 @@ export function AddClientModal({ onClose, onCreate }) {
   const setSetup = (k, v) => setForm((f) => ({ ...f, profile: { ...f.profile, clientSetup: { ...f.profile.clientSetup, [k]: v } } }));
   const chooseType = (t) => setForm((f) => ({ ...f, profile: applyClientType(f.profile, t) }));
   const toggleGoal = (g) => setProfile("goals", form.profile.goals.includes(g) ? form.profile.goals.filter((x) => x !== g) : [...form.profile.goals, g]);
-  // Online and self-guided are the private app-only business: they only
-  // appear once private mode is unlocked, same as the client list.
-  const typeOptions = CLIENT_TYPE_OPTIONS.filter((t) => t.value === "1:1" || isPrivateUnlocked());
+  const typeOptions = CLIENT_TYPE_OPTIONS;
   const type = form.profile.clientType;
   const setup = form.profile.clientSetup;
   function pickPhoto(file) {
@@ -937,10 +935,10 @@ export function CoachSettingsTab({ user, trainer, onEditProfile, clientsCount, s
 // from how it always worked before routes existed.
 export function CoachDashboard({ user, trainer, setTrainer, clients: allClients, setClients, selectClient, refresh, syncStatus = "online", tab: tabProp, setTab: setTabProp, screen: screenProp, setScreen: setScreenProp }) {
   const trainerPhotoUrl = usePhotoUrl(trainer?.photo);
-  // Online clients stay hidden everywhere unless private mode is unlocked
-  // (5 taps on the "Clients" title) - see lib/privateMode.js.
+  // Private mode now only locks personal finances (5 taps on the
+  // "Clients" title). Every client type is always visible and creatable.
   const privateOn = usePrivateUnlocked();
-  const clients = visibleClients(allClients, privateOn);
+  const clients = allClients;
   const [secretTap] = useState(() => makeSecretTap(() => setPrivateUnlocked(!isPrivateUnlocked())));
   const [showAdd, setShowAdd] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -969,7 +967,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   // Matches CoachSidebarShell's own breakpoint exactly (DESKTOP_SIDEBAR_MIN)
   // - whenever the sidebar is showing, the old bottom nav shouldn't be too.
   const isDesktop = !isMobile && !isTablet;
-  const typeFilter = privateOn ? clientTypeFilter : "1:1";
+  const typeFilter = clientTypeFilter;
   const filtered = clients.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()) && (c.clientType || "1:1") === typeFilter);
   function adherenceSortValue(c) { const a = overallAdherence(c.program, c.trainingLogs); return a.total > 0 ? a.pct : 101; }
   const sorted = sortBy === "name" ? [...filtered].sort((a, b) => a.name.localeCompare(b.name))
@@ -1054,7 +1052,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   else if (screen === "challenges") body = <CoachChallengesScreen clients={clients} updateClient={updateClientLocal} coachName={trainer?.name ? `Coach ${String(trainer.name).split(" ")[0]}` : ""} onBack={goHome} />;
   else if (screen === "buddypairs") body = <BuddyPairsScreen user={user} clients={clients} updateClient={updateClientLocal} onBack={goHome} />;
   else if (screen === "packages") body = <PackageDesigner user={user} clients={clients} updateClient={updateClientLocal} onBack={goHome} />;
-  else if (screen === "finances") body = <FinancesScreen user={user} clients={clients} allClients={allClients} privateUnlocked={privateOn} selectClient={selectClient} onBack={goHome} />;
+  else if (screen === "finances") body = <FinancesScreen user={user} clients={clients} privateUnlocked={privateOn} selectClient={selectClient} onBack={goHome} />;
   else if (screen === "foods") body = <FoodsLibraryScreen trainerId={user.id} onBack={goHome} />;
   else if (screen === "whatsapp") body = <WhatsAppMessagesScreen trainerId={user.id} clients={clients} updateClient={updateClientLocal} onBack={goHome} />;
   else if (screen === "nutrition_dashboard") body = <CoachNutritionDashboard clients={clients} selectClient={selectClient} updateClient={updateClientLocal} onBack={goHome} />;
@@ -1073,7 +1071,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
           <div onClick={secretTap} style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text, userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent" }}>Clients</div>
           {privateOn && (
-            <button type="button" aria-label="Lock" title="Hide online clients" onClick={() => { setPrivateUnlocked(false); setClientTypeFilter("1:1"); }}
+            <button type="button" aria-label="Lock" title="Lock personal finances" onClick={() => setPrivateUnlocked(false)}
               style={{ width: 36, height: 36, borderRadius: 999, border: `${BRAND.hairline} solid ${BRAND.line}`, background: BRAND.card2, color: BRAND.muted, display: "grid", placeItems: "center", cursor: "pointer" }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
             </button>
@@ -1093,7 +1091,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
           ]}
         />
       ); })()}
-      {privateOn && <SegmentedControl options={[{ key: "1:1", label: "In-Person" }, { key: "Online", label: "Online" }, { key: "Self-guided", label: "Self-guided" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />}
+      <SegmentedControl options={[{ key: "1:1", label: "In-Person" }, { key: "Online", label: "Online" }, { key: "Self-guided", label: "Self-guided" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto auto", gap: 10 }}>
         <input className="liquid-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients..." style={inputStyle()} />
         <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={inputStyle({ width: "auto" })}>
