@@ -291,7 +291,7 @@ function SelectedClientPanel({ health, selectClient, onApplied, workoutByDate })
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <div>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>{client.name}</div>
-          <div style={{ fontSize: 12, color: FUEL.muted, marginTop: 3, fontWeight: 500 }}>{client.goal || (client.goals || []).join(" + ") || "No goal set"} · {client.clientType === "Online" ? "Online" : "1:1"} · {kcalTargetsSummary(livePlan)} · {livePlan?.targets?.protein || 0} g protein every day</div>
+          <div style={{ fontSize: 12, color: FUEL.muted, marginTop: 3, fontWeight: 500 }}>{client.goal || (client.goals || []).join(" + ") || "No goal set"} · {client.clientType === "Online" ? "Online" : client.clientType === "Self-guided" ? "Self-guided" : "1:1"} · {kcalTargetsSummary(livePlan)} · {livePlan?.targets?.protein || 0} g protein every day</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={() => selectClient(client)} style={{ height: 44, padding: "0 16px", borderRadius: 12, border: `1px solid ${FUEL.lineSoft}`, background: FUEL.card, color: FUEL.text, fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", cursor: "pointer", fontWeight: 500 }}>Message</button>
@@ -331,7 +331,7 @@ export function CoachNutritionDashboard({ clients, selectClient, updateClient, o
     const list = healths.filter((h) => {
       if (filter === "attention") return !!h.flag;
       if (filter === "online") return h.client.clientType === "Online";
-      if (filter === "inperson") return h.client.clientType !== "Online";
+      if (filter === "inperson") return (h.client.clientType || "1:1") === "1:1";
       return true;
     });
     return [...list].sort((a, b) => (a.flag ? 0 : 1) - (b.flag ? 0 : 1));

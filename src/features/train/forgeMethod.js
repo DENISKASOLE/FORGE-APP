@@ -9,17 +9,18 @@
 import { uid } from "../../lib/uid.js";
 import { isoDate } from "../../lib/dateUtils.js";
 import { normalizeProgramDays } from "../../lib/programModel.js";
+import { EXERCISE_TAXONOMY } from "./exerciseTaxonomy.js";
 
 export const METHOD_SECTIONS = ["Prepare", "Primer", "Power", "Strength", "Athletic Circuit", "Finisher"];
 export const QUALITIES = ["Power", "Speed", "Strength", "Engine", "Mobility", "Resilience", "Rotation"];
 
-// Must-have athletic exercises. videoUrl stays empty on purpose:
-// Denis adds his own video links in the Exercise Library, where
-// catalogue items he has not filmed yet show as "Add video".
+// Must-have athletic exercises, each with a verified demo video
+// (no Shorts, max 2:00) from the catalogue taxonomy. Denis's own
+// saved video for the same name still wins in the merged library.
 // avoid: injury areas (profile injuryAreas wording) that hide the
 // exercise from suggestions. equipment: what the client needs.
 const ex = (name, quality, muscleGroup, equipment, level, sets, reps, rest, cue, avoid = []) =>
-  ({ name, quality, muscleGroup, equipment, level, sets, reps, rest, cue, avoid, videoUrl: "" });
+  ({ name, quality, muscleGroup, equipment, level, sets, reps, rest, cue, avoid, videoUrl: EXERCISE_TAXONOMY[name]?.videoUrl || "" });
 
 export const ATHLETIC_CATALOGUE = [
   // Power

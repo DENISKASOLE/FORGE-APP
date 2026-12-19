@@ -30,7 +30,7 @@ function leftText(client) {
 /* --------------- coach: "Use session?" after logging a workout --------------- */
 export function UseSessionPrompt({ client, updateClient, date }) {
   const [done, setDone] = useState(null); // "used" | "skipped"
-  if (!client || client.clientType === "Online") return null;
+  if (!client || (client.clientType || "1:1") !== "1:1") return null;
   const slot = scheduledOn(client, date)[0];
   const already = usedEventFor(client, date, slot?.time || "");
   const p = activePackage(client);
@@ -57,7 +57,7 @@ export function UseSessionPrompt({ client, updateClient, date }) {
 /* --------------- coach Home: today's sessions + late cancellations --------------- */
 export function CoachSessionsToday({ clients, updateClient }) {
   const today = isoDate(new Date());
-  const rows = useMemo(() => (clients || []).filter((c) => c.clientType !== "Online").flatMap((c) => scheduledOn(c, today).map((s) => ({ client: c, ...s })))
+  const rows = useMemo(() => (clients || []).filter((c) => (c.clientType || "1:1") === "1:1").flatMap((c) => scheduledOn(c, today).map((s) => ({ client: c, ...s })))
     .sort((a, b) => String(a.time).localeCompare(String(b.time))), [clients, today]);
   const pending = (clients || []).flatMap((c) => pendingLateCancels(c).map((e) => ({ client: c, e })));
   if (!rows.length && !pending.length) return null;

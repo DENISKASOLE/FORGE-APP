@@ -27,7 +27,10 @@ export function usePrivateUnlocked() {
 }
 
 export const isOnlineClient = (c) => (c?.clientType || "1:1") === "Online";
-export const visibleClients = (clients, on) => (on ? clients : (clients || []).filter((c) => !isOnlineClient(c)));
+// Online and self-guided are the app-only business: both stay hidden
+// until private mode is unlocked, in-person clients always show.
+export const isPrivateClient = (c) => ["Online", "Self-guided"].includes(c?.clientType || "1:1");
+export const visibleClients = (clients, on) => (on ? clients : (clients || []).filter((c) => !isPrivateClient(c)));
 
 // Five taps within 2.5 s toggles it.
 export function makeSecretTap(onTrigger, needed = 5, windowMs = 2500) {

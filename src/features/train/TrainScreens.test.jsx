@@ -280,7 +280,9 @@ describe("train redesign smoke", () => {
     expect(html).toContain('data-small-exercise-row="true"');
     expect(html).toContain("min-height:56px");
     expect(html).toContain("width:36px;height:36px");
-    expect(html).not.toContain("yt-play-badge");
+    // Play badge only on the open exercise big thumbnail (catalogue demo),
+    // never on the small rows.
+    expect(html.match(/yt-play-badge/g)).toHaveLength(1);
     expect(html).toContain("Finisher");
     expect(html).toContain(">Target</span>");
     expect(html).toContain("3 sets x 8, 8, 8 reps");

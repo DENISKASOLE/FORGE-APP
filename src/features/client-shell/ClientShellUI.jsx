@@ -61,6 +61,7 @@ export function ClientCard({ client, onClick }) {
   const goals = client.goals?.join(" + ") || client.goal || "General Fitness";
   const injuries = injuriesText(client.profile?.injuries);
   const isOnline = client.clientType === "Online";
+  const isSelfGuided = client.clientType === "Self-guided";
   return (
     <button
       type="button"
@@ -94,7 +95,7 @@ export function ClientCard({ client, onClick }) {
           letterSpacing: "0.06em",
           textTransform: "uppercase",
           marginBottom: 1,
-        }}>{isOnline ? "Online" : "1:1"}</span>
+        }}>{isOnline ? "Online" : isSelfGuided ? "Self-guided" : "1:1"}</span>
         <div style={{
           fontFamily: BRAND.display,
           letterSpacing: "-0.02em",

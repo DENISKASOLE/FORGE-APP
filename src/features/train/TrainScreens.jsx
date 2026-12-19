@@ -48,6 +48,7 @@ import {
 import { EXERCISE_LIBRARY } from "./exerciseLibraryData.js";
 import { EXERCISE_TAXONOMY, MUSCLE_GROUPS, MOVEMENT_PATTERNS } from "./exerciseTaxonomy.js";
 import { getExerciseMeta } from "../../lib/exerciseMeta.js";
+import { mergeExerciseLibrary, searchExerciseRows, catalogueVideoFor } from "../../lib/exerciseCatalogue.js";
 import { MuscleGroupTag, MovementPatternTag } from "./ExerciseTag.jsx";
 import { ExerciseDetailModal } from "./ExerciseDetailModal.jsx";
 import { CoachAssistantModal } from "../coach/CoachAssistant.jsx";
@@ -58,7 +59,7 @@ import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
 import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, firstOpenStep, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 import { WEIGHT_MODES, BAR_OPTIONS, weightModeFor, barKgFor, totalLoadKg, fmtKg, weightModeHint } from "../../lib/loadType.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
-import { METHOD_TEMPLATES, METHOD_SECTIONS, QUALITIES, ATHLETIC_CATALOGUE, programFromMethodTemplate, blankMethodProgram, weekBalance, suggestionsFor, exerciseFromCatalogue } from "./forgeMethod.js";
+import { METHOD_TEMPLATES, METHOD_SECTIONS, QUALITIES, programFromMethodTemplate, blankMethodProgram, weekBalance, suggestionsFor, exerciseFromCatalogue } from "./forgeMethod.js";
 import { buildProgramPDF } from "../../lib/programPdf.js";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { SelfGuidedPanel } from "./SelfGuided.jsx";
@@ -89,12 +90,15 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [detailFor, setDetailFor] = useState(null); // exercise name, or null
+  const [detailFor, setDetailFor] = useState(null);
+  const [query, setQuery] = useState("");
   const [muscleFilter, setMuscleFilter] = useState(null);
   const [patternFilter, setPatternFilter] = useState(null);
+  const [visibleCount, setVisibleCount] = useState(80);
   const taxonomyMap = useExerciseTaxonomyMap();
 
   useEffect(() => { loadExerciseLibraryData(trainerId).then((data) => { setItems(data); setLoading(false); }); }, [trainerId]);
+  useEffect(() => { setVisibleCount(80); }, [query, muscleFilter, patternFilter]);
 
   async function persist(next) {
     setItems(next);
@@ -108,16 +112,14 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
   }
   async function remove(id) { await persist(items.filter((it) => it.id !== id)); }
 
-  // Only the coach's own exercises (with videos) - the built-in list is no
-  // longer offered (Denis, Nov 19 2026).
-  const allRows = items.map((it) => ({ ...it, isCustom: true })).sort((a, b) => a.name.localeCompare(b.name));
-  const rowsWithMeta = allRows.map((r) => ({ ...r, meta: getExerciseMeta(r.name, { dbMetaByName: taxonomyMap, customItems: items }) }));
-  const filteredRows = rowsWithMeta.filter((r) => {
-    if (muscleFilter && r.meta?.muscleGroup !== muscleFilter) return false;
-    if (patternFilter && r.meta?.movementPattern !== patternFilter) return false;
-    return true;
-  });
-  const detailRow = detailFor ? rowsWithMeta.find((r) => r.name === detailFor) : null;
+  // Every exercise in one list (Denis, 2026-12-19): the built-in
+  // catalogue with demo videos, Forge Method included, with the
+  // coach's own saved exercises merged on top. His entry wins, the
+  // catalogue fills blanks, edit/delete stay his alone.
+  const allRows = mergeExerciseLibrary(items);
+  const filteredRows = searchExerciseRows(allRows, { query, muscleGroup: muscleFilter, movementPattern: patternFilter });
+  const detailRow = detailFor ? allRows.find((r) => r.name === detailFor) : null;
+  const ownCount = allRows.filter((r) => r.isCustom).length;
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
@@ -126,9 +128,10 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
       </div>
       <div>
         <div style={{ fontSize: 26, fontWeight: 500 }}>Exercise Library</div>
-        <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>Your exercises with video. These are the only exercises offered when you build a program.</div>
+        <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>Every exercise with its demo video, ready to pick when you build a program. Yours are marked and stay editable.</div>
       </div>
       <Button onClick={() => { setEditingItem(null); setShowAdd(true); }} style={{ width: "100%" }}>+ Add Exercise</Button>
+      <input className="liquid-search" aria-label="Search exercises" placeholder="Search exercises, try snatch or sled" value={query} onChange={(e) => setQuery(e.target.value)} style={inputStyle()} />
 
       <div style={{ display: "grid", gap: 8 }}>
         <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>Muscle group</div>
@@ -137,58 +140,43 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
         <FilterChipRow options={MOVEMENT_PATTERNS} selected={patternFilter} onSelect={setPatternFilter} colorOn={BRAND.blue} />
       </div>
 
-      <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500 }}>{filteredRows.length} exercise{filteredRows.length === 1 ? "" : "s"}</div>
+      <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500 }}>{filteredRows.length} of {allRows.length} exercises{ownCount ? ` · ${ownCount} yours` : ""}</div>
 
       {loading ? (
         <Skeleton />
       ) : filteredRows.length === 0 ? (
-        <Card><div style={{ color: BRAND.muted }}>{items.length ? "No exercises match this filter." : "No exercises yet. Tap + Add Exercise to add your first one."}</div></Card>
+        <Card><div style={{ color: BRAND.muted }}>No exercises match. Try another search or filter.</div></Card>
       ) : (
-        filteredRows.map((r) => {
+        <>
+        {filteredRows.slice(0, visibleCount).map((r) => {
           const t = getVideoThumb(r.videoUrl);
           return (
             <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 12, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12 }}>
               <button onClick={() => setDetailFor(r.name)} style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}>
-                {t ? <img src={t.thumb} alt="Exercise video" style={{ width: 52, height: 52, objectFit: "cover", borderRadius: BRAND.radiusControl, flexShrink: 0 }} /> : <div style={{ width: 52, height: 52, borderRadius: BRAND.radiusControl, background: BRAND.card2, flexShrink: 0 }} />}
+                {t ? <img src={t.thumb} alt="Exercise video" loading="lazy" style={{ width: 52, height: 52, objectFit: "cover", borderRadius: BRAND.radiusControl, flexShrink: 0 }} /> : <div style={{ width: 52, height: 52, borderRadius: BRAND.radiusControl, background: BRAND.card2, flexShrink: 0 }} />}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 500, fontSize: 14 }}>{r.name}</div>
+                  <div style={{ fontWeight: 500, fontSize: 14, color: BRAND.text }}>{r.name}</div>
                   <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 3, flexWrap: "wrap" }}>
-                    <MuscleGroupTag muscleGroup={r.meta?.muscleGroup} needsReview={r.meta?.needsReview} />
-                    <MovementPatternTag movementPattern={r.meta?.movementPattern} />
+                    <MuscleGroupTag muscleGroup={r.muscleGroup} needsReview={r.needsReview} />
+                    <MovementPatternTag movementPattern={r.movementPattern} />
+                    {r.isCustom && <span style={{ fontSize: 11, color: BRAND.muted, fontWeight: 500 }}>Yours</span>}
+                    {r.isForgeMethod && <span style={{ fontSize: 11, color: BRAND.muted, fontWeight: 500 }}>Forge Method</span>}
                     {(r.substitutes || []).length > 0 && <span style={{ fontSize: 11, color: BRAND.muted, fontWeight: 500 }}>⇄ {r.substitutes.length} swap{r.substitutes.length === 1 ? "" : "s"}</span>}
                   </div>
                 </div>
               </button>
-              {r.isCustom && <button onClick={() => { setEditingItem(r); setShowAdd(true); }} style={{ background: "transparent", border: "none", color: BRAND.gold, fontWeight: 500, fontSize: 12, cursor: "pointer" }}>Edit</button>}
-              {r.isCustom && <button onClick={() => remove(r.id)} style={{ background: "transparent", border: "none", color: BRAND.yellow, fontWeight: 500, fontSize: 15, cursor: "pointer" }}>x</button>}
+              {r.isCustom && <button onClick={() => { setEditingItem(r.customItem || r); setShowAdd(true); }} style={{ background: "transparent", border: "none", color: BRAND.gold, fontWeight: 500, fontSize: 12, cursor: "pointer" }}>Edit</button>}
+              {r.isCustom && <button onClick={() => remove(r.customItem?.id || r.id)} aria-label={`Delete ${r.name}`} style={{ background: "transparent", border: "none", color: BRAND.yellow, fontWeight: 500, fontSize: 15, cursor: "pointer" }}>x</button>}
             </div>
           );
-        })
+        })}
+        {filteredRows.length > visibleCount && (
+          <Button variant="dark" onClick={() => setVisibleCount((c) => c + 80)} style={{ width: "100%" }}>Show more ({filteredRows.length - visibleCount} left)</Button>
+        )}
+        </>
       )}
-      {(() => {
-        const have = new Set(items.map((it) => it.name.trim().toLowerCase()));
-        const missing = ATHLETIC_CATALOGUE.filter((c) => !have.has(c.name.toLowerCase()));
-        if (!missing.length) return null;
-        return (
-          <div style={{ marginTop: 10 }}>
-            <div style={{ fontSize: 17, fontWeight: 600 }}>Forge Method exercises</div>
-            <div style={{ color: BRAND.muted, fontSize: 13, margin: "3px 0 10px" }}>Must-have athletic exercises. Add your video link and they join your library above.</div>
-            <div style={{ display: "grid", gap: 8 }}>
-              {missing.map((c) => (
-                <div key={c.name} style={{ display: "flex", alignItems: "center", gap: 12, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, fontSize: 14 }}>{c.name}</div>
-                    <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 2 }}>{c.quality} · {c.muscleGroup} · {c.equipment} · {c.level}</div>
-                  </div>
-                  <button onClick={() => { setEditingItem({ name: c.name, muscleGroup: c.muscleGroup, coachingCues: [c.cue] }); setShowAdd(true); }} style={{ background: "transparent", border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "7px 12px", color: BRAND.gold, fontWeight: 600, fontSize: 12, cursor: "pointer", flexShrink: 0 }}>Add video</button>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
-      {showAdd && <AddCustomExerciseModal initial={editingItem} allNames={items.map((it) => it.name)} onClose={() => { setShowAdd(false); setEditingItem(null); }} onSave={saveItem} />}
-      {detailRow && <ExerciseDetailModal name={detailRow.name} videoUrl={detailRow.videoUrl} meta={detailRow.meta} onClose={() => setDetailFor(null)} />}
+      {showAdd && <AddCustomExerciseModal initial={editingItem} allNames={allRows.map((r) => r.name)} onClose={() => { setShowAdd(false); setEditingItem(null); }} onSave={saveItem} />}
+      {detailRow && <ExerciseDetailModal name={detailRow.name} videoUrl={detailRow.videoUrl} meta={getExerciseMeta(detailRow.name, { dbMetaByName: taxonomyMap, customItems: items })} onClose={() => setDetailFor(null)} />}
     </div>
   );
 }
@@ -259,6 +247,7 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [query, setQuery] = useState("");
 
   useEffect(() => { loadExerciseLibraryData(trainerId).then((data) => { setItems(data); setLoading(false); }); }, [trainerId]);
 
@@ -274,6 +263,9 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
   }
   async function remove(id) { await persist(items.filter((it) => it.id !== id)); }
 
+  const allRows = mergeExerciseLibrary(items);
+  const rows = searchExerciseRows(allRows, { query }).slice(0, 60);
+
   return createPortal(
     <div style={modalBackdrop()}>
       <Card style={{ width: "100%", maxWidth: 480, maxHeight: "88dvh", overflow: "auto" }}>
@@ -281,31 +273,32 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
           <div style={{ fontSize: 19, fontWeight: 500 }}>Exercise Library</div>
           <CloseButton onClick={onClose} />
         </div>
-        <div style={{ color: BRAND.muted, fontSize: 12, marginBottom: 14 }}>Add an exercise with a video link here, and it'll show up ready to pick - with the video already attached - whenever you're building a program.</div>
+        <div style={{ color: BRAND.muted, fontSize: 12, marginBottom: 14 }}>All {allRows.length} exercises with demo videos, yours included. Search, then add it in the builder with the video already attached.</div>
 
         <Button onClick={() => { setEditingItem(null); setShowAdd(true); }} style={{ width: "100%" }}>+ Add Exercise</Button>
+        <input className="liquid-search" aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle(), marginTop: 10 }} />
 
-        <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, margin: "18px 0 8px", textTransform: "uppercase" }}>Your Exercises ({items.length})</div>
-        {loading ? <Skeleton rows={2} /> : items.length === 0 ? <div style={{ color: BRAND.dim, fontSize: 13 }}>No custom exercises yet.</div> : (
-          items.map((it) => {
-            const t = getVideoThumb(it.videoUrl);
+        <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, margin: "18px 0 8px", textTransform: "uppercase" }}>Exercises ({allRows.length})</div>
+        {loading ? <Skeleton rows={2} /> : rows.length === 0 ? <div style={{ color: BRAND.dim, fontSize: 13 }}>No exercises match that search.</div> : (
+          rows.map((r) => {
+            const t = getVideoThumb(r.videoUrl);
             return (
-              <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 10, background: BRAND.card2, borderRadius: BRAND.radiusControl, padding: 10, marginBottom: 8 }}>
-                {t ? <img src={t.thumb} alt="Exercise video" style={{ width: 52, height: 52, objectFit: "cover", borderRadius: BRAND.radiusControl, flexShrink: 0 }} /> : <div style={{ width: 52, height: 52, borderRadius: BRAND.radiusControl, background: BRAND.panel, flexShrink: 0 }} />}
+              <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: BRAND.card2, borderRadius: BRAND.radiusControl, padding: 10, marginBottom: 8 }}>
+                {t ? <img src={t.thumb} alt="Exercise video" loading="lazy" style={{ width: 52, height: 52, objectFit: "cover", borderRadius: BRAND.radiusControl, flexShrink: 0 }} /> : <div style={{ width: 52, height: 52, borderRadius: BRAND.radiusControl, background: BRAND.panel, flexShrink: 0 }} />}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 500, fontSize: 13 }}>{it.name}</div>
+                  <div style={{ fontWeight: 500, fontSize: 13 }}>{r.name}</div>
                   <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 3, flexWrap: "wrap" }}>
-                    <div style={{ color: BRAND.dim, fontSize: 11 }}>{it.videoUrl ? "Video attached" : "No video"}</div>
-                    <MuscleGroupTag muscleGroup={it.muscleGroup} needsReview={it.needsReview} />
+                    <div style={{ color: BRAND.dim, fontSize: 11 }}>{r.videoUrl ? "Video attached" : "No video"}{r.isCustom ? " · Yours" : ""}{r.isForgeMethod ? " · Forge Method" : ""}</div>
+                    <MuscleGroupTag muscleGroup={r.muscleGroup} needsReview={r.needsReview} />
                   </div>
                 </div>
-                <button onClick={() => { setEditingItem(it); setShowAdd(true); }} style={{ background: "transparent", border: "none", color: BRAND.gold, fontWeight: 500, fontSize: 12, cursor: "pointer" }}>Edit</button>
-                <button onClick={() => remove(it.id)} style={{ background: "transparent", border: "none", color: BRAND.yellow, fontWeight: 500, fontSize: 15, cursor: "pointer" }}>x</button>
+                {r.isCustom && <button onClick={() => { setEditingItem(r.customItem || r); setShowAdd(true); }} style={{ background: "transparent", border: "none", color: BRAND.gold, fontWeight: 500, fontSize: 12, cursor: "pointer" }}>Edit</button>}
+                {r.isCustom && <button onClick={() => remove(r.customItem?.id || r.id)} aria-label={`Delete ${r.name}`} style={{ background: "transparent", border: "none", color: BRAND.yellow, fontWeight: 500, fontSize: 15, cursor: "pointer" }}>x</button>}
               </div>
             );
           })
         )}
-        {showAdd && <AddCustomExerciseModal initial={editingItem} allNames={items.map((it) => it.name)} onClose={() => { setShowAdd(false); setEditingItem(null); }} onSave={saveItem} />}
+        {showAdd && <AddCustomExerciseModal initial={editingItem} allNames={allRows.map((r) => r.name)} onClose={() => { setShowAdd(false); setEditingItem(null); }} onSave={saveItem} />}
       </Card>
     </div>,
     document.body
@@ -318,9 +311,10 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
   const [showLibrary, setShowLibrary] = useState(false);
   const [customLibrary, setCustomLibrary] = useState([]);
   useEffect(() => { if (trainerId) loadExerciseLibraryData(trainerId).then(setCustomLibrary); }, [trainerId, showLibrary]);
-  const customVideoMap = Object.fromEntries(customLibrary.filter((it) => it.videoUrl).map((it) => [it.name, it.videoUrl]));
-  const customNames = customLibrary.map((it) => it.name).sort((a, b) => a.localeCompare(b));
-  const suggestions = !addSearch ? [] : customNames.filter((n) => n.toLowerCase().includes(addSearch.toLowerCase())).slice(0, 20);
+  const mergedRows = mergeExerciseLibrary(customLibrary);
+  const customVideoMap = Object.fromEntries(mergedRows.filter((it) => it.videoUrl).map((it) => [it.name, it.videoUrl]));
+  const customNames = mergedRows.map((it) => it.name);
+  const suggestions = !addSearch ? [] : searchExerciseRows(mergedRows, { query: addSearch }).slice(0, 20).map((r) => r.name);
   function patch(p) { onChange({ ...block, ...p }); }
   function patchEx(ei, p) { patch({ exercises: block.exercises.map((e, i) => (i === ei ? { ...e, ...p } : e)) }); }
   function addExercise(name) { const ex = newExercise(name); if (customVideoMap[name]) ex.videoUrl = customVideoMap[name]; patch({ exercises: [...block.exercises, ex] }); setAddSearch(""); }
@@ -388,7 +382,7 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
               </label>
             </div>}
             {open && (() => {
-              const libSubs = substitutesFor(ex.name, customLibrary);
+              const libSubs = substitutesFor(ex.name, mergedRows);
               return (
                 <div style={{ marginTop: 10 }}>
                   <div style={{ color: BRAND.muted, fontSize: 10, fontWeight: 500, marginBottom: 3 }}>Swaps for this client</div>
@@ -401,17 +395,12 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
         );
       })}
       <div style={{ marginTop: 10 }}>
-        <input className="liquid-search" placeholder={block.exercises.length ? "Add one of your exercises..." : "Search your exercises..."} value={addSearch} onChange={(e) => setAddSearch(e.target.value)} style={inputStyle()} />
-        {customLibrary.length === 0 && (
-          <div style={{ marginTop: 8, textAlign: "center", padding: 12 }}>
-            <div style={{ color: BRAND.muted, fontSize: 12, marginBottom: 8 }}>No exercises in your library yet.</div>
-            <button onClick={() => setShowLibrary(true)} style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "8px 14px", color: BRAND.gold, fontWeight: 500, fontSize: 12, cursor: "pointer" }}>+ Add your first exercise</button>
-          </div>
-        )}
+        <input className="liquid-search" placeholder={block.exercises.length ? "Add an exercise..." : "Search all exercises..."} value={addSearch} onChange={(e) => setAddSearch(e.target.value)} style={inputStyle()} />
+
         {addSearch && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
           {suggestions.map((n) => <button key={n} onClick={() => addExercise(n)} style={{ background: BRAND.panel, color: BRAND.text, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontWeight: 500, cursor: "pointer" }}>+ {n}</button>)}
-          {suggestions.length === 0 && customLibrary.length > 0 && (
-            <button onClick={() => setShowLibrary(true)} style={{ background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "6px 12px", fontWeight: 500, cursor: "pointer" }}>Not in your library - + Add new exercise</button>
+          {suggestions.length === 0 && (
+            <button onClick={() => setShowLibrary(true)} style={{ background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "6px 12px", fontWeight: 500, cursor: "pointer" }}>Not in the library - + Add new exercise</button>
           )}
         </div>}
       </div>
@@ -548,7 +537,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
   function addSuggestion(entry) {
     if (!workout) return;
     const section = SECTION_FOR_QUALITY[entry.quality] || "Strength";
-    const videoUrl = customLibrary.find((it) => it.name.trim().toLowerCase() === entry.name.toLowerCase())?.videoUrl || "";
+    const videoUrl = mergeExerciseLibrary(customLibrary).find((it) => it.name.toLowerCase() === entry.name.toLowerCase())?.videoUrl || catalogueVideoFor(entry.name);
     const exercise = exerciseFromCatalogue(entry, videoUrl);
     const blocks = [...workout.blocks];
     const at = blocks.findIndex((b) => (b.name || "").trim().toLowerCase() === section.toLowerCase());
@@ -728,7 +717,7 @@ export function WorkoutSession({ client, program: _program, week, workout, sessi
   const taxonomyMap = useExerciseTaxonomyMap();
   const trainerId = client?.trainer_id;
   const customExercises = useCustomExerciseLibrary(trainerId);
-  const exerciseLibrary = useMemo(() => customExercises.map((it) => it.name).filter(Boolean).sort((a, b) => a.localeCompare(b)), [customExercises]);
+  const exerciseLibrary = useMemo(() => mergeExerciseLibrary(customExercises).map((it) => it.name), [customExercises]);
   const [subFor, setSubFor] = useState(null);
   const [addingExercise, setAddingExercise] = useState(false);
   const [addMode, setAddMode] = useState(null); // null | single | superset (choose first, Denis 2026-12-16)
@@ -2292,7 +2281,7 @@ export function useExerciseTaxonomyMap() {
         const merged = { ...EXERCISE_TAXONOMY };
         for (const row of data) {
           if (!row?.name || !row.muscle_group) continue;
-          merged[row.name] = { muscleGroup: row.muscle_group, movementPattern: row.movement_pattern, cues: row.coaching_cues || [], needsReview: !!row.needs_review };
+          merged[row.name] = { ...merged[row.name], muscleGroup: row.muscle_group, movementPattern: row.movement_pattern, cues: row.coaching_cues?.length ? row.coaching_cues : merged[row.name]?.cues || [], needsReview: !!row.needs_review };
         }
         setMap(merged);
         writeJson("forge_exercise_taxonomy", merged);

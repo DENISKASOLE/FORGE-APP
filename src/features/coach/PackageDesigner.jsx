@@ -65,7 +65,7 @@ function PackageForm({ initial, onCancel, onSave }) {
 function AssignRow({ pkg, clients, onAssign }) {
   const [clientId, setClientId] = useState("");
   const [assigning, setAssigning] = useState(false);
-  const eligible = clients.filter((c) => (pkg.type === "monthly" ? c.clientType === "Online" : c.clientType !== "Online"));
+  const eligible = clients.filter((c) => (pkg.type === "monthly" ? c.clientType === "Online" : (c.clientType || "1:1") === "1:1"));
   async function submit() {
     if (!clientId) return;
     setAssigning(true);

@@ -89,7 +89,7 @@ function session(name, dayOfWeek, blocks) {
 function warmUpper() {
   return block("Warm-up", [
     bw("Inchworm Walkout", 1, "5", "30s", "Walk out to a strong plank, walk back, stand tall."),
-    bw("Band Pull-Aparts", 2, "12", "30s", "Straight arms, pull to the chest, control the return."),
+    bw("Band Pull-Apart", 2, "12", "30s", "Straight arms, pull to the chest, control the return."),
     bw("Scapular Push-Up", 1, "8", "30s", "Straight elbows, let the shoulder blades move."),
   ]);
 }
@@ -124,7 +124,7 @@ function fullBodyA(day) {
       ex("Rope Tricep Pushdown", 2, "12", "60s", "Lock the elbows to your sides, split the rope at the bottom."),
     ], "superset"),
     block("Finisher", [
-      ex("Farmer's Carry", 3, "40 m", "60s", "Tall, ribs down, crush the handles, walk slow."),
+      ex("Farmer Carry", 3, "40 m", "60s", "Tall, ribs down, crush the handles, walk slow."),
     ]),
   ]);
 }
@@ -156,7 +156,7 @@ function fullBodyC(day) {
       ex("Barbell Hip Thrust", 3, "8", "90s", "Chin tucked, ribs down, squeeze the glutes hard at the top."),
     ]),
     block("Main", [
-      ex("Cable Lateral Raises", 2, "15", "45s", "Lead with the elbows, stop at shoulder height."),
+      ex("Cable Lateral Raise", 2, "15", "45s", "Lead with the elbows, stop at shoulder height."),
       ex("Overhead Cable Tricep Extension", 2, "12", "45s", "Elbows narrow and still, full stretch behind the head."),
     ], "superset"),
     block("Finisher", [
@@ -265,7 +265,7 @@ function pushB(day) {
       ex("Machine Chest Press", 3, "12", "90s", "Control the stretch, press without shrugging."),
     ]),
     block("Main", [
-      ex("Cable Lateral Raises", 2, "15", "45s", "Lead with the elbows, stop at shoulder height."),
+      ex("Cable Lateral Raise", 2, "15", "45s", "Lead with the elbows, stop at shoulder height."),
       ex("Pec Deck Fly", 2, "12", "45s", "Soft elbows, squeeze the chest hard in the middle."),
     ], "superset"),
     block("Finisher", [
@@ -481,6 +481,304 @@ function athleticB(day) {
   ]);
 }
 
+
+// ---------- Female sessions: glute/lower emphasis, upper kept strong ----------
+function warmGlute() {
+  return block("Warm-up", [
+    bw("Glute Bridge", 1, "12", "30s", "Push through the heels, squeeze hard at the top."),
+    bw("Frog Stretch", 1, "30s", "30s", "Knees wide, hips back slow, breathe into the stretch."),
+    bw("Front-to-Back Leg Swing", 1, "8 / side", "30s", "Hold a wall for balance, swing from the hip."),
+  ]);
+}
+function gluteHam(day) {
+  return session("Glutes + Hamstrings", day, [
+    warmGlute(),
+    block("Main", [
+      ex("Barbell Hip Thrust", 4, "8", "2 min", "Chin tucked, ribs down, squeeze the glutes hard at the top."),
+      ex("Romanian Deadlift", 3, "10", "90s", "Hips back, soft knees, feel the hamstrings and glutes load."),
+      ex("Bulgarian Split Squat", 3, "8 / side", "60s", "Torso hinged slightly forward, push through the front heel."),
+      ex("45-Degree Glute-Biased Hip Extension", 2, "12", "60s", "Round the upper back, drive the hips into the pad, squeeze."),
+    ]),
+    block("Main", [
+      ex("Cable Kickback", 2, "12 / side", "45s", "Hips square, kick back and slightly out, no low back arch."),
+      ex("Hip Abduction Machine", 2, "15", "45s", "Lean forward slightly, open slow, pause wide."),
+    ], "superset"),
+    block("Finisher", [bw("Frog Pump", 2, "20", "45s", "Soles together, knees wide, squeeze every rep at the top.")]),
+  ]);
+}
+function upperCore(day) {
+  return session("Upper + Core", day, [
+    warmUpper(),
+    block("Main", [
+      ex("Lat Pulldown", 4, "10", "90s", "Chest tall, pull the bar to the upper chest."),
+      ex("Incline DB Chest Press", 3, "10", "90s", "Control the stretch, press up and slightly together."),
+      ex("Seated Cable Row", 3, "12", "90s", "Reach long, row to the stomach, squeeze the shoulder blades."),
+      ex("Seated DB Shoulder Press", 2, "10", "90s", "Ribs down, press straight up, no leaning back."),
+    ]),
+    block("Main", [
+      ex("Cable Lateral Raise", 2, "15", "45s", "Lead with the elbows, stop at shoulder height."),
+      ex("Hammer Curl", 2, "12", "45s", "Elbows pinned, no swinging."),
+      ex("Rope Tricep Pushdown", 2, "12", "45s", "Lock the elbows to your sides, split the rope at the bottom."),
+    ], "superset"),
+    block("Finisher", [
+      ex("Cable Crunch", 2, "12", "45s", "Curl the ribs to the pelvis, hips still. Waist work, not hip flexors."),
+      bw("Dead Bug", 2, "8 / side", "45s", "Low back glued to the floor, move slow."),
+    ]),
+  ]);
+}
+function gluteQuad(day) {
+  return session("Glutes + Quads", day, [
+    warmGlute(),
+    block("Main", [
+      ex("Smith Machine Hip Thrust", 4, "10", "2 min", "Feet planted, chin tucked, squeeze the glutes hard at the top."),
+      ex("Leg Press", 3, "12", "90s", "Feet a little high on the plate, full foot, control the bottom."),
+      ex("Box Step-Up", 3, "8 / side", "60s", "Push through the top foot only, stand tall, lower slow."),
+      ex("Curtsy Lunge", 2, "10 / side", "60s", "Step back and across, hips square, knee tracks over toes."),
+    ]),
+    block("Main", [
+      ex("Leg Extension", 2, "15", "45s", "Pause at the top, lower slow."),
+      ex("Cable Abduction", 2, "12 / side", "45s", "Stand tall, move the leg out slow, hips still."),
+    ], "superset"),
+    block("Finisher", [bw("Wall Sit", 2, "40s", "60s", "Back flat on the wall, knees at 90 degrees, breathe.")]),
+  ]);
+}
+function backShoulderGlute(day) {
+  return session("Back, Shoulders + Glute Pump", day, [
+    warmUpper(),
+    block("Main", [
+      ex("Chest-Supported Row", 4, "10", "90s", "Reach long at the bottom, row to the lower ribs."),
+      bw("Assisted Pull-Up", 3, "8", "90s", "Full hang at the bottom, chest up. Less assistance as you get stronger."),
+      ex("Machine Chest Press", 2, "12", "90s", "Control the stretch, press without shrugging."),
+      ex("Kas Glute Bridge", 3, "10", "60s", "Short range, constant tension, squeeze hard, no resting at the bottom."),
+    ]),
+    block("Main", [
+      ex("DB Lateral Raises", 2, "15", "45s", "Lead with the elbows, slight bend, no shrugging."),
+      ex("Face Pull", 2, "15", "45s", "Pull to the forehead, elbows high, thumbs to ears."),
+      ex("Cable Kickback", 2, "12 / side", "45s", "Hips square, kick back and slightly out, no low back arch."),
+    ], "superset"),
+    block("Finisher", [cat("Pallof Press")]),
+  ]);
+}
+function femaleFullA(day) {
+  return session("Glute-Led Full Body A", day, [
+    warmGlute(),
+    block("Main", [
+      ex("Barbell Hip Thrust", 4, "8", "2 min", "Chin tucked, ribs down, squeeze the glutes hard at the top."),
+      ex("Goblet Squat", 3, "10", "90s", "Elbows inside the knees, chest tall, sit straight down."),
+      ex("Lat Pulldown", 3, "10", "90s", "Chest tall, pull the bar to the upper chest."),
+      ex("Incline DB Chest Press", 2, "10", "90s", "Control the stretch, press up and slightly together."),
+    ]),
+    block("Main", [
+      ex("Cable Kickback", 2, "12 / side", "45s", "Hips square, kick back and slightly out, no low back arch."),
+      ex("Cable Crunch", 2, "12", "45s", "Curl the ribs to the pelvis, hips still."),
+    ], "superset"),
+    block("Finisher", [bw("Frog Pump", 2, "20", "45s", "Soles together, knees wide, squeeze every rep at the top.")]),
+  ]);
+}
+function femaleFullB(day) {
+  return session("Glute-Led Full Body B", day, [
+    warmGlute(),
+    block("Main", [
+      ex("Romanian Deadlift", 4, "8", "2 min", "Hips back, soft knees, feel the hamstrings and glutes load."),
+      ex("Bulgarian Split Squat", 3, "8 / side", "60s", "Torso hinged slightly forward, push through the front heel."),
+      ex("Seated Cable Row", 3, "12", "90s", "Reach long, row to the stomach, squeeze the shoulder blades."),
+      ex("Seated DB Shoulder Press", 2, "10", "90s", "Ribs down, press straight up, no leaning back."),
+    ]),
+    block("Main", [
+      ex("Hip Abduction Machine", 2, "15", "45s", "Lean forward slightly, open slow, pause wide."),
+      ex("Hammer Curl", 2, "12", "45s", "Elbows pinned, no swinging."),
+    ], "superset"),
+    block("Finisher", [bw("Dead Bug", 2, "8 / side", "45s", "Low back glued to the floor, move slow.")]),
+  ]);
+}
+function femaleFullC(day) {
+  return session("Glute-Led Full Body C", day, [
+    warmGlute(),
+    block("Main", [
+      ex("B-Stance Hip Thrust", 3, "10 / side", "90s", "Most weight through the front heel, hips level, squeeze."),
+      ex("Leg Press", 3, "12", "90s", "Feet a little high on the plate, full foot, control the bottom."),
+      ex("Chest-Supported Row", 3, "10", "90s", "Reach long at the bottom, row to the lower ribs."),
+      ex("Cable Lateral Raise", 2, "15", "45s", "Lead with the elbows, stop at shoulder height."),
+    ]),
+    block("Main", [
+      ex("Lying Leg Curl", 2, "12", "45s", "Hips pinned to the pad, curl hard, slow return."),
+      ex("Rope Tricep Pushdown", 2, "12", "45s", "Lock the elbows to your sides, split the rope at the bottom."),
+    ], "superset"),
+    block("Finisher", [cat("Pallof Press")]),
+  ]);
+}
+// Female home: glute-led, chair and wall only.
+function homeFemaleA(day) {
+  return session("Home Glutes + Upper A", day, [
+    warmHome(),
+    block("Main", [
+      bw("Single-Leg Glute Bridge", 3, "12 / side", "45s", "Push through the heel, hips level, squeeze at the top."),
+      bw("Split Squat", 3, "10 / side", "60s", "Torso hinged slightly forward, push through the front heel."),
+      bw("Push-Up", 3, "8 to 15", "90s", "Straight line head to heels. Hands on a chair to make it easier."),
+      bw("Superman Hold", 2, "30s", "45s", "Lift chest and thighs, squeeze the back and glutes."),
+    ]),
+    block("Main", [
+      bw("Frog Pump", 2, "20", "45s", "Soles together, knees wide, squeeze every rep at the top."),
+      bw("Dead Bug", 2, "8 / side", "45s", "Low back glued to the floor, move slow."),
+    ], "superset"),
+    block("Finisher", [bw("Wall Sit", 2, "40s", "60s", "Back flat on the wall, knees at 90 degrees, breathe.")]),
+  ]);
+}
+function homeFemaleB(day) {
+  return session("Home Glutes + Upper B", day, [
+    warmHome(),
+    block("Main", [
+      bw("Step-Up", 3, "10 / side", "60s", "Use a sturdy chair, push through the top foot, stand tall."),
+      bw("Reverse Lunge", 3, "10 / side", "60s", "Step back long, hinge slightly, push through the front heel."),
+      bw("Pike Push-Up", 2, "8", "90s", "Hips high, head between the arms, press the floor away."),
+      bw("Prone Y Raise", 2, "10", "45s", "Thumbs up, lift the arms into a Y, neck relaxed."),
+    ]),
+    block("Main", [
+      bw("Glute Bridge", 2, "15", "45s", "Push through the heels, squeeze at the top."),
+      bw("Side Plank", 2, "30s / side", "45s", "Elbow under the shoulder, hips stacked and tall."),
+    ], "superset"),
+    block("Finisher", [bw("Mountain Climber", 1, "30s", "30s", "Hips level, drive the knees fast.")], "circuit", 3),
+  ]);
+}
+function homeFemaleC(day) {
+  return session("Home Glutes + Core C", day, [
+    warmHome(),
+    block("Main", [
+      bw("Bulgarian Split Squat", 3, "10 / side", "60s", "Rear foot on a sturdy chair, hinge slightly, front heel heavy."),
+      bw("Lateral Lunge", 2, "8 / side", "60s", "Sit into one hip, other leg straight, chest tall."),
+      bw("Bench Dips", 2, "12", "60s", "Hands on a sturdy chair behind you, elbows track back."),
+      bw("Prone T Raise", 2, "10", "45s", "Arms out to a T, squeeze the shoulder blades."),
+    ]),
+    block("Main", [
+      bw("Single-Leg Glute Bridge", 2, "12 / side", "45s", "Push through the heel, hips level, squeeze at the top."),
+      bw("Hollow Hold", 2, "30s", "45s", "Low back pressed down, ribs down, breathe behind the brace."),
+    ], "superset"),
+    block("Finisher", [bw("Bear Crawl", 1, "30s", "30s", "Knees just off the floor, hips level, opposite hand and foot.")], "circuit", 3),
+  ]);
+}
+// Functional 40+: bone loading, balance, carries, mobility, knee friendly.
+function functionalA(day) {
+  return session("Functional Full Body A", day, [
+    block("Warm-up", [
+      bw("90/90 Hip Rotation", 1, "6 / side", "30s", "Tall chest, rotate both knees side to side slow."),
+      bw("Single-Leg Balance Reach", 1, "6 / side", "30s", "Soft knee, reach long, hips level. Hold a wall if needed."),
+      bw("Glute Bridge", 1, "10", "30s", "Push through the heels, squeeze at the top."),
+    ]),
+    block("Main", [
+      ex("Trap Bar Deadlift", 3, "6", "2 min", "Push the floor away, stand tall. Heavy enough to build bone and muscle."),
+      ex("Goblet Squat", 3, "8", "90s", "Elbows inside the knees, chest tall, sit to a comfortable depth."),
+      ex("Chest-Supported Row", 3, "10", "90s", "Reach long at the bottom, row to the lower ribs."),
+      ex("Machine Chest Press", 2, "10", "90s", "Control the stretch, press without shrugging."),
+    ]),
+    block("Main", [
+      ex("Step-Up", 2, "8 / side", "60s", "Low step, push through the top foot, stand tall, lower slow."),
+      bw("Dead Bug", 2, "8 / side", "45s", "Low back glued to the floor, move slow."),
+    ], "superset"),
+    block("Finisher", [ex("Suitcase Carry", 2, "30 m / side", "60s", "One weight, ribs down, walk tall without leaning.")]),
+  ]);
+}
+function functionalB(day) {
+  return session("Functional Full Body B", day, [
+    block("Warm-up", [
+      bw("Open Book Rotation", 1, "6 / side", "30s", "Knees stacked, open the top arm wide, breathe out."),
+      bw("Front-to-Back Leg Swing", 1, "8 / side", "30s", "Hold a wall for balance, swing from the hip."),
+      bw("Cat-Cow", 1, "6", "30s", "Move slow, breathe out as you round."),
+    ]),
+    block("Main", [
+      ex("Barbell Hip Thrust", 3, "8", "2 min", "Chin tucked, ribs down, squeeze the glutes hard at the top."),
+      ex("Lat Pulldown", 3, "10", "90s", "Chest tall, pull the bar to the upper chest."),
+      ex("Leg Press", 3, "10", "90s", "Full foot on the plate, comfortable depth, control the bottom."),
+      ex("Landmine Press", 2, "8 / side", "60s", "Ribs down, press up and forward, shoulder friendly."),
+    ]),
+    block("Main", [
+      ex("Single-Leg Balance Reach", 2, "6 / side", "45s", "Soft knee, reach long, hips level. Hold a wall if needed."),
+      ex("Face Pull", 2, "15", "45s", "Pull to the forehead, elbows high, thumbs to ears."),
+    ], "superset"),
+    block("Finisher", [ex("Farmer Carry", 2, "40 m", "60s", "Tall, ribs down, crush the handles, walk slow.")]),
+  ]);
+}
+function functionalC(day) {
+  return session("Glutes, Core + Carry", day, [
+    block("Warm-up", [
+      bw("90/90 Hip Rotation", 1, "6 / side", "30s", "Tall chest, rotate both knees side to side slow."),
+      bw("Inchworm Walkout", 1, "5", "30s", "Walk out to a strong plank, walk back, stand tall."),
+      bw("Deep Squat Hold", 1, "30s", "30s", "Sit deep, chest tall, heels down if you can. Hold support if needed."),
+    ]),
+    block("Main", [
+      ex("Romanian Deadlift", 3, "8", "2 min", "Hips back, soft knees, feel the hamstrings and glutes load."),
+      ex("Seated Cable Row", 3, "12", "90s", "Reach long, row to the stomach, squeeze the shoulder blades."),
+      ex("Box Step-Up", 2, "8 / side", "60s", "Low box, push through the top foot, stand tall, lower slow."),
+      ex("Cable Abduction", 2, "12 / side", "45s", "Stand tall, move the leg out slow. Hip strength for balance."),
+    ]),
+    block("Main", [
+      cat("Pallof Press"),
+      ex("Standing Calf Raise", 2, "12", "45s", "Full stretch at the bottom, pause at the top. Ankle strength matters."),
+    ], "superset"),
+    block("Finisher", [ex("Suitcase Carry", 2, "30 m / side", "60s", "One weight, ribs down, walk tall without leaning.")]),
+  ]);
+}
+
+
+// ---------- Sex / age / goal adjustments ----------
+export function genderOf(answers = {}) {
+  const g = answerText(answers, ["gender", "sex"]);
+  if (/female|woman|women/.test(g)) return "female";
+  if (/male|man|men/.test(g)) return "male";
+  return "";
+}
+export function ageBandOf(answers = {}) {
+  const raw = answers?.ageBand ?? answers?.age ?? answers?.ageGroup;
+  if (typeof raw === "number") return raw >= 50 ? "50+" : raw >= 40 ? "40-49" : raw >= 30 ? "30-39" : "18-29";
+  const t = String(raw || "").trim();
+  if (/50/.test(t)) return "50+";
+  if (/40/.test(t)) return "40-49";
+  if (/30/.test(t)) return "30-39";
+  if (/18|20/.test(t)) return "18-29";
+  return "";
+}
+function is40Plus(answers) { const a = ageBandOf(answers); return a === "40-49" || a === "50+"; }
+const JUMPING = /jump|bound|hop and stick|plyometric|burpee|pogo/i;
+function lowImpactSwap(name) {
+  if (/trap bar jump|countermovement|tuck|split jump/i.test(name)) return ex("Box Step-Up", 3, "6 / side", "90s", "Low box, drive up fast, stand tall, lower slow. Power without landing.");
+  if (/bound|hop/i.test(name)) return ex("Single-Leg Balance Reach", 2, "6 / side", "60s", "Soft knee, reach long, hips level. Balance before impact.");
+  if (/plyometric/i.test(name)) return bw("Push-Up", 3, "8", "90s", "Fast on the way up, hands stay down, straight line head to heels.");
+  if (/burpee/i.test(name)) return bw("Mountain Climber", 2, "30s", "60s", "Hips level, drive the knees, no jumping.");
+  if (/pogo/i.test(name)) return ex("Standing Calf Raise", 2, "12", "60s", "Full stretch at the bottom, pause at the top.");
+  return null;
+}
+// Age and goal shape the same template differently: 40+ swaps jumping
+// for low-impact power and adds balance/mobility, fat loss adds engine
+// work, strength drops main-lift reps. No answers = template as designed.
+function adjustWorkouts(workouts, answers = {}) {
+  if (!answers || !Object.keys(answers).length) return workouts;
+  const goal = answerText(answers, ["goal", "mainGoal", "focus"]);
+  const older = is40Plus(answers);
+  for (const w of workouts) {
+    for (const b of w.blocks || []) {
+      if (older) {
+        b.exercises = b.exercises.map((e) => (JUMPING.test(e.name) ? (lowImpactSwap(e.name) || e) : e));
+      }
+      if (/stronger|strength/.test(goal) && b.name === "Main" && b.exercises[0]) {
+        const first = b.exercises[0];
+        first.sets = first.sets.map((set) => ({ ...set, targetReps: "5" }));
+        if (first.sets.length < 4) first.sets.push({ id: uid(), targetReps: "5", targetLoad: "", targetRpe: "" });
+      }
+    }
+    if (older && !w.blocks.some((b) => b.exercises.some((e) => /Balance Reach/.test(e.name)))) {
+      const finisher = w.blocks[w.blocks.length - 1];
+      finisher?.exercises.push(ex("Single-Leg Balance Reach", 1, "6 / side", "45s", "Soft knee, reach long, hips level. Hold a wall if needed."));
+    }
+    if (/lose fat|fat loss/.test(goal)) {
+      const finisher = w.blocks[w.blocks.length - 1];
+      const home = wantsHome(answers);
+      finisher?.exercises.push(home
+        ? bw("Mountain Climber", 1, "30s", "30s", "Hips level, drive the knees fast.")
+        : cat("Assault Bike Intervals"));
+    }
+  }
+  return workouts;
+}
+
 // ---------- Templates ----------
 function templateWorkouts(templateId, workouts) {
   return workouts.map((w) => ({ ...w, origin: "template", sourceTemplateId: templateId }));
@@ -496,8 +794,8 @@ export const SELF_GUIDED_TEMPLATES = [
     duration: "45 to 60 minutes",
     goal: "Muscle and strength",
     description: "Three full body sessions a week. Every muscle trained every session, with rest days between, so it fits a busy week and still progresses.",
-    category: "gym",
-    build: (_answers) => templateWorkouts("full-body-3", [fullBodyA(1), fullBodyB(3), fullBodyC(5)]),
+    category: "gym", sex: "male",
+    build: (answers) => adjustWorkouts(templateWorkouts("full-body-3", [fullBodyA(1), fullBodyB(3), fullBodyC(5)]), answers),
   },
   {
     id: "upper-lower-4",
@@ -508,8 +806,8 @@ export const SELF_GUIDED_TEMPLATES = [
     duration: "60 minutes",
     goal: "Muscle and strength",
     description: "Upper and lower body twice a week. More volume per muscle than full body, with a rest day in the middle of the week.",
-    category: "gym",
-    build: (_answers) => templateWorkouts("upper-lower-4", [upperA(1), lowerA(2), upperB(4), lowerB(5)]),
+    category: "gym", sex: "male",
+    build: (answers) => adjustWorkouts(templateWorkouts("upper-lower-4", [upperA(1), lowerA(2), upperB(4), lowerB(5)]), answers),
   },
   {
     id: "ppl-upper-lower-5",
@@ -520,8 +818,8 @@ export const SELF_GUIDED_TEMPLATES = [
     duration: "60 to 75 minutes",
     goal: "Muscle",
     description: "Push, pull and legs, then an upper and a lower day. Five sessions for lifters who want more volume and can recover from it.",
-    category: "gym",
-    build: (_answers) => templateWorkouts("ppl-upper-lower-5", [pushA(1), pullA(2), legsA(3), upperB(5), lowerB(6)]),
+    category: "gym", sex: "male",
+    build: (answers) => adjustWorkouts(templateWorkouts("ppl-upper-lower-5", [pushA(1), pullA(2), legsA(3), upperB(5), lowerB(6)]), answers),
   },
   {
     id: "ppl-6",
@@ -532,8 +830,8 @@ export const SELF_GUIDED_TEMPLATES = [
     duration: "60 to 75 minutes",
     goal: "Muscle",
     description: "Push, pull and legs twice a week with one rest day. The highest volume option, for lifters who train most days.",
-    category: "gym",
-    build: (_answers) => templateWorkouts("ppl-6", [pushA(1), pullA(2), legsA(3), pushB(4), pullB(5), legsB(6)]),
+    category: "gym", sex: "male",
+    build: (answers) => adjustWorkouts(templateWorkouts("ppl-6", [pushA(1), pullA(2), legsA(3), pushB(4), pullB(5), legsB(6)]), answers),
   },
   {
     id: "home-zero-equipment",
@@ -544,8 +842,8 @@ export const SELF_GUIDED_TEMPLATES = [
     duration: "30 to 45 minutes",
     goal: "General fitness",
     description: "Three full body sessions at home using only your bodyweight, a sturdy chair and a wall. No kit to buy, no gym to get to.",
-    category: "home",
-    build: (_answers) => templateWorkouts("home-zero-equipment", [homeA(1), homeB(3), homeC(5)]),
+    category: "home", sex: "male",
+    build: (answers) => adjustWorkouts(templateWorkouts("home-zero-equipment", [homeA(1), homeB(3), homeC(5)]), answers),
   },
   {
     id: "athletic-performance",
@@ -556,8 +854,56 @@ export const SELF_GUIDED_TEMPLATES = [
     duration: "60 to 75 minutes",
     goal: "Athletic performance",
     description: "Forge Method training. Prepare, primer, power, heavy strength, an athletic circuit and a finisher, so you jump, rotate and move like an athlete.",
-    category: "athletic",
-    build: (_answers) => templateWorkouts("athletic-performance", [lowerAthletic(1), upperAthletic(2), fullAthletic(4), athleticB(5)]),
+    category: "athletic", sex: "all",
+    build: (answers) => adjustWorkouts(templateWorkouts("athletic-performance", [lowerAthletic(1), upperAthletic(2), fullAthletic(4), athleticB(5)]), answers),
+  },
+  {
+    id: "female-glute-full-body-3",
+    name: "3-Day Glute + Full Body",
+    days: 3, level: "All levels", equipment: "Full gym", duration: "45 to 60 minutes",
+    goal: "Glute growth and shape", category: "gym", sex: "female",
+    description: "Three glute-led full body sessions. Hip thrusts, hinges and kickbacks for glute growth, upper body kept strong and toned, waist work built in.",
+    build: (answers) => adjustWorkouts(templateWorkouts("female-glute-full-body-3", [femaleFullA(1), femaleFullB(3), femaleFullC(5)]), answers),
+  },
+  {
+    id: "female-glute-upper-4",
+    name: "4-Day Glute + Upper",
+    days: 4, level: "Beginner to intermediate", equipment: "Full gym", duration: "60 minutes",
+    goal: "Glute growth and shape", category: "gym", sex: "female",
+    description: "Glutes and hamstrings, upper and core, glutes and quads, then back and shoulders with a glute pump. Built to build the glutes and keep the waist snatched.",
+    build: (answers) => adjustWorkouts(templateWorkouts("female-glute-upper-4", [gluteHam(1), upperCore(2), gluteQuad(4), backShoulderGlute(5)]), answers),
+  },
+  {
+    id: "female-glute-5",
+    name: "5-Day Glute, Upper + Lower",
+    days: 5, level: "Intermediate to advanced", equipment: "Full gym", duration: "60 to 75 minutes",
+    goal: "Glute growth and shape", category: "gym", sex: "female",
+    description: "Five sessions with glutes trained three times a week, upper body twice. For maximum glute volume and can recover from it.",
+    build: (answers) => adjustWorkouts(templateWorkouts("female-glute-5", [gluteHam(1), upperCore(2), gluteQuad(3), backShoulderGlute(5), femaleFullC(6)]), answers),
+  },
+  {
+    id: "female-glute-6",
+    name: "6-Day Glute + Upper / Lower",
+    days: 6, level: "Intermediate to advanced", equipment: "Full gym", duration: "60 to 75 minutes",
+    goal: "Glute growth and shape", category: "gym", sex: "female",
+    description: "Six sessions, glutes and lower body three times, upper body three times, one rest day. The highest volume option.",
+    build: (answers) => adjustWorkouts(templateWorkouts("female-glute-6", [gluteHam(1), upperCore(2), gluteQuad(3), backShoulderGlute(4), femaleFullA(5), femaleFullB(6)]), answers),
+  },
+  {
+    id: "female-home-zero-equipment",
+    name: "Home Zero Equipment",
+    days: 3, level: "All levels", equipment: "No equipment", duration: "30 to 45 minutes",
+    goal: "Glute growth and shape", category: "home", sex: "female",
+    description: "Three glute-led sessions at home with only your bodyweight, a sturdy chair and a wall. Glute bridges, split squats, step-ups and core.",
+    build: (answers) => adjustWorkouts(templateWorkouts("female-home-zero-equipment", [homeFemaleA(1), homeFemaleB(3), homeFemaleC(5)]), answers),
+  },
+  {
+    id: "female-functional-strength",
+    name: "3-Day Functional Strength",
+    days: 3, level: "All levels", equipment: "Full gym", duration: "45 to 60 minutes",
+    goal: "Functional strength", category: "functional", sex: "female",
+    description: "Strength for life after 40. Heavy enough to protect muscle and bone, balance and carries every week, mobility built in, knee friendly with no jumping.",
+    build: (answers) => adjustWorkouts(templateWorkouts("female-functional-strength", [functionalA(1), functionalB(3), functionalC(5)]), answers),
   },
 ];
 
@@ -599,9 +945,19 @@ function wantsAthletic(answers) {
 }
 
 export function recommendTemplate(answers = {}) {
-  if (wantsHome(answers)) return templateById("home-zero-equipment");
+  const female = genderOf(answers) === "female";
+  if (wantsHome(answers)) return templateById(female ? "female-home-zero-equipment" : "home-zero-equipment");
   if (wantsAthletic(answers)) return templateById("athletic-performance");
+  // Women 40+ get functional strength first: bone, balance, mobility,
+  // knee friendly. Days and goal still shape it in build().
+  if (female && is40Plus(answers)) return templateById("female-functional-strength");
   const days = answerDays(answers);
+  if (female) {
+    if (days === 4) return templateById("female-glute-upper-4");
+    if (days === 5) return templateById("female-glute-5");
+    if (days === 6) return templateById("female-glute-6");
+    return templateById("female-glute-full-body-3");
+  }
   if (days === 4) return templateById("upper-lower-4");
   if (days === 5) return templateById("ppl-upper-lower-5");
   if (days === 6) return templateById("ppl-6");
@@ -618,6 +974,22 @@ export function whyTemplateFits(template, answers = {}) {
   if (t.category === "athletic" && wantsAthletic(answers)) {
     reasons.push("Built on the Forge Method, with power, rotation, resilience and engine work alongside heavy lifting.");
   }
+  const gender = genderOf(answers);
+  const age = ageBandOf(answers);
+  if (t.sex === "female" && gender === "female" && t.category === "gym") {
+    reasons.push(age === "18-29"
+      ? "Glute growth and a snatched waist, with upper body toned and strong."
+      : "Glutes and lower body lead, upper body kept strong, waist work built in.");
+  }
+  if (t.category === "functional") {
+    reasons.push("Built for 40+: muscle and bone protection, balance and carries, mobility every session, no jumping.");
+  }
+  if (gender === "male" && is40Plus(answers)) {
+    reasons.push("Joint friendly at 40+: jumping swapped for low-impact power, balance and mobility added.");
+  }
+  if (/lose fat|fat loss/.test(answerText(answers, ["goal", "mainGoal", "focus"]))) {
+    reasons.push("Fat loss finishers added, so conditioning supports the goal without eating recovery.");
+  }
   const days = answerDays(answers);
   if (days === t.days) {
     reasons.push(`${t.days} training days a week, matching the days you picked.`);
@@ -628,7 +1000,7 @@ export function whyTemplateFits(template, answers = {}) {
   reasons.push(`Sessions run about ${t.duration}.`);
   reasons.push("Eight weeks with a deload in week 4, so progress is planned and recovery is built in.");
   reasons.push("Your coach can still see and adjust everything.");
-  return [...new Set(reasons)].slice(0, 5);
+  return [...new Set(reasons)].slice(0, 6);
 }
 
 // ---------- Programs ----------

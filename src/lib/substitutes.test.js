@@ -18,7 +18,9 @@ describe("substitutes", () => {
   });
   it("coach can search everything and type anything", () => {
     const r = swapOptions({ originalName: "BACK SQUAT", library: lib, isCoach: true, query: "pull" });
-    expect(r.options).toEqual(["LAT PULLDOWN"]);
-    expect(swapOptions({ originalName: "BACK SQUAT", library: lib, isCoach: true, query: "hack squat" }).allowTyped).toBe(true);
+    // Coach search covers Denis saved rows plus the full catalogue.
+    expect(r.options).toContain("Cable Pull-Through");
+    expect(r.total).toBe(12);
+    expect(swapOptions({ originalName: "BACK SQUAT", library: lib, isCoach: true, query: "my made up move" }).allowTyped).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import {
 } from "./forgeMethod.js";
 
 describe("athletic catalogue", () => {
-  it("has the must-have exercises, tagged, no invented video links", () => {
+  it("has the must-have exercises, tagged, each with a verified demo video", () => {
     const names = ATHLETIC_CATALOGUE.map((c) => c.name);
     for (const n of ["Trap Bar Jump", "Box Jump", "Countermovement Jump", "Medicine Ball Rotational Throw",
       "Medicine Ball Slam", "Kettlebell Swing", "Reactive Drop-Catch Dumbbell Row", "Pogo Hops",
@@ -25,7 +25,7 @@ describe("athletic catalogue", () => {
       expect(c.muscleGroup).toBeTruthy();
       expect(c.equipment).toBeTruthy();
       expect(c.level).toBeTruthy();
-      expect(c.videoUrl).toBe("");
+      expect(c.videoUrl).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{6,}$/);
     }
   });
 });
