@@ -19,6 +19,7 @@ import { LoginScreen } from "./features/auth/LoginScreen.jsx";
 import { WelcomeIntro } from "./features/auth/WelcomeIntro.jsx";
 import { NotFound } from "./components/NotFound.jsx";
 import { applyPageMeta } from "./lib/pageMeta.js";
+import { CLIENT_TABS, COACH_TABS, COACH_CLIENT_TABS, crossRoleRedirect } from "./lib/roleRoute.js";
 import { Skeleton } from "./components/ui/Skeleton.jsx";
 const CoachDashboard = lazy(() => import("./features/coach/CoachDashboard.jsx").then(m => ({ default: m.CoachDashboard })));
 const ClientView = lazy(() => import("./features/client-shell/ClientView.jsx").then(m => ({ default: m.ClientView })));
@@ -38,8 +39,21 @@ export default function App() {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [accountNotActive, setAccountNotActive] = useState(false);
   const [bootError, setBootError] = useState(false);
+  const [coachClientsLoaded, setCoachClientsLoaded] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   useEffect(() => { applyPageMeta(location.pathname); }, [location.pathname]);
+  // Login renders on whatever URL the phone was left on. A valid coach at
+  // "/" or a valid client at "/coach/..." must land home, not on the 404
+  // (PR #170 turned the old catch-all redirect into a real 404). Known
+  // cross-role routes redirect; unknown URLs keep the 404. See roleRoute.js.
+  useEffect(() => {
+    if (!session || loading) return;
+    const role = clientPortal ? "client" : isCoachConfirmed ? "coach" : null;
+    if (!role) return;
+    const target = crossRoleRedirect(role, location.pathname);
+    if (target) navigate(target, { replace: true });
+  }, [session, loading, clientPortal, isCoachConfirmed, location.pathname, navigate]);
   const sync = useSyncStatus();
   const syncStatus = sync.offline ? "offline" : sync.syncing || sync.pending ? "syncing" : "online";
   const recoveryModeRef = useRef(false);
@@ -100,6 +114,7 @@ export default function App() {
   }, []);
   async function boot(user) {
     userRef.current = user;
+    setAccountNotActive(false);
     const cached = await readForgeCache(user.id);
     if (cached) {
       setTrainer(cached.trainer || null);
@@ -112,6 +127,7 @@ export default function App() {
       // unconfirmed until the fresh loadRole() call below settles it -
       // never assume coach just because clientPortal happens to be empty.
       setIsCoachConfirmed(!!cached.trainer && !cached.clientPortal);
+      if (cached.trainer && !cached.clientPortal) setCoachClientsLoaded(true);
       setLoading(false);
     } else {
       setLoading(true);
@@ -193,6 +209,7 @@ export default function App() {
     if (!isKnownCoach) {
       // Not an existing trainer, not the bootstrap coach email, and no client profile found (deleted, or never existed) - never fall through to the coach dashboard.
       await supabase.auth.signOut();
+      userRef.current = null;
       setSession(null); setTrainer(null); setClients([]); setClientPortal(null);
       setIsCoachConfirmed(false);
       setAccountNotActive(true);
@@ -231,6 +248,7 @@ export default function App() {
     // other updates still come through and local work is never reverted.
     const mapped = (clientRows || []).map((r, i) => mapClient(withPendingRow(r), withPendingSections(r.id, dataRows), i));
     setClients(mapped);
+    setCoachClientsLoaded(true);
     saveForgeCache(user.id, { trainer: trainerRow || { id: user.id, name: user.email?.split("@")[0], email: user.email }, clients: mapped, clientPortal: null });
   }
   function updateClient(updated) {
@@ -264,8 +282,8 @@ export default function App() {
       <Routes>
         <Route path="/coach" element={<CoachDashboardRoute user={session.user} trainer={trainer} setTrainer={setTrainer} clients={clients} setClients={setClients} refresh={() => loadCoach(session.user)} syncStatus={syncStatus} />} />
         <Route path="/coach/:tab" element={<CoachDashboardRoute user={session.user} trainer={trainer} setTrainer={setTrainer} clients={clients} setClients={setClients} refresh={() => loadCoach(session.user)} syncStatus={syncStatus} />} />
-        <Route path="/coach/clients/:clientId" element={<CoachClientRoute clients={clients} updateClient={updateClient} refresh={() => loadCoach(session.user)} />} />
-        <Route path="/coach/clients/:clientId/:tab" element={<CoachClientRoute clients={clients} updateClient={updateClient} refresh={() => loadCoach(session.user)} />} />
+        <Route path="/coach/clients/:clientId" element={<CoachClientRoute clients={clients} clientsLoaded={coachClientsLoaded} updateClient={updateClient} refresh={() => loadCoach(session.user)} />} />
+        <Route path="/coach/clients/:clientId/:tab" element={<CoachClientRoute clients={clients} clientsLoaded={coachClientsLoaded} updateClient={updateClient} refresh={() => loadCoach(session.user)} />} />
         <Route path="*" element={<NotFound home="/coach" label="Back to coach home" />} />
       </Routes>
     ) : bootError ? (
@@ -284,9 +302,6 @@ export default function App() {
   </>;
 }
 
-const CLIENT_TABS = new Set(["home","profile","program","nutrition","progress","progress_hub","notifications","photos","schedule","packages","sessions","challenge","checkins","learn","intake","payments","invite","messages","ai_coach","train_hub","me_hub"]);
-const COACH_TABS = new Set(["home","clients","tools","alerts","settings","templates","exercise_library","calendar","analytics","trials","challenges","buddypairs","content","packages","finances","forms","broadcast","automations","foods","nutrition_dashboard","whatsapp","payments","trials"]);
-const COACH_CLIENT_TABS = new Set([...CLIENT_TABS, "notes"]);
 // Thin route adapters: they translate URL params <-> the tab/screen props
 // that ClientView and CoachDashboard already accepted before routing
 // existed (see the "optionally controlled" comments on those components),
@@ -305,12 +320,14 @@ function CoachDashboardRoute(props) {
   return <Suspense fallback={<Skeleton />}><CoachDashboard {...props} tab={tab || "home"} setTab={(t) => navigate(t === "home" ? "/coach" : `/coach/${t}`)}
     selectClient={(c) => navigate(`/coach/clients/${c.id}`, { state: { from: tab === "home" ? "/coach" : `/coach/${tab}` } })} /></Suspense>;
 }
-function CoachClientRoute({ clients, updateClient, refresh }) {
+function CoachClientRoute({ clients, clientsLoaded, updateClient, refresh }) {
   const { clientId, tab } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const client = clients.find((c) => c.id === clientId);
   if (tab && !COACH_CLIENT_TABS.has(tab)) return <NotFound home="/coach/clients" label="Back to clients" />;
+  // Clients may still be loading on a deep-link refresh: skeleton, not 404.
+  if (!client && !clientsLoaded) return <Skeleton />;
   if (!client) return <NotFound home="/coach/clients" label="Back to clients" />;
   return <Suspense fallback={<Skeleton />}><ClientView client={client} updateClient={updateClient} isCoach refresh={refresh}
     back={() => navigate(location.state?.from || "/coach/clients")}
