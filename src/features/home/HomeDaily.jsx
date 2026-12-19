@@ -160,7 +160,7 @@ export function HomeDaily({ client, updateClient, goTo, openLog, onOpenNotificat
         <Tile title="Sleep" value={sleep ? fmt(sleep, 1) : "—"} unit="hr" label="Sleep" ring={{ pct: sleep / goals.sleep, color: "var(--violet)" }} onClick={canLog ? () => openLog("sleep") : undefined} foot={`Goal ${goals.sleep} hr`} />
       </div>
 
-      <button onClick={canLog ? () => openLog("measure") : undefined} aria-label="VO2 max" style={{ ...card, padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", color: BRAND.text, fontFamily: "inherit", textAlign: "left", cursor: canLog ? "pointer" : "default", width: "100%" }}>
+      <button type="button" disabled={!canLog} onClick={canLog ? () => openLog("measure") : undefined} aria-label="VO2 max" style={{ ...card, padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", color: BRAND.text, fontFamily: "inherit", textAlign: "left", cursor: canLog ? "pointer" : "default", width: "100%" }}>
         <div><div style={h4}>VO₂ Max</div><div style={sub}>{vo2?.date ? `From your watch · ${shortDate(vo2.date, todayISO)}` : "From your watch / Apple Health"}</div></div>
         <div style={{ textAlign: "right" }}><div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 700 }}>{vo2 ? fmt(vo2.value, 1) : "—"}</div><div style={{ ...sub, marginTop: 0 }}>{vo2 ? "ml/kg/min" : canLog ? "Tap to add" : ""}</div></div>
       </button>

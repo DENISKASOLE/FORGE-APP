@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
@@ -8,12 +9,12 @@ import { SectionLabel } from "../../components/ui/SectionLabel.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
-import { useIsMobile } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { loadFoodLibrary, saveFoodLibrary, loadPlanTemplates, loadMealPresets } from "../../lib/nutritionPlan.js";
 import { FOOD_CATEGORIES, FOOD_UNITS } from "./nutritionV2Model.js";
 import { macroSanityCheck } from "./nutritionV2Math.js";
 import { seedFoods } from "./seedData.js";
+import { EmptyState } from "../../components/ui/DesignSystem.jsx";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 
 const CATEGORY_LABELS = { protein: "Protein", carb: "Carb", fat: "Fat", veg: "Veg", fruit: "Fruit", dairy: "Dairy", drink: "Drink", snack: "Snack", other: "Other" };
@@ -91,7 +92,7 @@ export function FoodFormModal({ initial, onClose, onSave, onArchiveToggle, onDel
           </div>
           {showSanityWarning && (
             <div style={{ background: BRAND.yellowBg, border: `1px solid ${BRAND.yellow}`, borderRadius: 10, padding: 10, color: BRAND.yellow, fontSize: 12, lineHeight: 1.5 }}>
-              Kcal doesn't quite match 4P + 4C + 9F (~{sanity.expectedKcal} kcal expected from those macros) — worth double-checking, but you can still save.
+              Kcal doesn't quite match 4P + 4C + 9F (~{sanity.expectedKcal} kcal expected from those macros), worth double-checking, but you can still save.
             </div>
           )}
           <SectionLabel color={BRAND.muted} style={{ marginTop: 4 }}>Other servings clients can log by (optional)</SectionLabel>
@@ -132,9 +133,10 @@ export function FoodFormModal({ initial, onClose, onSave, onArchiveToggle, onDel
 // plan is a disclosed, accepted gap; archive (the default action) is
 // unaffected.
 export function FoodsLibraryScreen({ trainerId, onBack }) {
-  const isMobile = useIsMobile(520);
-  const [foods, setFoods] = useState([]);
+    const [foods, setFoods] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [showArchived, setShowArchived] = useState(false);
@@ -144,6 +146,7 @@ export function FoodsLibraryScreen({ trainerId, onBack }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      try {
       const [library, templates, presets] = await Promise.all([
         loadFoodLibrary(trainerId), loadPlanTemplates(trainerId), loadMealPresets(trainerId),
       ]);
@@ -162,9 +165,10 @@ export function FoodsLibraryScreen({ trainerId, onBack }) {
         (items || []).forEach((it) => used.add(it.food?.foodId));
       });
       if (!cancelled) { setUsedFoodIds(used); setLoading(false); }
+      } catch { if (!cancelled) { setLoadError(true); setLoading(false); } }
     })();
     return () => { cancelled = true; };
-  }, [trainerId]);
+  }, [trainerId, reloadKey]);
 
   async function persist(next) {
     setFoods(next);
@@ -214,7 +218,9 @@ export function FoodsLibraryScreen({ trainerId, onBack }) {
       </label>
 
       {loading ? (
-        <Card><div style={{ color: BRAND.muted }}>Loading your food library…</div></Card>
+        <Skeleton />
+      ) : loadError ? (
+        <EmptyState title="Food library could not load" sub="Nothing was changed. Check your connection and try again." action={<Button onClick={() => { setLoadError(false); setLoading(true); setReloadKey(k => k + 1); }}>Try again</Button>} />
       ) : visible.length === 0 ? (
         <Card>
           <div style={{ color: BRAND.muted, marginBottom: 10 }}>{search.trim() ? `No foods match "${search.trim()}".` : "No foods here yet."}</div>

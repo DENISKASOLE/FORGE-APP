@@ -11,11 +11,11 @@ export function useWhatsAppState(trainerId) {
     let active = true;
     if (!trainerId) return undefined;
     supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "whatsapp").maybeSingle()
-      .then(({ data }) => { if (active) setState({ settings: data?.data?.settings || {}, done: data?.data?.done || {} }); })
-      .catch(() => { if (active) setState({ settings: {}, done: {} }); });
+      .then(({ data, error }) => { if (!active) return; if (error) setState({ settings: {}, done: {}, loadError: true }); else setState({ settings: data?.data?.settings || {}, done: data?.data?.done || {} }); })
+      .catch(() => { if (active) setState({ settings: {}, done: {}, loadError: true }); });
     return () => { active = false; };
   }, [trainerId]);
-  function save(next) {
+  function save(next) { if (state?.loadError) return; // never overwrite server settings after a failed load
     const clean = { settings: next.settings, done: pruneDone(next.done) };
     setState(clean);
     upsertTrainerData(trainerId, "whatsapp", clean).catch(() => {});

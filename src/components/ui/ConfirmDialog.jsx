@@ -27,6 +27,11 @@ export function ConfirmHost() {
   const [pending, setPending] = useState(null);
   const [text, setText] = useState("");
   useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape" && pending) choose(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [pending]);
+  useEffect(() => {
     listener = (p) => { setPending(p); setText(p.mode === "prompt" ? (p.defaultValue || "") : ""); };
     return () => { listener = null; };
   }, []);
@@ -39,8 +44,8 @@ export function ConfirmHost() {
   const { message, opts } = pending;
   return (
     <div style={modalBackdrop()} onClick={() => choose(false)}>
-      <div onClick={(e) => e.stopPropagation()} className="glass fx-modal" style={{ width: "100%", maxWidth: 380, padding: 22, background: "var(--sheet)" }}>
-        {opts.title && <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 8 }}>{opts.title}</div>}
+      <div role="alertdialog" aria-modal="true" aria-label={opts.title || message} onClick={(e) => e.stopPropagation()} className="glass fx-modal" style={{ width: "100%", maxWidth: 380, padding: 22, background: "var(--sheet)" }}>
+        {opts.title && <h2 style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 8 }}>{opts.title}</h2>}
         <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13.5, fontWeight: 500, lineHeight: 1.55 }}>{message}</div>
         {isPrompt && <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") choose(true); }} style={{ ...inputStyle(), marginTop: 12 }} />}
         <div style={{ display: "flex", gap: 8, marginTop: 20 }}>

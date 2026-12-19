@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
-import { BucketBars, HeroCard, InsightCard, KpiRow, ListRow, PaceChart, ProgressBar as DSProgressBar, SectionCard, SegmentedControl } from "../../components/ui/DesignSystem.jsx";
+import { BucketBars, HeroCard, InsightCard, KpiRow, ListRow, PaceChart, ProgressBar as DSProgressBar, SectionCard, SegmentedControl, EmptyState } from "../../components/ui/DesignSystem.jsx";
 import { Sheet } from "../../components/ui/Sheet.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
@@ -21,6 +21,8 @@ import {
   updatePersonalPlan, updatePersonalSettings, validatePersonalPlan, validateSplit,
 } from "../../lib/finance.js";
 import { loadFinances, saveFinances } from "../../lib/financeStore.js";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
+import { humanError } from "../../lib/humanError.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 const TABS = [
@@ -122,7 +124,7 @@ function SplitSheet({ settings, onClose, onSave }) {
       <div style={{ display: "grid", gap: 12 }}>
         <div style={mutedStyle}>
           Every new client payment divides itself by these percentages. Changing them only affects
-          future payments — money already logged keeps the split it arrived with.
+          future payments, money already logged keeps the split it arrived with.
         </div>
         <SplitBar split={numeric} />
         <Button variant="dark" style={{ width: "100%" }}
@@ -130,7 +132,7 @@ function SplitSheet({ settings, onClose, onSave }) {
           Use Profit First starting split · 5 / 50 / 20 / 15 / 10
         </Button>
         <div style={{ ...mutedStyle, fontSize: 12 }}>
-          Profit First (Michalowicz) starting point — profit first, then owner pay, tax, operating,
+          Profit First (Michalowicz) starting point, profit first, then owner pay, tax, operating,
           slow-month buffer. Editable; saving applies to future payments only.
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -140,7 +142,7 @@ function SplitSheet({ settings, onClose, onSave }) {
           ))}
         </div>
         <div style={{ ...mutedStyle, color: valid ? BRAND.green : BRAND.yellow }}>
-          Total: {total}%{valid ? " — good." : " — must add up to 100%."}
+          Total: {total}%{valid ? ", good." : ", must add up to 100%."}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <Field label="Tax & licence target (AED)" type="number" value={targets.taxReserve}
@@ -393,7 +395,7 @@ function PlanSheet({ personal, month, onClose, onSave }) {
     <Sheet title="Conscious Spending Plan" onClose={onClose}>
       <div style={{ display: "grid", gap: 14 }}>
         <div style={mutedStyle}>
-          Ramit Sethi's four buckets of your owner pay. Saving applies from {monthLabel(month)} onwards —
+          Ramit Sethi's four buckets of your owner pay. Saving applies from {monthLabel(month)} onwards,
           earlier months keep the plan they had.
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -403,10 +405,10 @@ function PlanSheet({ personal, month, onClose, onSave }) {
           ))}
         </div>
         <div style={{ ...mutedStyle, color: valid ? BRAND.green : BRAND.yellow }}>
-          Total: {total}%{valid ? " — good." : " — must add up to 100%."}
+          Total: {total}%{valid ? ", good." : ", must add up to 100%."}
         </div>
         {warnings.map((w) => (
-          <div key={w.key} style={{ ...mutedStyle, color: BRAND.yellow, fontSize: 12 }}>{w.message} Your call — it still saves.</div>
+          <div key={w.key} style={{ ...mutedStyle, color: BRAND.yellow, fontSize: 12 }}>{w.message} Your call, it still saves.</div>
         ))}
         <div>
           <div style={{ ...labelStyle, marginBottom: 8 }}>Fixed costs each month (AED)</div>
@@ -444,7 +446,7 @@ function PlanSheet({ personal, month, onClose, onSave }) {
             + Add vault
           </Button>
         </div>
-        <Field label="Worry-Free Number (AED) — under this, don't think twice" type="number"
+        <Field label="Worry-Free Number (AED), under this, don't think twice" type="number"
           value={worryFree} onChange={setWorryFree} />
         <Button onClick={submit} disabled={saving || !valid} style={{ width: "100%" }}>
           {saving ? "Saving..." : "Save plan"}
@@ -652,7 +654,7 @@ function PriceSimulatorCard({ avgPerSession, sessionsPerMonth, businessBurn }) {
         </div>
       ) : (
         <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
-          Enter a session price and monthly volume — your recent session average fills in automatically once sessions are logged.
+          Enter a session price and monthly volume, your recent session average fills in automatically once sessions are logged.
         </div>
       )}
     </SectionCard>
@@ -664,7 +666,7 @@ function ReconciliationCard({ items, total, onRecord, recordingKey }) {
   return (
     <SectionCard title="Unrecorded payments" pill={formatAED(total)}>
       <div style={{ ...mutedStyle, marginTop: 8 }}>
-        Marked paid in the app but missing from your ledger — for example PayPal checkout,
+        Marked paid in the app but missing from your ledger, for example PayPal checkout,
         which runs in the client's session and can't write your private finances. One tap records each.
       </div>
       {items.map((item) => (
@@ -698,6 +700,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
   const [state, setState] = useState(() => normalizeFinanceState(null));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [showLog, setShowLog] = useState(false);
   const [logPreset, setLogPreset] = useState({ type: "income", scope: "business", category: null });
   const [showSplit, setShowSplit] = useState(false);
@@ -712,10 +715,10 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     let active = true;
     loadFinances(user.id)
       .then((loaded) => { if (active) { setState(loaded); setLoadError(""); } })
-      .catch((e) => { if (active) setLoadError(e?.message || "Could not load finances."); })
+      .catch((e) => { if (active) setLoadError(humanError(e, "Could not load finances.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [user.id]);
+  }, [user.id, reloadKey]);
 
   const hiddenClientIds = useMemo(() => {
     if (privateUnlocked) return new Set();
@@ -807,7 +810,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     const { state: withPlan, saved, warnings } = updatePersonalPlan(state, plan, month);
     if (!saved) { showToast("Percentages must add up to 100.", "warn"); return; }
     await persist(updatePersonalSettings(withPlan, { fixedItems, vaults, worryFreeNumber }));
-    showToast(warnings.length ? "Plan saved — note the range warnings." : "Plan saved.", "success");
+    showToast(warnings.length ? "Plan saved, note the range warnings." : "Plan saved.", "success");
   }
   async function handleContribution(tx) {
     const { state: next } = addTransaction(state, tx);
@@ -829,7 +832,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     try {
       const { state: next, added } = addTransaction(state, makeTransaction(item.transaction));
       if (added) await persist(next);
-      showToast(added ? "Payment recorded in your ledger." : "Already recorded — no double count.", "success");
+      showToast(added ? "Payment recorded in your ledger." : "Already recorded, no double count.", "success");
     } catch (e) {
       showToast(e?.message || "Could not record. Try again.", "error");
     } finally { setRecordingKey(null); }
@@ -873,30 +876,30 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     <div style={{ display: "grid", gap: 12, paddingBottom: 84 }}>
       <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>Finances</div>
+        <h1 style={{ margin: 0, fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>Finances</h1>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <Button variant="dark" onClick={() => setMonth((m) => shiftMonth(m, -1))} style={{ padding: "6px 11px" }}>‹</Button>
+          <Button variant="dark" aria-label="Previous month" onClick={() => setMonth((m) => shiftMonth(m, -1))} style={{ padding: "6px 11px" }}>‹</Button>
           <span style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontSize: 11, fontWeight: 800, color: BRAND.text, whiteSpace: "nowrap" }}>
             {monthLabel(month)}
           </span>
-          <Button variant="dark" disabled={isCurrentMonth} onClick={() => setMonth((m) => shiftMonth(m, 1))} style={{ padding: "6px 11px" }}>›</Button>
+          <Button variant="dark" aria-label="Next month" disabled={isCurrentMonth} onClick={() => setMonth((m) => shiftMonth(m, 1))} style={{ padding: "6px 11px" }}>›</Button>
         </div>
       </div>
       <SegmentedControl options={TABS} value={tab} onChange={setTab} />
       {!privateUnlocked && hiddenClientIds.size > 0 && (
         <div style={{ ...mutedStyle, fontSize: 12 }}>Online-client and personal finances are hidden while private mode is locked.</div>
       )}
-      {loadError && <SectionCard><div style={{ ...mutedStyle, color: BRAND.yellow }}>{loadError}</div></SectionCard>}
+      {loadError && <EmptyState title="Could not load finances" sub={loadError} action={<Button onClick={() => { setLoading(true); setReloadKey((k) => k + 1); }}>Try again</Button>} />}
 
       {loading ? (
-        <Empty title="Loading finances..." body="One moment." />
+        <Skeleton label="Loading finances" />
       ) : tab === "today" ? (
         <>
           {showSafe ? (
             <HeroCard
               eyebrow="Safe to spend"
               value={formatAED(safe.amount)}
-              support={`Guilt-free money left (${formatAED(safe.guiltFreeRemaining)}) minus fixed costs still to pay (${formatAED(safe.fixedStillToPay)}). Investments and savings are already carved out${safe.projected ? " — projected until owner pay is recorded" : ""}. About ${formatAED(safe.dailyAllowance)}/day for ${safe.daysLeft} days.`}
+              support={`Guilt-free money left (${formatAED(safe.guiltFreeRemaining)}) minus fixed costs still to pay (${formatAED(safe.fixedStillToPay)}). Investments and savings are already carved out${safe.projected ? ", projected until owner pay is recorded" : ""}. About ${formatAED(safe.dailyAllowance)}/day for ${safe.daysLeft} days.`}
               stats={[
                 { label: "In this month", value: formatAED(summary.revenue) },
                 { label: "Out", value: formatAED(outTotal) },
@@ -918,7 +921,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
           {summary.transactions.length === 0 && (
             <Empty
               title="No entries this month yet"
-              body="Tap + to log your first client payment or expense. Packages marked paid before this existed have no payment date, so they are not counted — only dated entries count."
+              body="Tap + to log your first client payment or expense. Packages marked paid before this existed have no payment date, so they are not counted, only dated entries count."
             />
           )}
           <SectionCard
@@ -985,7 +988,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
               color: BUCKET_COLORS[key],
             }))} />
             <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12 }}>
-              Payments logged before a bucket existed keep the split they arrived with — history is never rewritten.
+              Payments logged before a bucket existed keep the split they arrived with, history is never rewritten.
             </div>
             <Button variant="dark" onClick={() => setShowSplit(true)} style={{ width: "100%", marginTop: 12 }}>Edit split</Button>
           </SectionCard>
@@ -1014,12 +1017,12 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
               label: category, value: total, display: formatAED(total), color: "var(--yellow)",
             }))} />
             {burnByCategory.length === 0 && (
-              <div style={{ ...mutedStyle, marginTop: 8 }}>No business expenses logged this month — log gym fees, transport and marketing so burn is real, not a guess.</div>
+              <div style={{ ...mutedStyle, marginTop: 8 }}>No business expenses logged this month, log gym fees, transport and marketing so burn is real, not a guess.</div>
             )}
             <div style={{ ...mutedStyle, fontSize: 12, marginTop: 12, color: balances.businessHeadroomMonth >= 0 ? BRAND.green : BRAND.red }}>
               {balances.businessHeadroomMonth >= 0
                 ? `${formatAED(balances.businessHeadroomMonth)} under the pot this month.`
-                : `${formatAED(Math.abs(balances.businessHeadroomMonth))} over the pot — burn is eating into other buckets.`}
+                : `${formatAED(Math.abs(balances.businessHeadroomMonth))} over the pot, burn is eating into other buckets.`}
               {breakEven != null && summary.businessBurn > 0 && avg != null
                 ? ` At ${formatAED(avg)}/session, ${breakEven} sessions cover burn; you delivered ${sessions}.` : ""}
             </div>
@@ -1063,7 +1066,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
               eyebrow={`Guilt-free left${personal.projected ? " · projected" : ""}`}
               value={formatAED(personal.guiltFreeRemaining)}
               support={personal.projected
-                ? `Projected from ${formatAED(personal.base)} owner pay available — record owner pay and this becomes your real plan.`
+                ? `Projected from ${formatAED(personal.base)} owner pay available, record owner pay and this becomes your real plan.`
                 : `From ${formatAED(personal.received)} owner pay received. Fixed costs, investments and savings are covered first.`}
               stats={[
                 { label: "Owner pay", value: formatAED(personal.base) },
@@ -1103,11 +1106,11 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
                 </div>
               )}
             </SectionCard>
-            <SectionCard title="Quick add" sub="Two taps — amount first, category second">
+            <SectionCard title="Quick add" sub="Two taps, amount first, category second">
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 7, marginTop: 12, textAlign: "center" }}>
                 {[
                   ["⌂", "Rent", "Rent"], ["◍", "Food", "Food & groceries"],
-                  ["➤", "Transport", "Transport"], ["✦", "Fun", "Dining out"],
+                  ["", "Transport", "Transport"], ["", "Fun", "Dining out"],
                 ].map(([icon, label, category]) => (
                   <button key={label} type="button" onClick={() => openLog("expense", "personal", category)}
                     style={{ fontFamily: BRAND.sans, background: BRAND.panel, border: `${BRAND.hairline} solid ${BRAND.lineSoft}`, borderRadius: 14, padding: "10px 2px", fontSize: 10, fontWeight: 800, color: BRAND.text, cursor: "pointer" }}>
@@ -1118,7 +1121,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
             </SectionCard>
             <SectionCard title="Vaults" sub="Focus on 2–3 at a time">
               {personal.vaults.length === 0 ? (
-                <div style={{ ...mutedStyle, marginTop: 8 }}>No vaults yet. Add your first goal in Edit plan — an emergency fund is Ramit's starting point.</div>
+                <div style={{ ...mutedStyle, marginTop: 8 }}>No vaults yet. Add your first goal in Edit plan, an emergency fund is Ramit's starting point.</div>
               ) : personal.vaults.map((vault) => (
                 <div key={vault.id} style={{ marginTop: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, fontSize: 11.5, fontWeight: 800, color: BRAND.text }}>

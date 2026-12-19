@@ -66,7 +66,7 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", padding: "9px 11px 10px" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                   {enActive && !allDone && <NextPill />}
-                  {allDone && <span style={{ color: TRAIN.deep, fontWeight: 800, fontSize: 14 }}>✓</span>}
+                  {allDone && <span style={{ color: TRAIN.deep, fontWeight: 800, fontSize: 14 }}></span>}
                 </span>
                 <span style={{ color: TRAIN.ink, fontWeight: 650, fontSize: 14.5, lineHeight: 1.25, marginTop: 3, overflowWrap: "break-word" }}>{enName}</span>
                 <span style={{ display: "flex", alignItems: "center", gap: 4, marginTop: "auto", paddingTop: 7 }}>

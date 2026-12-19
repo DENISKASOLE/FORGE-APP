@@ -313,7 +313,7 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
           <HeroCard
             eyebrow="Check-ins"
             value={submissions.length ? `${submissions.length} sent` : "None yet"}
-            support={current ? `Latest this week, sent ${fmtDay(current.date)}.` : submissions.length ? `Latest ${fmtDay(history[0].date)} — nothing this week yet.` : "This client hasn't sent a check-in yet."}
+            support={current ? `Latest this week, sent ${fmtDay(current.date)}.` : submissions.length ? `Latest ${fmtDay(history[0].date)}, nothing this week yet.` : "This client hasn't sent a check-in yet."}
             stats={[
               { label: "Total", value: String(submissions.length) },
               { label: "This week", value: current ? "In" : "Waiting" },
@@ -332,7 +332,7 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
       {!isCoach && (
         <div style={{ background: "linear-gradient(140deg, var(--accent), var(--accent-deep))", color: "#fff", borderRadius: 22, padding: 18 }}>
           <div style={{ fontSize: 12, opacity: 0.85, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase" }}>This week · {weekLabel()}</div>
-          <div style={{ fontSize: 22, fontWeight: 700, margin: "6px 0 4px" }}>{current ? "You're checked in ✓" : "Ready when you are"}</div>
+          <div style={{ fontSize: 22, fontWeight: 700, margin: "6px 0 4px" }}>{current ? "You're checked in " : "Ready when you are"}</div>
           <div style={{ fontSize: 13, opacity: 0.85, lineHeight: 1.45 }}>{current ? `Sent ${fmtDay(current.date)}. Something changed? Update it any time this week.` : "Best done Saturday or Sunday morning."}</div>
           <button type="button" onClick={() => setFlow(true)} style={{ ...C.btn, background: "#fff", color: "var(--accent)", marginTop: 16 }}>{current ? "Update check-in" : "Start check-in"}</button>
         </div>
@@ -363,7 +363,7 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
               <button type="button" onClick={() => setOpen(isOpen ? null : s.id)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 0", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", color: "var(--ink)", textAlign: "left" }}>
                 <span style={{ fontWeight: 600, fontSize: 15 }}>{fmtDay(s.date)}{checkinWeek(s) === checkinWeek({ date: isoDate() }) ? <span style={{ color: "var(--accent)", fontWeight: 500, fontSize: 12 }}>  · this week</span> : null}</span>
                 <span style={{ color: "var(--ink-3)", fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-                  {isCoach && flags > 0 && <span style={{ color: "var(--red)", fontWeight: 600 }}>⚑ {flags}</span>}
+                  {isCoach && flags > 0 && <span style={{ color: "var(--red)", fontWeight: 600 }}> {flags}</span>}
                   {[wt ? `${wt} kg` : "", overall ? `Week ${overall}/10` : ""].filter(Boolean).join(" · ")}
                   <span style={{ fontSize: 16 }}>{isOpen ? "⌃" : "›"}</span>
                 </span>

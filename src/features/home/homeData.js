@@ -15,7 +15,7 @@ import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
 import { planForDate, mergeLegacyMacroLog, addDaysISO } from "../nutrition-v2/nutritionV2Math.js";
 
 export const HABIT_GOALS = { steps: 10000, water: 3, sleep: 8 };
-export const MOODS = ["😫", "🙁", "😐", "🙂", "😄"];
+export const MOODS = ["1", "", "", "", ""];
 
 export function weekOf(dateISO) {
   const monday = startOfWeek(new Date(`${dateISO}T00:00:00`));

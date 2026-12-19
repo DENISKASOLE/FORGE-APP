@@ -3,6 +3,7 @@
 // back in Forge the row is marked Sent and won't come back. Free, no API.
 // Logic: lib/whatsappQueue.js. Stored in trainer_data section "whatsapp".
 import { useEffect, useMemo, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
@@ -81,7 +82,7 @@ function MessageRow({ item, onSent, onSkip, updateClient }) {
       {editing ? (
         <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={() => setEditing(false)} autoFocus rows={3} style={{ ...textareaStyle(), marginTop: 10, width: "100%", boxSizing: "border-box" }} />
       ) : (
-        <div onClick={() => setEditing(true)} title="Tap to edit" style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, background: BRAND.card2, border: `1px solid ${BRAND.line}`, fontSize: 14, lineHeight: 1.45, cursor: "text", whiteSpace: "pre-wrap" }}>{text}</div>
+        <div role="button" tabIndex={0} aria-label="Edit message template" onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setEditing(true); } }} onClick={() => setEditing(true)} title="Tap to edit" style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, background: BRAND.card2, border: `1px solid ${BRAND.line}`, fontSize: 14, lineHeight: 1.45, cursor: "text", whiteSpace: "pre-wrap" }}>{text}</div>
       )}
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         {link ? (
@@ -161,11 +162,11 @@ export function WhatsAppMessagesScreen({ trainerId, clients, onBack, updateClien
           {showSettings ? "Choose which reminders appear and what they say." : `Tap Send, WhatsApp opens with the message typed - send it and come back.${doneToday ? ` ${doneToday} sent today.` : ""}`}
         </div>
       </div>
-      {!state ? <div style={{ color: BRAND.muted, fontSize: 14 }}>Loading…</div>
+      {!state ? <Skeleton rows={2} />
         : showSettings ? <SettingsPanel settings={state.settings} clients={clients} updateClient={updateClient} onChange={(settings) => save({ ...state, settings })} />
         : queue.length === 0 ? (
           <Card style={{ padding: 24, textAlign: "center" }}>
-            <div style={{ fontWeight: 600, fontSize: 16 }}>All caught up ✓</div>
+            <div style={{ fontWeight: 600, fontSize: 16 }}>All caught up </div>
             <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 6, lineHeight: 1.5 }}>New messages show up here as the day goes on: session reminders, follow-ups, missed workouts, check-ins and payments.</div>
           </Card>
         ) : queue.map((item) => <MessageRow key={item.key} item={item} updateClient={updateClient} onSent={(i) => mark(i, "sent")} onSkip={(i) => mark(i, "skipped")} />)}

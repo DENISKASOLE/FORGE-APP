@@ -1,4 +1,5 @@
 import { UseSessionPrompt } from "../sessions/SessionsScreens.jsx";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "../../supabaseClient.js";
@@ -25,21 +26,21 @@ import { useIsMobile, isTimedExercise } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { isoDate, startOfWeek, addDays } from "../../lib/dateUtils.js";
 import { upsertSection, upsertTrainerData, loadTrainerTemplates } from "../../lib/clientData.js";
-import { buildPdfDoc, downloadBlob, sharePdfBlob, safeFilename } from "../../lib/pdf.js";
-import { updateClientRow, readJson, writeJson } from "../../lib/cache.js";
+import { sharePdfBlob, safeFilename } from "../../lib/pdf.js";
+import { readJson, writeJson } from "../../lib/cache.js";
 import { getVideoThumb, resolveExerciseThumb } from "../../lib/exerciseVideos.js";
 import { loadCustomExerciseLibrary, setCachedCustomExerciseLibrary } from "../../lib/customExerciseLibrary.js";
 import { useCustomExerciseLibrary } from "./useCustomExerciseLibrary.js";
 import { GOAL_OPTIONS } from "../../lib/constants.js";
 import {
   fmtLoad, fmtSetTarget, fmtExerciseSummary, blockTitle, exerciseTag, fmtClock,
-  emptyTrainingLogs, startSession, sessionForWorkout, upsertSessionInLogs, setScoreV2,
-  lastSessionSetsFor, lastNSessionsFor, bestSetFor, exerciseHistoryV2, sessionStatsV2, detectSessionPBs, groupSessionSteps,
+  emptyTrainingLogs, startSession, sessionForWorkout, upsertSessionInLogs,
+  lastSessionSetsFor, lastNSessionsFor, bestSetFor, sessionStatsV2, detectSessionPBs, groupSessionSteps,
   fmtLoggedSetTotal, fmtHistoryDate,
 } from "../../lib/trainingLogs.js";
 import {
-  newSet, newExercise, newBlock, newWorkout, newProgWeek, newProgram, cloneWithNewIds,
-  DOW_LETTER, DOW_LABEL, programStart, dayDate, restNoteFor, weekDayMap, workoutForDay,
+  newExercise, newBlock, newWorkout, newProgWeek, newProgram, cloneWithNewIds,
+  DOW_LETTER, DOW_LABEL, dayDate, restNoteFor, workoutForDay,
   unassignedWorkouts, normalizeProgramDays, buildProgramDays, currentProgramWeek,
   programTiming, programNameForClient, programDisplayName,
   exerciseCountOf, findPrescribedExercise, spliceProgramFromWeek,
@@ -54,7 +55,7 @@ import { TRAIN, trainPage, trainCard, trainChip, trainTitle, trainSectionTitle, 
 import { ExerciseVisual, PlayBadge } from "./ExerciseVisual.jsx";
 import { ExerciseCardHeader, ChipRow, NextPill, StateMark, SmallExerciseRow, RoadmapThread, RoadmapPill, MuscleTargetRow } from "./trainCards.jsx";
 import { TrainPrimary, TrainGhost, TrainStat, TrainField } from "./trainUi.jsx";
-import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, firstOpenStep, loggedLine, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
+import { prescriptionLine, prescriptionParts, roadmapBlockInfo, mergeRoadmapSections, entryDone, stepEntries, firstOpenStep, smallRowMeta, platesForSide, previewTarget, targetLine, TRACKING_FIELDS, trackingFieldsFor, sessionSummary, summaryShareText, isTrainImmersive } from "./trainRoadmap.js";
 import { WEIGHT_MODES, BAR_OPTIONS, weightModeFor, barKgFor, totalLoadKg, fmtKg, weightModeHint } from "../../lib/loadType.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 import { METHOD_TEMPLATES, METHOD_SECTIONS, QUALITIES, ATHLETIC_CATALOGUE, programFromMethodTemplate, blankMethodProgram, weekBalance, suggestionsFor, exerciseFromCatalogue } from "./forgeMethod.js";
@@ -137,7 +138,7 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
       <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500 }}>{filteredRows.length} exercise{filteredRows.length === 1 ? "" : "s"}</div>
 
       {loading ? (
-        <Card><div style={{ color: BRAND.muted }}>Loading...</div></Card>
+        <Skeleton />
       ) : filteredRows.length === 0 ? (
         <Card><div style={{ color: BRAND.muted }}>{items.length ? "No exercises match this filter." : "No exercises yet. Tap + Add Exercise to add your first one."}</div></Card>
       ) : (
@@ -283,7 +284,7 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
         <Button onClick={() => { setEditingItem(null); setShowAdd(true); }} style={{ width: "100%" }}>+ Add Exercise</Button>
 
         <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, margin: "18px 0 8px", textTransform: "uppercase" }}>Your Exercises ({items.length})</div>
-        {loading ? <div style={{ color: BRAND.dim }}>Loading...</div> : items.length === 0 ? <div style={{ color: BRAND.dim, fontSize: 13 }}>No custom exercises yet.</div> : (
+        {loading ? <Skeleton rows={2} /> : items.length === 0 ? <div style={{ color: BRAND.dim, fontSize: 13 }}>No custom exercises yet.</div> : (
           items.map((it) => {
             const t = getVideoThumb(it.videoUrl);
             return (
@@ -341,9 +342,9 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
         </div>
         <div style={{ display: "flex", gap: 6 }}>
           <button onClick={() => setShowLibrary(true)} style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "5px 10px", color: BRAND.gold, fontWeight: 500, fontSize: 11, cursor: "pointer" }}>Exercise Library</button>
-          <button onClick={onMoveUp} style={{ background: "transparent", border: "none", color: BRAND.muted, fontWeight: 500, cursor: "pointer", padding: "2px 5px" }}>▲</button>
-          <button onClick={onMoveDown} style={{ background: "transparent", border: "none", color: BRAND.muted, fontWeight: 500, cursor: "pointer", padding: "2px 5px" }}>▼</button>
-          <button onClick={onDelete} style={{ background: "transparent", border: "none", color: BRAND.yellow, fontWeight: 500, cursor: "pointer", padding: "2px 5px" }}>x</button>
+          <button type="button" aria-label="Move up" onClick={onMoveUp} style={{ background: "transparent", border: "none", color: BRAND.muted, fontWeight: 500, cursor: "pointer", padding: "10px 12px", minWidth: 44, minHeight: 44 }}>▲</button>
+          <button type="button" aria-label="Move down" onClick={onMoveDown} style={{ background: "transparent", border: "none", color: BRAND.muted, fontWeight: 500, cursor: "pointer", padding: "10px 12px", minWidth: 44, minHeight: 44 }}>▼</button>
+          <button type="button" aria-label="Delete" onClick={onDelete} style={{ background: "transparent", border: "none", color: BRAND.yellow, fontWeight: 500, cursor: "pointer", padding: "10px 12px", minWidth: 44, minHeight: 44 }}>x</button>
         </div>
       </div>
       {showLibrary && <ExerciseLibraryEditor trainerId={trainerId} onClose={() => setShowLibrary(false)} />}
@@ -355,10 +356,10 @@ export function BlockEditor({ block, index, onChange, onDelete, onMoveUp, onMove
               <div style={{ background: BRAND.gold, color: BRAND.btnInk, borderRadius: BRAND.radiusControl, padding: "4px 8px", fontWeight: 500, fontSize: 12 }}>{exerciseTag(block, index, ei)}</div>
               <input value={ex.name} onChange={(e) => patchEx(ei, { name: e.target.value })} style={inputStyle({ fontWeight: 500 })} />
               <div style={{ display: "flex" }}>
-                <button onClick={() => moveEx(ei, -1)} style={{ background: "transparent", border: "none", color: BRAND.muted, fontWeight: 500, cursor: "pointer", padding: "2px 5px" }}>▲</button>
-                <button onClick={() => moveEx(ei, 1)} style={{ background: "transparent", border: "none", color: BRAND.muted, fontWeight: 500, cursor: "pointer", padding: "2px 5px" }}>▼</button>
-                <button onClick={() => setOpenEx(open ? null : ei)} style={{ background: "transparent", border: "none", color: BRAND.gold, fontWeight: 500, cursor: "pointer", padding: "2px 5px" }}>{open ? "-" : "..."}</button>
-                <button onClick={() => deleteEx(ei)} style={{ background: "transparent", border: "none", color: BRAND.yellow, fontWeight: 500, cursor: "pointer", padding: "2px 5px" }}>x</button>
+                <button onClick={() => moveEx(ei, -1)} style={{ background: "transparent", border: "none", color: BRAND.muted, fontWeight: 500, cursor: "pointer", padding: "10px 12px", minWidth: 44, minHeight: 44 }}>▲</button>
+                <button onClick={() => moveEx(ei, 1)} style={{ background: "transparent", border: "none", color: BRAND.muted, fontWeight: 500, cursor: "pointer", padding: "10px 12px", minWidth: 44, minHeight: 44 }}>▼</button>
+                <button onClick={() => setOpenEx(open ? null : ei)} style={{ background: "transparent", border: "none", color: BRAND.gold, fontWeight: 500, cursor: "pointer", padding: "10px 12px", minWidth: 44, minHeight: 44 }}>{open ? "-" : "..."}</button>
+                <button onClick={() => deleteEx(ei)} style={{ background: "transparent", border: "none", color: BRAND.yellow, fontWeight: 500, cursor: "pointer", padding: "10px 12px", minWidth: 44, minHeight: 44 }}>x</button>
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(3, minmax(90px, 160px))", gap: 8, marginTop: 8 }}>
@@ -720,7 +721,7 @@ function ExerciseThumb({ thumb, name, muscleGroup, onTap, large = false, size = 
   return <ExerciseVisual name={name} muscleGroup={muscleGroup} thumb={thumb} size={size} radius={16} large={large} onTap={onTap} priority={large} />;
 }
 
-export function WorkoutSession({ client, program, week, workout, session, logsBefore, onUpdate, onFinish, onExit, editing = false, isCoach = false, updateClient }) {
+export function WorkoutSession({ client, program: _program, week, workout, session, logsBefore, onUpdate, onFinish, onExit, editing = false, isCoach = false, updateClient }) {
   const isMobile = useIsMobile(520);
   const taxonomyMap = useExerciseTaxonomyMap();
   const trainerId = client?.trainer_id;
@@ -867,11 +868,6 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
   useEffect(() => { document.documentElement.dataset.focus = "workout"; return () => { delete document.documentElement.dataset.focus; }; }, []);
   const elapsed = session.startedAt ? Math.round((Date.now() - new Date(session.startedAt)) / 1000) : (session.elapsedSec || 0);
   const stats = sessionStatsV2(session);
-  const openStep = steps[open];
-  const openEntry = openStep && openStep.type === "single" ? openStep.entry : null;
-  const openName = openEntry ? (openEntry.substitutedName || openEntry.name) : "";
-  const openTimed = isTimedExercise(openName);
-  const openLastSets = openEntry ? lastSessionSetsFor(logsBefore, openName) : [];
 
   function thumbFor(entry) {
     const name = entry.substitutedName || entry.name;
@@ -936,7 +932,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
               <button key={m.key} aria-pressed={on} onClick={() => patchEntry(entry.id, { weightMode: m.key })}
                 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, width: "100%", background: "transparent", border: "none", borderTop: `1px solid ${TRAIN.hairline}`, padding: "12px 2px", fontSize: 14.5, color: TRAIN.ink, cursor: "pointer", fontFamily: BRAND.sans, minHeight: 44, textAlign: "left" }}>
                 <span>{m.label}<span style={{ display: "block", color: TRAIN.muted, fontSize: 12.5, marginTop: 2 }}>{m.hint}</span></span>
-                {on && <span style={{ color: TRAIN.deep, fontWeight: 800 }}>✓</span>}
+                {on && <span style={{ color: TRAIN.deep, fontWeight: 800 }}></span>}
               </button>
             );
           })}
@@ -949,7 +945,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
                 if (next.length) patchEntry(entry.id, { trackingFields: next });
               }} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", background: "transparent", border: "none", borderTop: `1px solid ${TRAIN.hairline}`, padding: "12px 2px", fontSize: 14.5, color: TRAIN.ink, cursor: "pointer", fontFamily: BRAND.sans, minHeight: 44 }}>
                 <span>{f.label}</span>
-                {on && <span style={{ color: TRAIN.deep, fontWeight: 800 }}>✓</span>}
+                {on && <span style={{ color: TRAIN.deep, fontWeight: 800 }}></span>}
               </button>
             );
           })}
@@ -1194,7 +1190,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
     if (step.type === "superset") {
       return (
         <div style={{ display: "grid", gap: 6 }}>
-          {step.entries.map((entry, ei) => {
+          {step.entries.map((entry) => {
             const name = entry.substitutedName || entry.name;
             const exMeta = getExerciseMeta(name, { dbMetaByName: taxonomyMap, customItems: customExercises });
             return (
@@ -1405,7 +1401,7 @@ export function WorkoutSession({ client, program, week, workout, session, logsBe
               <input className="liquid-search" placeholder={addMode === "superset" ? "Search exercises for the superset..." : "Search exercises..."} value={addQuery} onChange={(e) => setAddQuery(e.target.value)} style={inputStyle({ background: TRAIN.surface, color: TRAIN.ink, border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 10 })} autoFocus />
               {addMode === "superset" && addQueue.length > 0 && (
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                  {addQueue.map((n, i) => (
+                  {addQueue.map((n) => (
                     <button key={n} onClick={() => setAddQueue(addQueue.filter((x) => x !== n))} aria-label={`Remove ${n} from superset`}
                       style={{ background: "color-mix(in srgb, var(--accent) 12%, var(--card))", color: TRAIN.ink, border: `1px solid ${TRAIN.deep}`, borderRadius: 999, padding: "8px 13px", minHeight: 40, fontWeight: 650, cursor: "pointer", fontSize: 13.5, fontFamily: BRAND.sans }}>
                       {n} ×
@@ -1480,7 +1476,7 @@ export function DayPill({ day, compact = false }) {
   if (day.isRest) return <div style={{ ...base, color: TRAIN.faint }}>Rest</div>;
   // A future session cannot be done (stale completed flag from a
   // shifted program date / reused ids): it reads as scheduled.
-  if (day.state === "completed" && day.dateISO <= isoDate(new Date())) return <div style={{ ...base, color: TRAIN.muted }}><span style={{ color: TRAIN.deep, fontWeight: 700 }}>✓</span> {day.workout.name}</div>;
+  if (day.state === "completed" && day.dateISO <= isoDate(new Date())) return <div style={{ ...base, color: TRAIN.muted }}><span style={{ color: TRAIN.deep, fontWeight: 700 }}></span> {day.workout.name}</div>;
   if (day.state === "missed") return <div style={{ ...base, color: TRAIN.faint }}>{day.workout.name}</div>;
   if (day.state === "in_progress" || day.state === "today") return <div style={{ ...base, color: TRAIN.ink, fontWeight: 700 }}>{day.workout.name}</div>;
   return <div style={{ ...base, color: TRAIN.muted }}>{day.workout.name}</div>;
@@ -1598,7 +1594,7 @@ export function ProgramWeekView({ program, days, weekNum, setWeekNum, onOpen, cl
         const isSelected = w.weekNum === week.weekNum;
         return (
           <div key={w.id} ref={isSelected ? selectedChipRef : null} style={{ flexShrink: 0, scrollSnapAlign: "start" }}>
-            <button onClick={() => setWeekNum(w.weekNum)} style={{ fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 40, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.deep : "transparent"}` }}>Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.deep }}> ✓</span> : ""}</button>
+            <button onClick={() => setWeekNum(w.weekNum)} style={{ fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 40, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.deep : "transparent"}` }}>Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.deep }}> </span> : ""}</button>
           </div>
         );
       })}
@@ -1781,7 +1777,7 @@ export function ProgramMonthView({ days, cursor, setCursor, onOpen, program = nu
               return (
                 <button key={w.id} ref={isSelected ? selectedWeekRef : null} onClick={() => { setWeekNum(w.weekNum); onPickWeek && onPickWeek(w.weekNum); }}
                   style={{ flexShrink: 0, fontFamily: BRAND.sans, fontSize: 14.5, fontWeight: isSelected ? 700 : 500, padding: "8px 2px", minHeight: 44, cursor: "pointer", background: "transparent", color: isSelected ? TRAIN.ink : TRAIN.muted, border: "none", borderBottom: `2px solid ${isSelected ? TRAIN.deep : "transparent"}` }}>
-                  Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.deep }}> ✓</span> : ""}
+                  Week {w.weekNum}{allDone ? <span style={{ color: TRAIN.deep }}> </span> : ""}
                 </button>
               );
             })}
@@ -2033,7 +2029,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
               <div key={b.id || bi} style={{ minWidth: 0, display: "grid", gap: 6 }}>
                 {group && <RoadmapPill label={group} group />}
                 <div data-roadmap-group={group || undefined} style={{ display: "grid", gap: 6, ...(group ? { border: `1px solid ${TRAIN.lineStrong}`, borderRadius: 18, padding: "6px 6px 6px 0", marginBottom: 10 } : {}) }}>
-                  {(b.exercises || []).map((ex, ei) => {
+                  {(b.exercises || []).map((ex) => {
                     const exMeta = getExerciseMeta(ex.name, { dbMetaByName: taxonomyMap, customItems: customExercises });
                     const isDone = doneNames.has(String(ex.name).toLowerCase());
                     return (
@@ -2057,7 +2053,7 @@ export function DayDetail({ day, onBack, onStart, canStart, trainerId = null, lo
           : isFuture
             ? <>
                 <TrainPrimary disabled style={{ width: "min(72%, 330px)", padding: "16px 24px", fontSize: 16.5, fontWeight: 700, justifySelf: "center" }}>Coming up</TrainPrimary>
-                <div style={{ color: TRAIN.muted, fontSize: 13.5, textAlign: "center" }}>Opens {day.date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} — this week comes first.</div>
+                <div style={{ color: TRAIN.muted, fontSize: 13.5, textAlign: "center" }}>Opens {day.date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}, this week comes first.</div>
               </>
             : <div style={{ color: TRAIN.muted, fontSize: 13.5, textAlign: "center" }}>This session is in an earlier week.</div>}
       </FixedActionBar>
@@ -2204,7 +2200,7 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {program && isCoach && <Button variant="dark" disabled={pdfBusy} onClick={async () => { setPdfBusy(true); const { blob, filename } = await downloadProgramPDF2(client, program); await sharePdfBlob(blob, filename, `${client.name}'s Program`); setPdfBusy(false); }}>{pdfBusy ? "..." : "Share"}</Button>}
-            {isCoach && <Button variant="dark" onClick={() => setAssistant(true)}>Ask AI ✨</Button>}
+            {isCoach && <Button variant="dark" onClick={() => setAssistant(true)}>Ask AI </Button>}
             {isCoach && <Button variant="dark" onClick={() => setBuilder(true)}>{program ? "Edit Program" : "Build Program"}</Button>}
           </div>
         </div>

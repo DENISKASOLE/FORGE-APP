@@ -37,7 +37,7 @@ export function readJson(key, fallback) {
 export function writeJson(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
-  } catch (_) {}
+  } catch (_) { /* storage full or blocked, cache is best effort */ }
 }
 function stripPhotosForCache(clients) {
   return (clients || []).map((c) => (c.transformPhotos?.length ? { ...c, transformPhotos: [] } : c));

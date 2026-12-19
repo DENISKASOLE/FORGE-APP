@@ -19,7 +19,7 @@ function fieldLabel(text) {
   return <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 11, fontWeight: 500, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.14em" }}>{text}</div>;
 }
 
-export function Calendar({ clients, refresh, user }) {
+export function Calendar({ clients, refresh: _refresh, user }) {
   const [slots, setSlots] = useState(() => normalizeSlots(JSON.parse(localStorage.getItem("forge_time_slots") || "null")));
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem("forge_calendar_zoom") || 1));
   const [bookings, setBookings] = useState([]);

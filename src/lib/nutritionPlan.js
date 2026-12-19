@@ -11,7 +11,8 @@ import { supabase } from "../supabaseClient.js";
 
 async function loadTrainerSection(trainerId, section, fallback) {
   if (!trainerId) return fallback;
-  const { data } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", section).maybeSingle();
+  const { data, error } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", section).maybeSingle();
+  if (error) throw error;
   return data?.data ?? fallback;
 }
 

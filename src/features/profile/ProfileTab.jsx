@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
@@ -48,8 +49,8 @@ function TrialLinkModal({ client, onClose, onLinked }) {
           <div style={{ fontFamily: BRAND.display, fontSize: 18, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Link a saved trial</div>
           <CloseButton onClick={onClose} />
         </div>
-        {loading && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13 }}>Loading trials...</div>}
-        {!loading && trials.length === 0 && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, lineHeight: 1.6 }}>No unlinked trials found. Trials are matched by name — check the Trials tab.</div>}
+        {loading && <Skeleton rows={2} />}
+        {!loading && trials.length === 0 && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 13, lineHeight: 1.6 }}>No unlinked trials found. Trials are matched by name, check the Trials tab.</div>}
         {trials.map((t) => (
           <button key={t.id} onClick={() => link(t)} style={{ display: "block", width: "100%", textAlign: "left", background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: 12, marginBottom: 8, cursor: "pointer", color: BRAND.text, fontFamily: BRAND.sans }}>
             <div style={{ fontWeight: 500, fontSize: 14 }}>{t.name}</div>
@@ -67,7 +68,7 @@ const subStyle = { fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, f
 function Chip({ label, active, onClick }) {
   return (
     <button onClick={onClick} style={{ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : BRAND.card2, color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "10px 14px", minHeight: 40, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
-      {label}{active ? " ✓" : ""}
+      {label}{active ? " " : ""}
     </button>
   );
 }
@@ -148,7 +149,7 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
         </button>
         <input ref={fileRef} type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} style={{ display: "none" }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <button onClick={() => setEditing("name")} style={{ fontFamily: BRAND.display, background: "none", border: "none", padding: 0, color: BRAND.text, fontWeight: 700, fontSize: 23, letterSpacing: "-0.01em", cursor: "pointer", textAlign: "left" }}>{name || client.name} <span style={{ fontSize: 15, color: BRAND.dim }}>✎</span></button>
+          <button onClick={() => setEditing("name")} style={{ fontFamily: BRAND.display, background: "none", border: "none", padding: 0, color: BRAND.text, fontWeight: 700, fontSize: 23, letterSpacing: "-0.01em", cursor: "pointer", textAlign: "left" }}>{name || client.name} <span style={{ fontSize: 13, color: BRAND.dim }}>Edit</span></button>
           <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 4 }}>Tap the photo to change it. Tap the name to edit.</div>
         </div>
       </div>

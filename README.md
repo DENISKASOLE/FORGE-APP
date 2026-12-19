@@ -1,3 +1,7 @@
+# Forge by Coach Denis
+
+Private coaching app. Training, nutrition, check-ins and progress.
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

@@ -5,7 +5,7 @@ import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
-import { NavIcon } from "../../components/ui/NavIcon.jsx";
+import { NotFound } from "../../components/NotFound.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
 import { useIsMobile } from "../../lib/browser.js";
 import { paymentStatus } from "../../lib/clientData.js";
@@ -104,6 +104,10 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   // Matches CoachSidebarShell's own breakpoint exactly (DESKTOP_SIDEBAR_MIN).
   const isDesktop = !useIsMobile(1180);
   const isOnline = client.clientType === "Online";
+  const forbiddenTab = (!isCoach && ["notes", "invite", "schedule", "packages"].includes(tab))
+    || (isCoach && isOnline && ["schedule", "packages", "sessions"].includes(tab))
+    || (isCoach && !isOnline && ["checkins", "payments"].includes(tab));
+  if (forbiddenTab) return <NotFound home={isCoach ? "/coach/clients" : "/"} label={isCoach ? "Back to clients" : "Back to home"} />;
   const tabs = isCoach ? [
     ["profile", "Profile"], ["program", "Program"], ["nutrition", "Nutrition"], ["progress", "Progress"], ["photos", "Photos"],
     isOnline ? ["checkins", "Check-ins"] : ["schedule", "Schedule"],

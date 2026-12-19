@@ -164,7 +164,7 @@ function HeatmapCard({ weekOnPlan }) {
           </div>
         ))}
       </div>
-      <div style={{ fontSize: 11, color: FUEL.muted, marginTop: 10 }}>{"✓"} as planned · {"⇄"} swapped · + off-plan · empty = missed</div>
+      <div style={{ fontSize: 11, color: FUEL.muted, marginTop: 10 }}>{""} as planned · {"⇄"} swapped · + off-plan · empty = missed</div>
     </div>
   );
 }

@@ -22,10 +22,10 @@ async function callForgeAI(action, body) {
       try {
         const errBody = await error.context.json();
         if (errBody?.error) message = errBody.error;
-      } catch {}
+      } catch { /* ignore */ }
     }
     if (/quota|rate.?limit/i.test(message)) {
-      throw new Error("The AI coach is getting a lot of requests right now — try again in a minute.");
+      throw new Error("The AI coach is getting a lot of requests right now, try again in a minute.");
     }
     throw new Error(message);
   }
@@ -77,8 +77,8 @@ function buildBodyAnalysisSummary(client) {
     const rows = (r.extracted?.metrics || []).map((m) => `${m.label}: ${m.value}${m.unit || ""}`).join(", ");
     return `${when}${r.extracted?.reportType ? ` (${r.extracted.reportType})` : ""}: ${rows || "no metrics captured"}`;
   };
-  const parts = [`Latest body analysis — ${describe(reports[0])}`];
-  if (reports[1]) parts.push(`Previous body analysis — ${describe(reports[1])}`);
+  const parts = [`Latest body analysis, ${describe(reports[0])}`];
+  if (reports[1]) parts.push(`Previous body analysis, ${describe(reports[1])}`);
   if (reports[0].extracted?.coachNotes) parts.push(`Notes from that report: ${reports[0].extracted.coachNotes}`);
   return parts.join("\n");
 }
@@ -199,7 +199,7 @@ function buildExerciseTrendSummary(client, weeks) {
     if (sessions.length < 2) continue; // need at least 2 points to show a trend
     const recent = sessions.slice(-6);
     const points = recent.map(([date, s]) => `${date}: ${s.value}${s.timed ? "s" : "kg"}${s.rpe ? `@RPE${s.rpe}` : ""}`);
-    lines.push(`${exercise} — ${points.join(", ")}`);
+    lines.push(`${exercise}, ${points.join(", ")}`);
   }
   return lines.join("\n");
 }

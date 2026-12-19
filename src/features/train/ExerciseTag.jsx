@@ -9,11 +9,11 @@ const tagStyle = {
   padding: "4px 9px", borderRadius: 99, whiteSpace: "nowrap", display: "inline-block",
 };
 
-export function MuscleGroupTag({ muscleGroup, needsReview = false, style }) {
+export function MuscleGroupTag({ muscleGroup, style }) {
   if (!muscleGroup) return null;
   return (
     <span style={{ ...tagStyle, ...style }}>
-      {muscleGroup}{needsReview ? " \u00b7 Review" : ""}
+      {muscleGroup}
     </span>
   );
 }

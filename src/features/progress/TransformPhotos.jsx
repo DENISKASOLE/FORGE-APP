@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
@@ -224,8 +225,9 @@ export function TransformPhotos({ client, updateClient, isCoach }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.from("client_data").select("data").eq("client_id", client.id).eq("section", "transformPhotos").maybeSingle();
+      const { data, error } = await supabase.from("client_data").select("data").eq("client_id", client.id).eq("section", "transformPhotos").maybeSingle();
       if (cancelled) return;
+      if (error) { setLoadingPhotos(false); showToast("Photos could not load. Showing what is on this device.", "error"); return; }
       const fetched = data?.data || [];
       setPhotos(fetched);
       setLoadingPhotos(false);
@@ -289,7 +291,7 @@ export function TransformPhotos({ client, updateClient, isCoach }) {
       </div>
 
       {loadingPhotos ? (
-        <Card><div style={{ color: BRAND.muted }}>Loading photos...</div></Card>
+        <Skeleton />
       ) : photos.length === 0 ? (
         <Card><div style={{ color: BRAND.muted }}>{isCoach ? "No photos yet. Add the first set to start tracking visual progress." : "No photos yet. Tap + Add to log your first set."}</div></Card>
       ) : tab === "photos" ? (

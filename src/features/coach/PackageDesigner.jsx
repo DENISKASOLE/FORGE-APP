@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
@@ -119,7 +120,7 @@ export function PackageDesigner({ user, clients, updateClient, onBack }) {
       const nextProfile = { ...client.profile, price: pkg.price, paymentDueDate: isoDate(), paymentPaid: false };
       await upsertSection(client.id, "profile", nextProfile);
       updateClient({ ...client, ...nextProfile, profile: nextProfile });
-      showToast(`"${pkg.name}" assigned to ${client.name} — ${moneyAED(pkg.price)}/mo, due today.`, "success");
+      showToast(`"${pkg.name}" assigned to ${client.name}, ${moneyAED(pkg.price)}/mo, due today.`, "success");
     } else {
       const nextPackages = [{ id: uid(), name: pkg.name, total: pkg.sessions || 0, used: 0, price: pkg.price, paid: false }, ...(client.packages || [])];
       await upsertSection(client.id, "packages", nextPackages);
@@ -141,11 +142,11 @@ export function PackageDesigner({ user, clients, updateClient, onBack }) {
 
       {(showForm || editing) && <PackageForm initial={editing} onCancel={() => { setShowForm(false); setEditing(null); }} onSave={createOrUpdate} />}
 
-      {loading && <Card><div style={{ color: BRAND.muted }}>Loading...</div></Card>}
+      {loading && <Skeleton />}
       {!loading && packages.length === 0 && !showForm && (
         <Card>
           <div style={{ color: BRAND.text, fontWeight: 500, marginBottom: 6 }}>No packages yet</div>
-          <div style={{ color: BRAND.muted, fontSize: 13, lineHeight: 1.55 }}>Create your standard offers here — session packs for in-person clients, monthly plans for online clients — then assign them to any client in one tap instead of typing the same price and sessions every time.</div>
+          <div style={{ color: BRAND.muted, fontSize: 13, lineHeight: 1.55 }}>Create your standard offers here, session packs for in-person clients, monthly plans for online clients, then assign them to any client in one tap instead of typing the same price and sessions every time.</div>
         </Card>
       )}
 

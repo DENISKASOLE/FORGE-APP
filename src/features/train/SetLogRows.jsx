@@ -123,7 +123,7 @@ export function SetLogRows({ entry, timed, lastSets, best, rpePickerFor, setRpeP
                   color: s.done ? "#FFFFFF" : "transparent",
                   fontSize: 17, fontWeight: 800, lineHeight: 1, boxSizing: "border-box",
                   boxShadow: s.done ? "0 8px 18px -10px rgba(14,94,90,.6)" : "none",
-                }}>✓</span>
+                }}></span>
                 <HapticTap />
               </button>
             </div>

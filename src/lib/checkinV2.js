@@ -11,10 +11,10 @@ import { isoDate, weekKey } from "./dateUtils.js";
 import { weightHistoryFromCheckins } from "./clientMetrics.js";
 
 export const FEEL_SCALES = [
-  { key: "energy", label: "Energy", options: [["😫", "Drained"], ["😕", "Low"], ["😐", "OK"], ["🙂", "Good"], ["⚡", "Great"]] },
-  { key: "sleep", label: "Sleep quality", options: [["😫", "Poor"], ["😕", "Patchy"], ["😐", "OK"], ["🙂", "Good"], ["😴", "Great"]] },
-  { key: "stress", label: "Stress", options: [["😌", "Calm"], ["🙂", "Low"], ["😐", "Some"], ["😣", "High"], ["🤯", "Very high"]] },
-  { key: "hunger", label: "Hunger", options: [["🙂", "Rarely"], ["😐", "Normal"], ["😋", "Often"], ["😩", "Always"], ["🍽️", "Starving"]] },
+  { key: "energy", label: "Energy", options: [["1", "Drained"], ["2", "Low"], ["3", "OK"], ["4", "Good"], ["", "Great"]] },
+  { key: "sleep", label: "Sleep quality", options: [["1", "Poor"], ["2", "Patchy"], ["3", "OK"], ["4", "Good"], ["5", "Great"]] },
+  { key: "stress", label: "Stress", options: [["", "Calm"], ["4", "Low"], ["3", "Some"], ["", "High"], ["", "Very high"]] },
+  { key: "hunger", label: "Hunger", options: [["4", "Rarely"], ["3", "Normal"], ["", "Often"], ["", "Always"], ["", "Starving"]] },
 ];
 export const TRAINING_FEEL = ["Too easy", "Just right", "Tough", "Too much"];
 export const ADHERENCE = ["Under 50%", "50–75%", "75–90%", "90%+"];

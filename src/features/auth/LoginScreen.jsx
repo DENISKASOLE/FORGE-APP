@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { useIsMobile } from "../../lib/browser.js";
+import { humanError } from "../../lib/humanError.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
 
 function inviteCodeFromUrl() {
@@ -12,7 +13,7 @@ function inviteCodeFromUrl() {
 // Text box for the sign-in screens (Nov 2026 redesign, after the UP login):
 // sentence-case label above a rounded pill field; the border turns teal
 // while the field has focus. Password fields get a show/hide eye.
-function AuthField({ label, value, onChange, type = "text", placeholder = "", autoComplete }) {
+function AuthField({ label, value, onChange, type = "text", placeholder = "", autoComplete, required = true }) {
   const [focused, setFocused] = useState(false);
   const [show, setShow] = useState(false);
   const isPw = type === "password";
@@ -27,7 +28,7 @@ function AuthField({ label, value, onChange, type = "text", placeholder = "", au
           placeholder={placeholder}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          autoComplete={autoComplete}
+          autoComplete={autoComplete} required={required} aria-required={required} name={label.toLowerCase().replace(/[^a-z]+/g, "-")}
           autoCapitalize="none"
           style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: BRAND.text, fontFamily: BRAND.sans, fontWeight: 400, fontSize: 16, padding: 0 }}
         />
@@ -62,9 +63,11 @@ export function LoginScreen({ onReady, onBack }) {
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
   async function login() {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setMsg("Enter a valid email."); return; }
+    if (!password) { setMsg("Enter your password."); return; }
     setLoading(true); setMsg("");
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setMsg(error.message);
+    if (error) setMsg(humanError(error));
     else onReady?.();
     setLoading(false);
   }
@@ -90,7 +93,7 @@ export function LoginScreen({ onReady, onBack }) {
     try {
       const res = await callAuth({ action: "signup", code: inviteCode, password });
       await signInAfter(res.email);
-    } catch (e) { setMsg(e.message); }
+    } catch (e) { setMsg(humanError(e)); }
     setLoading(false);
   }
   async function resetWithCode() {
@@ -99,14 +102,14 @@ export function LoginScreen({ onReady, onBack }) {
     try {
       const res = await callAuth({ action: "reset", email, code: resetCode, password });
       await signInAfter(res.email || email);
-    } catch (e) { setMsg(e.message); }
+    } catch (e) { setMsg(humanError(e)); }
     setLoading(false);
   }
   async function forgotPassword() {
     if (!email.trim()) { setMsg("Enter your email first, then tap Email me a reset link."); return; }
     setLoading(true); setMsg("");
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/` });
-    setMsg(error ? error.message : "Reset link sent - check your inbox and spam. No email? Ask your coach for a reset code.");
+    setMsg(error ? humanError(error) : "Reset link sent - check your inbox and spam. No email? Ask your coach for a reset code.");
     setLoading(false);
   }
   const isInvite = mode === "invite";
@@ -128,20 +131,20 @@ export function LoginScreen({ onReady, onBack }) {
           </div>
         </div>
 
+        <form onSubmit={(e) => { e.preventDefault(); (isInvite ? acceptInvite : isForgot ? forgotPassword : isCode ? resetWithCode : login)(); }} noValidate>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: isMobile ? 26 : 32 }}>
           {isInvite && <AuthField label="Invite code" value={inviteCode} onChange={setInviteCode} placeholder="ABC123" autoComplete="off" />}
-          {!isInvite && <AuthField label="Email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />}
+          {!isInvite && <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />}
           {isCode && <AuthField label="Code from your coach" value={resetCode} onChange={(v) => setResetCode(v.toUpperCase())} placeholder="8 characters" autoComplete="one-time-code" />}
           {!isForgot && <AuthField label={isCode ? "New password" : "Password"} value={password} onChange={setPassword} type="password" placeholder={isInvite || isCode ? "At least 6 characters" : "Enter your password"} autoComplete={isInvite || isCode ? "new-password" : "current-password"} />}
         </div>
 
         {msg && (
-          <div style={{ fontFamily: BRAND.sans, marginTop: 16, background: msgIsGood ? BRAND.greenBg : BRAND.redBg, border: `1px solid ${msgIsGood ? BRAND.green : BRAND.red}`, borderRadius: "var(--radius-control)", padding: "11px 14px", color: msgIsGood ? BRAND.green : BRAND.red, fontSize: 13.5, fontWeight: 600, lineHeight: 1.5 }}>{msg}</div>
+          <div role="alert" style={{ fontFamily: BRAND.sans, marginTop: 16, background: msgIsGood ? BRAND.greenBg : BRAND.redBg, border: `1px solid ${msgIsGood ? BRAND.green : BRAND.red}`, borderRadius: "var(--radius-control)", padding: "11px 14px", color: msgIsGood ? BRAND.green : BRAND.red, fontSize: 13.5, fontWeight: 600, lineHeight: 1.5 }}>{msg}</div>
         )}
 
-        <button
+        <button type="submit"
           disabled={loading}
-          onClick={isInvite ? acceptInvite : isForgot ? forgotPassword : isCode ? resetWithCode : login}
           className="pressable"
           style={{
             width: "100%", height: 54, background: BRAND.btnBg, border: "none", borderRadius: "var(--radius-control)",
@@ -151,6 +154,7 @@ export function LoginScreen({ onReady, onBack }) {
         >
           {loading ? "…" : isInvite ? "Create account" : isForgot ? "Email me a reset link" : isCode ? "Save & log in" : "Continue"}
         </button>
+        </form>
 
         <div style={{ marginTop: 28, textAlign: "center" }}>
           {isForgot ? (

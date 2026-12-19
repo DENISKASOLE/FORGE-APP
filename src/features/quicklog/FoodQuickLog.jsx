@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { BRAND } from "../../theme/tokens.js";
 import { Sheet, SHEET_ABOVE_DOCK } from "../../components/ui/Sheet.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
@@ -49,7 +50,7 @@ function ServingStep({ client, updateClient, food, onDone, onBack, mealKey: fixe
         <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 600 }}>{food.name}</div>
         {food.brand && <div style={{ color: BRAND.muted, fontSize: 13 }}>{food.brand}</div>}
       </div>
-      {!servings ? <div style={{ color: BRAND.muted, fontSize: 13, padding: "16px 0", textAlign: "center" }}>Loading servings…</div> : (
+      {!servings ? <Skeleton rows={2} /> : (
         <>
           {servings.length > 1 && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

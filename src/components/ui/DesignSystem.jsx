@@ -69,7 +69,7 @@ export function SegmentedControl({ options, value, onChange, style = {} }) {
             onClick={() => { if (!active) haptic("tap"); onChange?.(key); }}
             style={{
               position: "relative", zIndex: 1,
-              fontFamily: BRAND.sans, flex: 1, minWidth: 0, textAlign: "center", padding: "9px 2px", border: "none",
+              fontFamily: BRAND.sans, flex: 1, minWidth: 0, textAlign: "center", padding: "12px 2px", minHeight: 44, border: "none",
               borderRadius: 999, fontSize: 11, fontWeight: 800, cursor: "pointer",
               background: "transparent",
               color: active ? "#fff" : BRAND.muted, transition: "color .2s ease",
@@ -91,7 +91,7 @@ export function SectionCard({ title, sub, pill, children, style = {} }) {
       {(title || pill) && (
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
           <div style={{ minWidth: 0 }}>
-            {title && <div style={{ fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>{title}</div>}
+            {title && <h2 style={{ margin: 0, fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>{title}</h2>}
             {sub && <div style={{ color: BRAND.muted, fontSize: 11, lineHeight: 1.45, marginTop: 3 }}>{sub}</div>}
           </div>
           {pill && <span style={{ background: "var(--green-bg)", color: "var(--accent)", borderRadius: 999, padding: "5px 8px", fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" }}>{pill}</span>}
@@ -110,7 +110,7 @@ export function ListRow({ icon, iconBg, iconColor, title, sub, value, valueColor
       onClick={onClick}
       style={{
         fontFamily: BRAND.sans, width: "100%", boxSizing: "border-box", textAlign: "left",
-        display: "flex", alignItems: "center", gap: 10, padding: "10px 0",
+        display: "flex", alignItems: "center", gap: 10, padding: "10px 0", minHeight: 44,
         background: "transparent", border: "none",
         borderBottom: last ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`,
         cursor: onClick ? "pointer" : "default",
@@ -223,7 +223,7 @@ export function InsightCard({ lead = "Insight:", children, style = {} }) {
 export function EmptyState({ title, sub, action, style = {} }) {
   return (
     <div style={{ background: BRAND.card, border: `${BRAND.hairline} dashed var(--line-strong)`, borderRadius: "var(--radius-card-v2)", padding: "22px 18px", textAlign: "center", boxSizing: "border-box", ...style }}>
-      <div style={{ fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>{title}</div>
+      <h2 style={{ margin: 0, fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>{title}</h2>
       {sub && <div style={{ color: BRAND.muted, fontSize: 12, lineHeight: 1.55, marginTop: 5 }}>{sub}</div>}
       {action && <div style={{ marginTop: 14 }}>{action}</div>}
     </div>

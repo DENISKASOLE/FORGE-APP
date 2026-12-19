@@ -39,7 +39,7 @@ function AITrainingInsightCard({ client }) {
     <div className="glass-soft" style={{ padding: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: insight ? 10 : 0 }}>
         <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.muted, letterSpacing: "0.14em", textTransform: "uppercase" }}>AI Training Insight</div>
-        <button onClick={generate} disabled={loading} style={{ fontFamily: BRAND.sans, background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "6px 12px", fontWeight: 500, fontSize: 11, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.6 : 1, whiteSpace: "nowrap", flexShrink: 0 }}>{loading ? "Thinking..." : insight ? "Refresh" : "Get Insight ✨"}</button>
+        <button onClick={generate} disabled={loading} style={{ fontFamily: BRAND.sans, background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "6px 12px", fontWeight: 500, fontSize: 11, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.6 : 1, whiteSpace: "nowrap", flexShrink: 0 }}>{loading ? "Thinking..." : insight ? "Refresh" : "Get Insight "}</button>
       </div>
       {!insight && !loading && <div style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.dim, lineHeight: 1.5 }}>Spot patterns across your recent training that a single session can't show.</div>}
       {insight && (
@@ -74,7 +74,7 @@ function AIClientSummaryCard({ client }) {
           <div style={{ fontFamily: BRAND.sans, fontSize: 8, fontWeight: 500, color: BRAND.muted, letterSpacing: "0.14em", textTransform: "uppercase" }}>Coach only</div>
           <div style={{ fontFamily: BRAND.display, fontWeight: 700, fontSize: 16, color: BRAND.text, marginTop: 2 }}>AI Client Summary</div>
         </div>
-        <button onClick={generate} disabled={loading} style={{ fontFamily: BRAND.sans, background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "8px 14px", fontWeight: 500, fontSize: 12, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.6 : 1, whiteSpace: "nowrap", flexShrink: 0 }}>{loading ? "Thinking..." : summary ? "Regenerate" : "Generate ✨"}</button>
+        <button onClick={generate} disabled={loading} style={{ fontFamily: BRAND.sans, background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "8px 14px", fontWeight: 500, fontSize: 12, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.6 : 1, whiteSpace: "nowrap", flexShrink: 0 }}>{loading ? "Thinking..." : summary ? "Regenerate" : "Generate "}</button>
       </div>
       {!summary && !loading && <div style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.dim, lineHeight: 1.5 }}>Analyzes the last 4 weeks of training, nutrition, and habits into one read - useful before a check-in call.</div>}
       {summary && (
@@ -82,25 +82,25 @@ function AIClientSummaryCard({ client }) {
           <div style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: 500, color: BRAND.text, lineHeight: 1.4 }}>{summary.headline}</div>
           {summary.trainingHighlights?.length > 0 && (
             <div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.green, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Training — working</div>
+              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.green, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Training, working</div>
               {summary.trainingHighlights.map((t, i) => <div key={i} style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, lineHeight: 1.5 }}>• {t}</div>)}
             </div>
           )}
           {summary.trainingConcerns?.length > 0 && (
             <div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.red, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Training — concerns</div>
+              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.red, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Training, concerns</div>
               {summary.trainingConcerns.map((t, i) => <div key={i} style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, lineHeight: 1.5 }}>• {t}</div>)}
             </div>
           )}
           {summary.nutritionHighlights?.length > 0 && (
             <div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.green, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Nutrition — working</div>
+              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.green, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Nutrition, working</div>
               {summary.nutritionHighlights.map((t, i) => <div key={i} style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, lineHeight: 1.5 }}>• {t}</div>)}
             </div>
           )}
           {summary.nutritionConcerns?.length > 0 && (
             <div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.red, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Nutrition — concerns</div>
+              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.red, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Nutrition, concerns</div>
               {summary.nutritionConcerns.map((t, i) => <div key={i} style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, lineHeight: 1.5 }}>• {t}</div>)}
             </div>
           )}
@@ -284,7 +284,7 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
         </div>
       </SectionCard>
     )}
-    {pbs.length > 0 && <InsightCard lead="Latest PB:">{pbs[0].name} — {pbs[0].detail}. That is the work showing up.</InsightCard>}
+    {pbs.length > 0 && <InsightCard lead="Latest PB:">{pbs[0].name}, {pbs[0].detail}. That is the work showing up.</InsightCard>}
     </>)}
 
     {isCoach && <AIClientSummaryCard client={client} />}

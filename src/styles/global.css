@@ -4,5 +4,19 @@
   font: 500 11px/1 var(--sans);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@keyframes forge-skeleton-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.forge-skeleton{animation:forge-skeleton-pulse 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.forge-skeleton{animation:none}}
+/* Responsive ladder, documented: phone <=520, tablet <=760, desktop <=1020, wide >1180.
+   JS useIsMobile mirrors these for shell choice; CSS handles layout safety. */
+@media (max-width:360px){body{font-size:15px} .app-shell{max-width:100%}}
+@media (max-width:520px){h1{overflow-wrap:anywhere}}
+@media (min-width:761px) and (max-width:1020px){.app-shell{max-width:760px}}
+@media (min-width:1181px){.app-shell{max-width:1180px}}
+button,[role="button"]{min-height:40px}
+input[type="checkbox"],input[type="radio"]{width:22px;height:22px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
