@@ -522,8 +522,8 @@ function ContributionSheet({ initial, vaults, onClose, onSave }) {
 
 // Phase 4 insights: monthly report, forecast, price simulator and the
 // unrecorded-payments checklist. All figures come from the already
-// private-mode-filtered transactions/clients passed in, so locked mode
-// never leaks online-client or personal amounts here.
+// private-mode-filtered transactions passed in, so locked mode never
+// leaks personal amounts here. Client revenue always shows.
 function changeText(change, format = formatAED) {
   if (!change || change.delta === 0) return "same as last month";
   const arrow = change.delta > 0 ? "▲" : "▼";
@@ -690,10 +690,9 @@ function ReconciliationCard({ items, total, onRecord, recordingKey }) {
 
 // Coach-only finances, restructured (Phase 3 design v2): Today /
 // Business / Personal / Activity on the existing ledger engine.
-// `clients` is the already private-mode-filtered list from
-// CoachDashboard; `allClients` only identifies hidden online-client
-// rows so their revenue never shows while private mode is locked.
-export function FinancesScreen({ user, clients, allClients, privateUnlocked, selectClient, onBack }) {
+// Private mode only locks personal money. All clients, including
+// Online and Self-guided, and their revenue always show.
+export function FinancesScreen({ user, clients, privateUnlocked, selectClient, onBack }) {
   const isMobile = useIsMobile(520);
   const [tab, setTab] = useState("today");
   const [month, setMonth] = useState(monthKeyOf());
@@ -720,19 +719,11 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
     return () => { active = false; };
   }, [user.id, reloadKey]);
 
-  const hiddenClientIds = useMemo(() => {
-    if (privateUnlocked) return new Set();
-    return new Set((allClients || []).filter((c) => (c.clientType || "1:1") === "Online").map((c) => c.id));
-  }, [allClients, privateUnlocked]);
-  // While private mode is locked, hide online-client rows AND all
-  // personal money; the Personal tab stays fully locked too.
+  // While private mode is locked, hide personal money only; the
+  // Personal tab stays fully locked too.
   const visibleTx = useMemo(
-    () => state.transactions.filter((t) => {
-      if (t.clientId && hiddenClientIds.has(t.clientId)) return false;
-      if (!privateUnlocked && (t.scope === "personal" || t.type === "contribution")) return false;
-      return true;
-    }),
-    [state.transactions, hiddenClientIds, privateUnlocked],
+    () => state.transactions.filter((t) => privateUnlocked || (t.scope !== "personal" && t.type !== "contribution")),
+    [state.transactions, privateUnlocked],
   );
 
   const summary = useMemo(() => summarizeMonth(visibleTx, month), [visibleTx, month]);
@@ -886,8 +877,8 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
         </div>
       </div>
       <SegmentedControl options={TABS} value={tab} onChange={setTab} />
-      {!privateUnlocked && hiddenClientIds.size > 0 && (
-        <div style={{ ...mutedStyle, fontSize: 12 }}>Online-client and personal finances are hidden while private mode is locked.</div>
+      {!privateUnlocked && (
+        <div style={{ ...mutedStyle, fontSize: 12 }}>Personal finances are hidden while private mode is locked.</div>
       )}
       {loadError && <EmptyState title="Could not load finances" sub={loadError} action={<Button onClick={() => { setLoading(true); setReloadKey((k) => k + 1); }}>Try again</Button>} />}
 
@@ -1058,7 +1049,7 @@ export function FinancesScreen({ user, clients, allClients, privateUnlocked, sel
         !privateUnlocked ? (
           <Empty
             title="Personal finances are locked"
-            body="Your personal money stays hidden while private mode is locked, the same way online clients do. Unlock private mode to see your Conscious Spending Plan."
+            body="Your personal money stays hidden while private mode is locked. Unlock private mode to see your Conscious Spending Plan."
           />
         ) : (
           <>

@@ -4,11 +4,7 @@ import { BRAND } from "../../theme/tokens.js";
 import { useIsMobile } from "../../lib/browser.js";
 import { humanError } from "../../lib/humanError.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
-
-function inviteCodeFromUrl() {
-  if (typeof window === "undefined") return "";
-  return new URL(window.location.href).searchParams.get("invite") || "";
-}
+import { inviteCodeFromUrl, validateInviteSignup } from "./inviteSignup.js";
 
 // Text box for the sign-in screens (Nov 2026 redesign, after the UP login):
 // sentence-case label above a rounded pill field; the border turns ink
@@ -55,7 +51,7 @@ function EyeIcon({ off }) {
 
 export function LoginScreen({ onReady, onBack }) {
   const isMobile = useIsMobile(520);
-  const urlInvite = inviteCodeFromUrl();
+  const urlInvite = typeof window === "undefined" ? "" : inviteCodeFromUrl(window.location.href);
   const [mode, setMode] = useState(urlInvite ? "invite" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -90,10 +86,12 @@ export function LoginScreen({ onReady, onBack }) {
     onReady?.();
   }
   async function acceptInvite() {
+    const check = validateInviteSignup({ email, code: inviteCode, password });
+    if (check.error) { setMsg(check.error); return; }
     setLoading(true); setMsg("");
     try {
-      const res = await callAuth({ action: "signup", code: inviteCode, password });
-      await signInAfter(res.email);
+      const res = await callAuth({ action: "signup", email: check.email, code: check.code, password: check.password });
+      await signInAfter(res.email || check.email);
     } catch (e) { setMsg(humanError(e)); }
     setLoading(false);
   }
@@ -134,8 +132,8 @@ export function LoginScreen({ onReady, onBack }) {
 
         <form onSubmit={(e) => { e.preventDefault(); (isInvite ? acceptInvite : isForgot ? forgotPassword : isCode ? resetWithCode : login)(); }} noValidate>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: isMobile ? 26 : 32 }}>
-          {isInvite && <AuthField label="Invite code" value={inviteCode} onChange={setInviteCode} placeholder="ABC123" autoComplete="off" />}
-          {!isInvite && <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />}
+          <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />
+          {isInvite && <AuthField label="Invite code" value={inviteCode} onChange={(v) => setInviteCode(v.toUpperCase())} placeholder="ABC123" autoComplete="off" />}
           {isCode && <AuthField label="Code from your coach" value={resetCode} onChange={(v) => setResetCode(v.toUpperCase())} placeholder="8 characters" autoComplete="one-time-code" />}
           {!isForgot && <AuthField label={isCode ? "New password" : "Password"} value={password} onChange={setPassword} type="password" placeholder={isInvite || isCode ? "At least 6 characters" : "Enter your password"} autoComplete={isInvite || isCode ? "new-password" : "current-password"} />}
         </div>

@@ -5,9 +5,12 @@
 // the client is instead.
 //
 // Actions (POST JSON body, called signed-out with the anon key):
-//   { action: "signup", code, password }
-//      Creates the client's login for the invite with that code, already
-//      confirmed, and links it to the client profile. The app then signs in.
+//   { action: "signup", email, code, password }
+//      Creates the client's login with the email they enter (it becomes
+//      their login and is saved on the client profile), already confirmed,
+//      and links it to the client profile. The app then signs in. Email
+//      may be omitted by an older cached app, then the coach's stored
+//      email for that client is used.
 //   { action: "reset", email, code, password }
 //      The coach pressed "Reset password" (which put a fresh code on the
 //      client). Sets the new password for that client's login, then
@@ -52,12 +55,12 @@ async function findUserByEmail(email: string) {
   return null;
 }
 
-async function signup(code: string, password: string) {
+async function signup(emailInput: string, code: string, password: string) {
   const { data: client } = await admin.from("clients").select("id, name, email, client_user_id, invite_status").eq("invite_code", code).maybeSingle();
   if (!client) return fail("That invite code wasn't found. Check it with your coach.");
   if (client.client_user_id) return fail("This invite is already used. Log in instead, or ask your coach for a password reset code.");
-  const email = cleanEmail(client.email);
-  if (!email) return fail("Your coach hasn't added your email yet. Ask them to add it, then try again.");
+  const email = emailInput || cleanEmail(client.email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter your email, it becomes your login.");
 
   let userId: string;
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name: client.name, role: "client" } });
@@ -73,7 +76,7 @@ async function signup(code: string, password: string) {
     if (upd.error) return fail(upd.error.message);
     userId = existing.id;
   }
-  const { error } = await admin.from("clients").update({ client_user_id: userId, invite_status: "accepted", invite_code: newCode() }).eq("id", client.id);
+  const { error } = await admin.from("clients").update({ client_user_id: userId, email, invite_status: "accepted", invite_code: newCode() }).eq("id", client.id);
   if (error) return fail(error.message, 500);
   return json({ ok: true, email });
 }
@@ -99,7 +102,7 @@ Deno.serve(async (req) => {
   if (code.length < 4) return fail("Enter the code from your coach.");
   if (password.length < 6) return fail("Choose a password with at least 6 characters.");
   try {
-    if (body?.action === "signup") return await signup(code, password);
+    if (body?.action === "signup") return await signup(cleanEmail(body?.email), code, password);
     if (body?.action === "reset") {
       const email = cleanEmail(body?.email);
       if (!email) return fail("Enter your email.");
