@@ -3,8 +3,7 @@ import { BRAND } from "../../theme/tokens.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { isoDate } from "../../lib/dateUtils.js";
 import { upsertSection } from "../../lib/clientData.js";
-import { currentProgramWeek, workoutForDay, exerciseCountOf, buildProgramDays } from "../../lib/programModel.js";
-import { CalendarDayMark } from "../../components/ui/CalendarStrip.jsx";
+import { currentProgramWeek, workoutForDay, exerciseCountOf } from "../../lib/programModel.js";
 import { sessionForWorkout, parseSeconds } from "../../lib/trainingLogs.js";
 import { ChallengeHomeCard } from "../challenges/ChallengeScreens.jsx";
 import { NotificationBell } from "./NotificationBell.jsx";
@@ -73,16 +72,8 @@ export function HomeDaily({ client, updateClient, goTo, openLog, onOpenNotificat
   const isToday = dateISO === todayISO;
   const firstName = (client.name || "").split(" ")[0];
   const days = weekOf(dateISO);
-  // Tiny tick/X/dot under each date (Denis, 2026-12-21), same
-  // states as Train week: done tick, missed X, started amber dot,
-  // scheduled teal dot, rest nothing. Future completed flag stale.
-  const dayState = {};
-  for (const d of buildProgramDays(client.program, client.trainingLogs)) {
-    dayState[d.dateISO] = d.isRest ? "rest"
-      : d.session?.status === "in_progress" || d.state === "in_progress" ? "started"
-      : d.state === "completed" && d.dateISO <= todayISO ? "done"
-      : d.dateISO < todayISO ? "missed" : "scheduled";
-  }
+  // Home calendar is plain (Denis, 2026-12-21): just past/coming
+  // days, no dots, ticks, X or status marks. Those live on Train.
   const monthLabel = new Date(`${dateISO}T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" }).toUpperCase();
 
   const { trainDone, trainTotal } = workoutToday(client);
@@ -143,14 +134,11 @@ export function HomeDaily({ client, updateClient, goTo, openLog, onOpenNotificat
                 // Denis, 2026-12-21: future days were too grey to read.
                 // A little darker/bolder, past days still strongest,
                 // selected day unchanged.
-                color: on ? BRAND.btnInk : past ? "color-mix(in srgb, var(--ink) 78%, transparent)" : "color-mix(in srgb, var(--ink) 62%, transparent)",
-                fontSize: 12, fontWeight: on ? 600 : past ? 700 : 650 }}>
+                color: on ? BRAND.btnInk : past ? "color-mix(in srgb, var(--ink) 86%, transparent)" : "color-mix(in srgb, var(--ink) 70%, transparent)",
+                fontSize: 12, fontWeight: on ? 600 : past ? 750 : 700 }}>
               {d.name}
-              <div style={{ fontSize: 16, fontWeight: on ? 700 : past ? 800 : 750, marginTop: 4,
-                color: on ? BRAND.btnInk : past ? BRAND.text : "color-mix(in srgb, var(--ink) 72%, transparent)" }}>{d.num}</div>
-              <span style={{ display: "flex", justifyContent: "center" }}>
-                <CalendarDayMark state={dayState[d.iso] || "rest"} onDark={on} />
-              </span>
+              <div style={{ fontSize: 16, fontWeight: on ? 700 : past ? 850 : 800, marginTop: 4,
+                color: on ? BRAND.btnInk : past ? BRAND.text : "color-mix(in srgb, var(--ink) 80%, transparent)" }}>{d.num}</div>
             </button>
           );
         })}
