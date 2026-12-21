@@ -12,7 +12,7 @@ const days = [
   { key: "2026-12-20", name: "Sun", num: 20, state: "rest" },
 ];
 
-describe("CalendarStrip Home visual, fancy today pill, 4px dots (Denis final, 2026-12-16)", () => {
+describe("CalendarStrip Home visual, fancy today pill, tiny tick/X/dot (Denis, 2026-12-21)", () => {
   it("weekday above number, today pale mint pill with thick teal bottom edge, tiny dots", () => {
     const html = renderToString(<CalendarStrip days={days} todayISO="2026-12-16" onSelect={() => {}} />);
     // Weekday labels all present, including today's Wed (no "Today" label).
@@ -28,23 +28,32 @@ describe("CalendarStrip Home visual, fancy today pill, 4px dots (Denis final, 20
     expect(html).toContain("border-radius:20px");
     expect(html).toContain("color:var(--accent)");
     expect(html).not.toContain("background:var(--btn-bg)");
-    // Status only as 4px dots: red missed, amber started, teal
-    // scheduled/done; today a 5px teal dot; rest has no dot.
-    expect(dotColor("missed")).toBe("var(--red)");
+    // Tiny marks only: 9px green tick done, 8px red X missed,
+    // 4px teal dot scheduled, amber dot started, rest nothing.
+    expect(dotColor("missed")).toBeNull();
+    expect(dotColor("done")).toBeNull();
     expect(dotColor("started")).toContain("var(--yellow)");
     expect(dotColor("scheduled")).toBe("var(--accent)");
-    expect(dotColor("done")).toBe("var(--accent)");
     expect(dotColor("rest")).toBeNull();
-    expect(dotColor("rest", true)).toBe("var(--accent)");
+    expect(html).toContain('data-mark="done"');
+    expect(html).toContain('data-mark="missed"');
+    expect(html).toContain('data-mark="started"');
+    expect(html).toContain('data-mark="scheduled"');
+    expect(html).not.toContain('data-mark="rest"');
+    expect(html).toContain('width="9" height="9"');
+    expect(html).toContain('width="8" height="8"');
     expect(html).toContain("width:4px;height:4px");
-    expect(html).toContain("width:5px;height:5px"); // today dot
-    expect(html).toContain('data-dot="missed"');
-    expect(html).toContain('data-dot="started"');
-    expect(html).not.toContain('data-dot="rest"');
     expect(html).not.toContain("data-day-state");
     expect(html).not.toContain("aspect-ratio");
     expect(html).not.toContain("✓");
-    // All days same ink, future not grey/faded; aria keeps state text.
+    // Denis, 2026-12-21: past strongest, future a little
+    // darker/bolder than before but still a step lighter.
+    expect(html).toContain("color:color-mix(in srgb, var(--ink) 78%, transparent)");
+    expect(html).toContain("color:color-mix(in srgb, var(--ink) 62%, transparent)");
+    expect(html).toContain("color:color-mix(in srgb, var(--ink) 72%, transparent)");
+    expect(html).toContain("font-weight:700");
+    expect(html).toContain("font-weight:650");
+    expect(html).toContain("font-weight:750");
     expect(html).not.toContain("opacity:0.4");
     expect(html).toContain("needs resume");
     expect(html).toContain(", today");
@@ -65,13 +74,14 @@ describe("CalendarStrip Home visual, fancy today pill, 4px dots (Denis final, 20
     expect(today).toContain("color:var(--ink)");
     expect(today).toContain('data-today="true"');
     const past = renderToString(<CalendarDayNumber num={14} state="missed" />);
-    expect(past).toContain('data-dot="missed"');
+    expect(past).toContain('data-mark="missed"');
     expect(past).toContain("background:transparent");
     expect(past).toContain("color:var(--ink)");
+    const doneDay = renderToString(<CalendarDayNumber num={15} state="done" />);
+    expect(doneDay).toContain('data-mark="done"');
     const future = renderToString(<CalendarDayNumber num={18} />);
     expect(future).toContain("color:var(--ink)");
-    expect(today).toContain("width:5px;height:5px"); // 5px teal dot on today
-    expect(today).toContain("background:var(--accent)");
-    expect(future).not.toContain("data-dot="); // rest: no dot
+    expect(today).toContain('data-mark="scheduled"'); // teal dot today
+    expect(future).not.toContain("data-mark="); // rest: no mark
   });
 });
