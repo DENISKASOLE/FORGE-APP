@@ -3,7 +3,7 @@
 // week, logger and finish summary must all render from real program data.
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
-import { ProgramWeekView, ProgramMonthView, ProgramTab, WorkoutSession, DayDetail, TrainDayRow, ExercisePreviewSheet, trainRingState } from "./TrainScreens.jsx";
+import { ProgramBuilder, ProgramWeekView, ProgramMonthView, ProgramTab, WorkoutSession, DayDetail, TrainDayRow, ExercisePreviewSheet, trainRingState } from "./TrainScreens.jsx";
 import { SetLogRows } from "./SetLogRows.jsx";
 import { rpePickerDismissedBy } from "./trainRoadmap.js";
 import { readFileSync } from "node:fs";
@@ -673,5 +673,19 @@ describe("calendar Home visual + week/month (Denis final, 2026-12-16)", () => {
     expect(html).toContain('data-today="true"');
     expect(html).not.toContain("data-day-state=");
     expect(html).not.toContain("Scheduled days show");
+  });
+});
+
+describe("program builder save bar (Denis, 2026-12-21)", () => {
+  it("save endings render above the builder modal backdrop", () => {
+    const program = sampleProgram();
+    const client = { id: "c1", name: "DENIS", goal: "Build muscle", trainer_id: null };
+    const html = renderToString(<ProgramBuilder client={client} program={program} onClose={() => {}} onSave={() => {}} />);
+    expect(html).toContain("Save program");
+    expect(html).toContain("Save as template");
+    expect(html).toContain("Send to client");
+    // Modal backdrop is z-index 1000; the fixed save bar must beat it,
+    // otherwise it hides behind the blur and cannot be tapped.
+    expect(html).toContain("z-index:1100");
   });
 });
