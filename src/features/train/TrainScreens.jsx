@@ -441,6 +441,8 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
   const [wo, setWo] = useState(0);
   const [templates, setTemplates] = useState([]);
   const [savingTpl, setSavingTpl] = useState(false);
+  const [savingProgram, setSavingProgram] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState(null);
   const [quality, setQuality] = useState("Power");
   const [pdfBusy, setPdfBusy] = useState(false);
   const [customLibrary, setCustomLibrary] = useState([]);
@@ -483,6 +485,17 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
       setP(spliced);
     } else setP(normalizeProgramDays({ ...incoming, startDate: p.startDate || incoming.startDate }));
     setWk(0); setWo(0);
+  }
+  const programSaved = savedSnapshot !== null && savedSnapshot === JSON.stringify(p);
+  async function saveProgram() {
+    if (savingProgram || programSaved) return;
+    setSavingProgram(true);
+    try {
+      await onSave(p);
+      setSavedSnapshot(JSON.stringify(p));
+    } catch {
+      showToast("Couldn't save the program. Check your connection and try again.", "error");
+    } finally { setSavingProgram(false); }
   }
   async function sendProgramPdf() {
     setPdfBusy(true);
@@ -693,8 +706,10 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
             </div>
           </aside>
         </div>
-        <FixedActionBar label="Save program" maxWidth={760}>
-          <Button onClick={() => onSave(p)} style={{ flex: 1, minWidth: 130 }}>Save program</Button>
+        {/* Builder is a modal (z-index 1000); the save bar must sit above it
+            or it renders behind the backdrop and cannot be seen or tapped. */}
+        <FixedActionBar label="Save program" maxWidth={760} zIndex={1100}>
+          <Button onClick={saveProgram} disabled={savingProgram || programSaved} style={{ flex: 1, minWidth: 130 }}>{savingProgram ? "Saving..." : programSaved ? "Saved" : "Save program"}</Button>
           <Button variant="dark" disabled={savingTpl} onClick={saveAsTemplate}>{savingTpl ? "Saving..." : "Save as template"}</Button>
           <Button variant="dark" disabled={pdfBusy} onClick={sendProgramPdf}>{pdfBusy ? "Making PDF..." : "Send to client · PDF"}</Button>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
