@@ -3,7 +3,8 @@ import { BRAND } from "../../theme/tokens.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { isoDate } from "../../lib/dateUtils.js";
 import { upsertSection } from "../../lib/clientData.js";
-import { currentProgramWeek, workoutForDay, exerciseCountOf } from "../../lib/programModel.js";
+import { currentProgramWeek, workoutForDay, exerciseCountOf, buildProgramDays } from "../../lib/programModel.js";
+import { CalendarDayMark } from "../../components/ui/CalendarStrip.jsx";
 import { sessionForWorkout, parseSeconds } from "../../lib/trainingLogs.js";
 import { ChallengeHomeCard } from "../challenges/ChallengeScreens.jsx";
 import { NotificationBell } from "./NotificationBell.jsx";
@@ -72,6 +73,16 @@ export function HomeDaily({ client, updateClient, goTo, openLog, onOpenNotificat
   const isToday = dateISO === todayISO;
   const firstName = (client.name || "").split(" ")[0];
   const days = weekOf(dateISO);
+  // Tiny tick/X/dot under each date (Denis, 2026-12-21), same
+  // states as Train week: done tick, missed X, started amber dot,
+  // scheduled teal dot, rest nothing. Future completed flag stale.
+  const dayState = {};
+  for (const d of buildProgramDays(client.program, client.trainingLogs)) {
+    dayState[d.dateISO] = d.isRest ? "rest"
+      : d.session?.status === "in_progress" || d.state === "in_progress" ? "started"
+      : d.state === "completed" && d.dateISO <= todayISO ? "done"
+      : d.dateISO < todayISO ? "missed" : "scheduled";
+  }
   const monthLabel = new Date(`${dateISO}T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" }).toUpperCase();
 
   const { trainDone, trainTotal } = workoutToday(client);
@@ -125,12 +136,21 @@ export function HomeDaily({ client, updateClient, goTo, openLog, onOpenNotificat
       <div style={{ textAlign: "center", fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", color: BRAND.dim, marginTop: -4 }}>{monthLabel}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4 }}>
         {days.map((d) => {
-          const on = d.iso === dateISO, future = d.iso > todayISO;
+          const on = d.iso === dateISO, future = d.iso > todayISO, past = d.iso < todayISO;
           return (
             <button key={d.iso} onClick={() => !future && setDateISO(d.iso)} disabled={future} aria-pressed={on}
-              style={{ padding: "8px 0", borderRadius: 14, border: "none", cursor: future ? "default" : "pointer", fontFamily: "inherit", background: on ? BRAND.btnBg : "transparent", color: on ? BRAND.btnInk : BRAND.muted, opacity: future ? 0.4 : 1, fontSize: 12, fontWeight: 600 }}>
+              style={{ padding: "8px 0", borderRadius: 14, border: "none", cursor: future ? "default" : "pointer", fontFamily: "inherit", background: on ? BRAND.btnBg : "transparent",
+                // Denis, 2026-12-21: future days were too grey to read.
+                // A little darker/bolder, past days still strongest,
+                // selected day unchanged.
+                color: on ? BRAND.btnInk : past ? "color-mix(in srgb, var(--ink) 78%, transparent)" : "color-mix(in srgb, var(--ink) 62%, transparent)",
+                fontSize: 12, fontWeight: on ? 600 : past ? 700 : 650 }}>
               {d.name}
-              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4, color: on ? BRAND.btnInk : BRAND.text }}>{d.num}</div>
+              <div style={{ fontSize: 16, fontWeight: on ? 700 : past ? 800 : 750, marginTop: 4,
+                color: on ? BRAND.btnInk : past ? BRAND.text : "color-mix(in srgb, var(--ink) 72%, transparent)" }}>{d.num}</div>
+              <span style={{ display: "flex", justifyContent: "center" }}>
+                <CalendarDayMark state={dayState[d.iso] || "rest"} onDark={on} />
+              </span>
             </button>
           );
         })}
