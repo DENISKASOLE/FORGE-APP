@@ -510,6 +510,45 @@ button, [role="button"], a, label, input, select, textarea { touch-action: manip
   -webkit-overflow-scrolling: touch;
 }
 
+/* Coach blue experiment (Denis, 2026-12-22): coach end only, client
+   app untouched. Everywhere coach green/teal was, blue goes - sampled
+   from Denis's screenshot: Allow button gradient #0464D5 -> #4055E4
+   (blue to indigo), "Needs approval" light blue #65ADFF. Not too much
+   blue: canvas, cards and ink stay cream/dark exactly as they are;
+   only the accent family changes. Semantic green stays green
+   (--green untouched: success, logger tick, paid/income), WhatsApp
+   brand green and red/amber warnings are untouched. data-coach is
+   set in App.jsx only for a confirmed coach session, never for the
+   client portal. */
+html[data-coach="true"]{
+  --accent:#1459C8; --accent-deep:#0B3E96; --gold:#65ADFF;
+  --btn-bg:linear-gradient(90deg,#0464D5,#4055E4); --btn-ink:#FFFFFF;
+  --blue:#1459C8; --blue-bg:rgba(20,89,200,.13);
+  --today-bg:#E3EDFF;
+  --liquid-teal:rgba(10,92,214,.90);
+  --liquid-pill:rgba(101,173,255,.30);
+  --hero-teal:linear-gradient(150deg,#0A56C4,#2E3FB8);
+  --hero-support:#C9DCFF; --hero-shadow:0 16px 36px -16px rgba(20,60,180,.55);
+  --pill-bg:rgba(20,89,200,.13); --icon-tile-bg:rgba(20,89,200,.13);
+  --cinematic-gradient:
+    radial-gradient(90% 45% at 15% -5%, #E8EFFC 0, transparent 60%),
+    radial-gradient(80% 45% at 100% 100%, #FBEFD9 0, transparent 60%),
+    #F5F2EC;
+}
+html[data-coach="true"][data-theme="dark"],
+:root:not([data-theme="light"])[data-coach="true"]{
+  --accent:#65ADFF; --accent-deep:#2E5FD0; --gold:#8FC0FF;
+  --btn-bg:linear-gradient(90deg,#0464D5,#4055E4); --btn-ink:#FFFFFF;
+  --blue:#65ADFF; --blue-bg:rgba(101,173,255,.16);
+  --today-bg:#16263F;
+  --liquid-teal:rgba(16,95,216,.92);
+  --liquid-pill:rgba(101,173,255,.30);
+  --hero-teal:linear-gradient(150deg,#0B4FB8,#27348F);
+  --hero-support:#BCD4FF; --hero-shadow:0 16px 36px -16px rgba(20,60,180,.6);
+  --pill-bg:rgba(101,173,255,.16); --icon-tile-bg:rgba(101,173,255,.16);
+  --cinematic-gradient:#0A0A0A;
+}
+
 /* Coach menu hidden (Denis 2026-12-22): Hide means full screen. The
    shell column is 0px and the content max-width cap is lifted so the
    page genuinely uses the whole width. Coach shell only; the client

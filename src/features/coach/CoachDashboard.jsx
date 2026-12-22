@@ -101,7 +101,7 @@ export function AddClientModal({ onClose, onCreate }) {
                 const active = type === t.value;
                 return (
                   <button key={t.value} type="button" aria-pressed={active} onClick={() => chooseType(t.value)}
-                    style={{ fontFamily: BRAND.sans, textAlign: "left", background: BRAND.card, color: BRAND.text, border: `${active ? 2 : BRAND.hairline} solid ${active ? BRAND.btnBg : BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 16, cursor: "pointer" }}>
+                    style={{ fontFamily: BRAND.sans, textAlign: "left", background: BRAND.card, color: BRAND.text, border: `${active ? 2 : BRAND.hairline} solid ${active ? BRAND.accent : BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 16, cursor: "pointer" }}>
                     <div style={{ fontFamily: BRAND.display, fontSize: 18, fontWeight: 600, letterSpacing: "-0.01em" }}>{t.label}</div>
                     <div style={{ display: "grid", gap: 3, marginTop: 8 }}>
                       {t.lines.map(([k, v]) => (

@@ -42,6 +42,15 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => { applyPageMeta(location.pathname); }, [location.pathname]);
+  // Coach blue experiment (Denis, 2026-12-22): the coach end swaps the
+  // green/teal accent family for blue (Allow-button gradient) via
+  // html[data-coach="true"] token overrides in theme.css. Set only for a
+  // confirmed coach session, never the client portal, so the client app
+  // is untouched. Sheets/bars portal to <body>, still under <html>.
+  useEffect(() => {
+    if (isCoachConfirmed && !clientPortal) document.documentElement.dataset.coach = "true";
+    else delete document.documentElement.dataset.coach;
+  }, [isCoachConfirmed, clientPortal]);
   // Login renders on whatever URL the phone was left on. A valid coach at
   // "/" or a valid client at "/coach/..." must land home, not on the 404
   // (PR #170 turned the old catch-all redirect into a real 404). Known
