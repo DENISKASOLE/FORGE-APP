@@ -19,20 +19,20 @@ export function HeroCard({ eyebrow, value, support, stats = [], onClick, style =
       onClick={onClick}
       style={{
         fontFamily: BRAND.sans, textAlign: "left", width: "100%", boxSizing: "border-box",
-        background: "var(--hero-teal)", color: "#fff", border: "none",
+        background: "var(--hero-teal)", color: "var(--hero-ink, #fff)", border: "var(--hairline) solid var(--hero-line, transparent)",
         borderRadius: "var(--radius-hero)", padding: 18, cursor: onClick ? "pointer" : "default",
-        boxShadow: "0 16px 36px -16px rgba(10,71,68,.55)", ...style,
+        boxShadow: "var(--hero-shadow, 0 16px 36px -16px rgba(10,71,68,.55))", ...style,
       }}
     >
       {eyebrow && (
-        <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.13em", textTransform: "uppercase", color: "var(--gold)" }}>{eyebrow}</div>
+        <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.13em", textTransform: "uppercase", color: "var(--hero-eyebrow, var(--gold))" }}>{eyebrow}</div>
       )}
       <div style={{ fontFamily: BRAND.display, fontSize: 36, fontWeight: 700, letterSpacing: "-0.05em", lineHeight: 1.08, margin: "7px 0 3px", fontVariantNumeric: "tabular-nums" }}>{value}</div>
       {support && <div style={{ color: "var(--hero-support)", fontSize: 11.5, lineHeight: 1.5 }}>{support}</div>}
       {stats.length > 0 && (
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           {stats.slice(0, 3).map((s) => (
-            <div key={s.label} style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,.11)", borderRadius: 13, padding: 9 }}>
+            <div key={s.label} style={{ flex: 1, minWidth: 0, background: "var(--hero-stat, rgba(255,255,255,.11))", borderRadius: 13, padding: 9 }}>
               <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--hero-support)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.label}</div>
               <div style={{ fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, marginTop: 3, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.value}</div>
             </div>
@@ -94,7 +94,7 @@ export function SectionCard({ title, sub, pill, children, style = {} }) {
             {title && <h2 style={{ margin: 0, fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text }}>{title}</h2>}
             {sub && <div style={{ color: BRAND.muted, fontSize: 11, lineHeight: 1.45, marginTop: 3 }}>{sub}</div>}
           </div>
-          {pill && <span style={{ background: "var(--green-bg)", color: "var(--accent)", borderRadius: 999, padding: "5px 8px", fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" }}>{pill}</span>}
+          {pill && <span style={{ background: "var(--pill-bg, var(--green-bg))", color: "var(--accent)", borderRadius: 999, padding: "5px 8px", fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" }}>{pill}</span>}
         </div>
       )}
       {children}
@@ -117,7 +117,7 @@ export function ListRow({ icon, iconBg, iconColor, title, sub, value, valueColor
       }}
     >
       {icon != null && (
-        <span style={{ width: 34, height: 34, borderRadius: 11, display: "grid", placeItems: "center", flexShrink: 0, fontSize: 13, fontWeight: 800, background: iconBg || "var(--green-bg)", color: iconColor || "var(--accent)" }}>{icon}</span>
+        <span style={{ width: 34, height: 34, borderRadius: 11, display: "grid", placeItems: "center", flexShrink: 0, fontSize: 13, fontWeight: 800, background: iconBg || "var(--icon-tile-bg, var(--green-bg))", color: iconColor || "var(--accent)" }}>{icon}</span>
       )}
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: BRAND.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</span>

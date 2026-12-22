@@ -52,7 +52,7 @@ export function MeasurementsTab({ client, updateClient, isCoach }) {
             {latest ? `Latest · ${shortDate(latest.date)}` : "Measurements"}
           </div>
         </div>
-        <button type="button" onClick={() => setSheet({})} style={{ background: BRAND.gold, color: "#fff", border: "none", borderRadius: 999, padding: "10px 16px", fontFamily: BRAND.sans, fontWeight: 700, fontSize: 14, cursor: "pointer", flexShrink: 0 }}>+ Log</button>
+        <button type="button" onClick={() => setSheet({})} style={{ background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "10px 16px", fontFamily: BRAND.sans, fontWeight: 700, fontSize: 14, cursor: "pointer", flexShrink: 0 }}>+ Log</button>
       </div>
 
       {!latest && (
@@ -161,12 +161,12 @@ function LogSheet({ history, entry, latest, isCoach, onClose, onSave }) {
         {adding ? (
           <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
             <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Measurement name" autoFocus style={inputStyle({ flex: 1 })} />
-            <button type="button" onClick={addCustom} style={{ background: BRAND.gold, color: "#fff", border: "none", borderRadius: 999, padding: "0 18px", fontFamily: BRAND.sans, fontWeight: 700, cursor: "pointer" }}>Add</button>
+            <button type="button" onClick={addCustom} style={{ background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "0 18px", fontFamily: BRAND.sans, fontWeight: 700, cursor: "pointer" }}>Add</button>
           </div>
         ) : (
           <button type="button" onClick={() => setAdding(true)} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", color: BRAND.gold, fontFamily: BRAND.sans, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>+ Add measurement</button>
         )}
-        <button type="button" onClick={submit} disabled={saving} style={{ display: "block", width: "100%", marginTop: 14, background: BRAND.gold, color: "#fff", border: "none", borderRadius: 999, padding: 13, fontFamily: BRAND.sans, fontWeight: 700, fontSize: 15, cursor: saving ? "wait" : "pointer", opacity: saving ? 0.7 : 1 }}>
+        <button type="button" onClick={submit} disabled={saving} style={{ display: "block", width: "100%", marginTop: 14, background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: 13, fontFamily: BRAND.sans, fontWeight: 700, fontSize: 15, cursor: saving ? "wait" : "pointer", opacity: saving ? 0.7 : 1 }}>
           {saving ? "Saving..." : "Save measurements"}
         </button>
       </div>
