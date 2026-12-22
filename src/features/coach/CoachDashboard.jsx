@@ -137,8 +137,8 @@ export function AddClientModal({ onClose, onCreate }) {
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
               <Field label="Client name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
-              <Field label="Email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
-              <Field label="Phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
+              <Field label="Email (required, becomes their login)" type="email" autoComplete="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
+              <Field label="Phone (optional, for WhatsApp invite)" type="tel" autoComplete="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
               <Field label="Birthday (age is calculated from this)" value={form.profile.birthday} onChange={(v) => setProfile("birthday", v)} type="date" />
               <Field label="Weight kg" value={form.weight} onChange={(v) => setForm({ ...form, weight: v })} type="number" />
               <Field label={type === "1:1" ? "Package price AED" : "Monthly price USD"} value={form.profile.price || ""} onChange={(v) => setProfile("price", v)} type="number" />
@@ -189,7 +189,7 @@ export function AddClientModal({ onClose, onCreate }) {
               <Field label="NEAT / Daily Activity" value={form.profile.neat} onChange={(v) => setProfile("neat", v)} textarea />
               <Field label="Work Schedule" value={form.profile.workSchedule} onChange={(v) => setProfile("workSchedule", v)} textarea />
             </div>
-            <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 14, lineHeight: 1.5 }}>An invite code is created with the client. Send it from their Invite tab when you are ready.</div>
+            <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 14, lineHeight: 1.5 }}>Their email becomes their login. An invite code is created with the client. Send the invite by email or WhatsApp from their Invite tab. They only enter the code and a password.</div>
             {error && <div role="alert" style={{ color: "var(--red)", fontFamily: BRAND.sans, fontSize: 13, fontWeight: 600, marginTop: 12 }}>{error}</div>}
             <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
               <Button variant="ghost" onClick={() => setStep(1)}>Back</Button>
@@ -991,7 +991,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
     if (typeof navigator !== "undefined" && !navigator.onLine) { showToast("You're offline. Creating a new client needs an internet connection - please try again once you're back online.", "warn"); return; }
     const color = form.color || getClientColor(uid(), clients.length);
     const invite_code = makeInviteCode();
-    const payload = { trainer_id: user.id, name: form.name, email: form.email, phone: form.phone, age: ageFromBirthday(form.profile.birthday) || 0, weight_kg: Number(form.weight || 0), goal: form.profile.goals?.[0] || "General Fitness", color, invite_code, invite_status: "not_sent" };
+    const payload = { trainer_id: user.id, name: form.name.trim(), email: form.email.trim().toLowerCase(), phone: form.phone.trim(), age: ageFromBirthday(form.profile.birthday) || 0, weight_kg: Number(form.weight || 0), goal: form.profile.goals?.[0] || "General Fitness", color, invite_code, invite_status: "not_sent" };
     const { data, error } = await supabase.from("clients").insert(payload).select("*").single();
     if (error) { showToast(error.message, "error"); return; }
     let profile = applyClientType(form.profile, form.profile.clientType);
@@ -1015,7 +1015,8 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
     if (typeof navigator !== "undefined" && !navigator.onLine) { showToast("You're offline. Converting a trial needs an internet connection - please try again once you're back online.", "warn"); return null; }
     const color = getClientColor(uid(), clients.length);
     const invite_code = makeInviteCode();
-    const payload = { trainer_id: user.id, name: trial.name, email: trial.email, phone: trial.phone, age: 0, weight_kg: 0, goal: trial.goal ? trial.goal.slice(0, 60) : "General Fitness", color, invite_code, invite_status: "not_sent" };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(trial.email || "").trim())) { showToast("Add the client email first. It becomes their login.", "warn"); return null; }
+    const payload = { trainer_id: user.id, name: trial.name, email: trial.email.trim().toLowerCase(), phone: (trial.phone || "").trim(), age: 0, weight_kg: 0, goal: trial.goal ? trial.goal.slice(0, 60) : "General Fitness", color, invite_code, invite_status: "not_sent" };
     const { data, error } = await supabase.from("clients").insert(payload).select("*").single();
     if (error) { showToast(error.message, "error"); return null; }
     const profile = {

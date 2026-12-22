@@ -10,6 +10,8 @@ import { DEFAULT_TIME_SLOTS } from "../../lib/constants.js";
 import { timeLabel, upsertSection, makeInviteCode } from "../../lib/clientData.js";
 import { updateClientRow } from "../../lib/cache.js";
 import { openWhatsApp } from "../../lib/externalLinks.js";
+import { cleanClientEmail, isValidClientEmail, inviteLink, inviteMessage, FORGE_EMAIL_INVITE_READY } from "../auth/inviteSignup.js";
+import { showToast } from "../../components/ui/Toast.jsx";
 
 export function ScheduleTab({ client, updateClient }) {
   const isMobile = useIsMobile(520);
@@ -46,9 +48,20 @@ function makeResetCode() {
 }
 export function InviteTab({ client, updateClient }) {
   const [code, setCode] = useState(client.inviteCode || makeInviteCode());
+  const [email, setEmail] = useState(client.email || "");
+  const [phone, setPhone] = useState(client.phone || "");
   const [resetCode, setResetCode] = useState("");
   const [busy, setBusy] = useState(false);
-  async function saveInvite() { await updateClientRow(client.id, { invite_code: code, invite_status: "sent" }); updateClient({ ...client, inviteCode: code, inviteStatus: "sent" }); }
+  const cleanEmail = cleanClientEmail(email);
+  const emailOk = isValidClientEmail(cleanEmail);
+  async function saveInvite(status) {
+    const patch = { invite_code: code, email: cleanEmail, phone: phone.trim() };
+    if (status) patch.invite_status = status;
+    const r = await updateClientRow(client.id, patch);
+    if (r?.error) { showToast(r.error.message || "Couldn't save. Check your connection.", "error"); return false; }
+    updateClient({ ...client, inviteCode: code, email: cleanEmail, phone: phone.trim(), ...(status ? { inviteStatus: status } : {}) });
+    return true;
+  }
   async function makeReset() {
     setBusy(true);
     const next = makeResetCode();
@@ -59,9 +72,9 @@ export function InviteTab({ client, updateClient }) {
     } finally { setBusy(false); }
   }
   const origin = window.location.origin;
-  const link = `${origin}?invite=${encodeURIComponent(code)}`;
+  const link = inviteLink(origin, code);
   const first = (client.name || "").split(" ")[0] || "there";
-  const inviteMsg = `Hi ${first}! Here's your Forge app invite: ${link}\nOpen it, enter your email, the invite code is already filled in, choose a password and you're in.`;
+  const inviteMsg = inviteMessage({ name: client.name, origin, code });
   const resetMsg = `Hi ${first}, here's your Forge password reset code: ${resetCode}\nOpen ${origin}, tap "Forgot Password?", then "I have a code from my coach", and enter your email (${client.email || "your email"}), this code and a new password.`;
   const label = { fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, lineHeight: 1.6, marginBottom: 12 };
   const wa = { display: "block", width: "100%", border: "none", cursor: "pointer", boxSizing: "border-box", textAlign: "center", marginTop: 10, padding: "12px 16px", borderRadius: 999, background: "#25D366", color: "#fff", fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, textDecoration: "none" };
@@ -84,11 +97,32 @@ export function InviteTab({ client, updateClient }) {
   return (
     <Card>
       <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 8 }}>Invite Client</div>
-      <div style={label}>Client opens this link, enters their email, the invite code is already filled in, they pick a password and are straight in - no confirmation email.</div>
-      <Field label="Invite Code" value={code} onChange={(v) => setCode(v.toUpperCase())} />
-      <Button onClick={saveInvite} style={{ marginTop: 10 }}>Save Invite</Button>
+      <div style={label}>You add their email, it becomes their login. Send the invite by email or WhatsApp. They open the link, the invitation code is filled in, they choose a password and they are in. They never type an email.</div>
+      <div style={{ display: "grid", gap: 12 }}>
+        <Field label="Client email (required, becomes their login)" type="email" autoComplete="email" value={email} onChange={setEmail} placeholder="client@example.com" />
+        <Field label="Phone (optional, for WhatsApp)" type="tel" autoComplete="tel" value={phone} onChange={setPhone} placeholder="+971 …" />
+        <Field label="Invitation code" value={code} onChange={(v) => setCode(v.toUpperCase())} />
+      </div>
+      {!emailOk && <div role="alert" style={{ fontFamily: BRAND.sans, color: "var(--red)", fontSize: 13, fontWeight: 600, marginTop: 12 }}>Add their email first. Without it they cannot finish signup.</div>}
       <div style={{ fontFamily: BRAND.sans, marginTop: 12, color: BRAND.green, fontSize: 13, wordBreak: "break-all" }}>{link}</div>
-      {client.phone ? <button type="button" onClick={() => { saveInvite(); openWhatsApp(client.phone, { text: inviteMsg }); }} style={wa}>Send on WhatsApp</button> : null}
+      <Button onClick={() => emailOk ? saveInvite() : showToast("Add a valid client email first.", "warn")} style={{ marginTop: 10 }}>Save invite details</Button>
+      <button type="button" disabled={!FORGE_EMAIL_INVITE_READY || !emailOk} aria-disabled={!FORGE_EMAIL_INVITE_READY || !emailOk}
+        title={FORGE_EMAIL_INVITE_READY ? "Send invite email from Forge" : "Email sending is not set up yet"}
+        style={{ display: "block", width: "100%", border: `${BRAND.hairline} solid ${BRAND.line}`, boxSizing: "border-box", textAlign: "center", marginTop: 10, padding: "12px 16px", borderRadius: 999, background: BRAND.card2, color: BRAND.muted, fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, cursor: "not-allowed", opacity: 0.75 }}>
+        Send email from Forge
+      </button>
+      {!FORGE_EMAIL_INVITE_READY && <div style={{ ...label, fontSize: 12.5, marginTop: 8, marginBottom: 0 }}>Email sending is not set up yet, so this cannot send. Use WhatsApp or copy the link for now. Nothing has been emailed.</div>}
+      {phone.trim() ? (
+        <button type="button" disabled={!emailOk} onClick={async () => { if (await saveInvite("sent")) openWhatsApp(phone, { text: inviteMsg }); }} style={{ ...wa, opacity: emailOk ? 1 : 0.5, cursor: emailOk ? "pointer" : "not-allowed" }}>Send on WhatsApp</button>
+      ) : (
+        <div style={{ ...label, fontSize: 12.5, marginTop: 10, marginBottom: 0 }}>Add their phone above to send on WhatsApp.</div>
+      )}
+      <Button variant="ghost" onClick={async () => {
+        if (!emailOk) { showToast("Add a valid client email first.", "warn"); return; }
+        if (!(await saveInvite())) return;
+        try { await navigator.clipboard.writeText(inviteMsg); showToast("Invite message copied."); }
+        catch { showToast("Copy failed. Long-press the link above.", "warn"); }
+      }} style={{ marginTop: 10, width: "100%" }}>Copy invite message</Button>
     </Card>
   );
 }

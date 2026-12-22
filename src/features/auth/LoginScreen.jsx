@@ -88,12 +88,15 @@ export function LoginScreen({ onReady, onBack }) {
     onReady?.();
   }
   async function acceptInvite() {
-    const check = validateInviteSignup({ email, code: inviteCode, password });
+    const check = validateInviteSignup({ code: inviteCode, password });
     if (check.error) { setMsg(check.error); return; }
     setLoading(true); setMsg("");
     try {
-      const res = await callAuth({ action: "signup", email: check.email, code: check.code, password: check.password });
-      await signInAfter(res.email || check.email);
+      // Coach already saved the client's email; it is the login.
+      // Client sends code + password only (works with deployed forge-auth).
+      const res = await callAuth({ action: "signup", code: check.code, password: check.password });
+      if (!res.email) throw new Error("Account created. Log in with the email your coach has for you.");
+      await signInAfter(res.email);
     } catch (e) { setMsg(humanError(e)); }
     setLoading(false);
   }
@@ -134,7 +137,7 @@ export function LoginScreen({ onReady, onBack }) {
 
         <form onSubmit={(e) => { e.preventDefault(); (isInvite ? acceptInvite : isForgot ? forgotPassword : isCode ? resetWithCode : login)(); }} noValidate>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: isMobile ? 26 : 32 }}>
-          <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />
+          {!isInvite && <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />}
           {isInvite && <AuthField label="Invite code" value={inviteCode} onChange={(v) => setInviteCode(v.toUpperCase())} placeholder="ABC123" autoComplete="off" />}
           {isCode && <AuthField label="Code from your coach" value={resetCode} onChange={(v) => setResetCode(v.toUpperCase())} placeholder="8 characters" autoComplete="one-time-code" />}
           {!isForgot && <AuthField label={isCode ? "New password" : "Password"} value={password} onChange={setPassword} type="password" placeholder={isInvite || isCode ? "At least 6 characters" : "Enter your password"} autoComplete={isInvite || isCode ? "new-password" : "current-password"} />}

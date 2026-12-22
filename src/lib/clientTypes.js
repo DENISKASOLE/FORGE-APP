@@ -101,7 +101,7 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
 // Returns an error string, or "" when the create form is valid.
 export function validateClientSetup(form = {}) {
   if (!String(form.name || "").trim()) return "Add the client name first.";
-  if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(form.email).trim())) return "That email does not look right.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(form.email || "").trim())) return "Add the client email. It becomes their login.";
   const type = normalizeClientType(form.profile || {});
   const setup = { ...emptyClientSetup(), ...(form.profile?.clientSetup || {}) };
   if (type === "1:1") {
