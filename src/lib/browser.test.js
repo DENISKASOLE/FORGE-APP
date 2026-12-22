@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { keyboardOpenFromViewport } from "./browser.js";
+import { keyboardOpenFromViewport, coachLayoutForWidth } from "./browser.js";
 
 describe("keyboardOpenFromViewport (nav must never ride above keyboard)", () => {
   it("detects iOS keyboard shrinking the visual viewport", () => {
@@ -8,5 +8,16 @@ describe("keyboardOpenFromViewport (nav must never ride above keyboard)", () => 
     expect(keyboardOpenFromViewport(844, 800)).toBe(false); // browser chrome wobble
     expect(keyboardOpenFromViewport(0, 0)).toBe(false);
     expect(keyboardOpenFromViewport(undefined, undefined)).toBe(false);
+  });
+});
+
+describe("coachLayoutForWidth (tablet shell ladder)", () => {
+  it("phone unchanged, portrait rail, landscape sidebar", () => {
+    expect(coachLayoutForWidth(390)).toBe("phone");
+    expect(coachLayoutForWidth(600)).toBe("phone");
+    expect(coachLayoutForWidth(820)).toBe("rail");
+    expect(coachLayoutForWidth(1023)).toBe("rail");
+    expect(coachLayoutForWidth(1180)).toBe("sidebar");
+    expect(coachLayoutForWidth(1440)).toBe("sidebar");
   });
 });

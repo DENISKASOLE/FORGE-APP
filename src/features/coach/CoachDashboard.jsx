@@ -11,7 +11,7 @@ import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, Setti
 import { HeroCard, SectionCard, ListRow, KpiRow, InsightCard, SegmentedControl, ProgressBar } from "../../components/ui/DesignSystem.jsx";
 import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
 import { modalBackdrop } from "../../components/ui/modal.js";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { compressImage } from "../../lib/compressImage.js";
 import { uploadClientPhoto, uploadTrainerPhoto, deleteClientPhoto, usePhotoUrl, isStoragePath } from "../../lib/storage.js";
 import { uid } from "../../lib/uid.js";
@@ -31,7 +31,8 @@ import { overallAdherence, recentPBsAcrossHistory } from "../progress/ProgressTa
 import { ExerciseLibraryScreen, ProgramBuilder } from "../train/TrainScreens.jsx";
 import { CoachContentScreen } from "../learn/LearnTab.jsx";
 import { INTAKE_FORM } from "../profile/IntakeForm.jsx";
-import { ClientCard } from "../client-shell/ClientShellUI.jsx";
+import { ClientAvatar } from "../client-shell/ClientShellUI.jsx";
+import { activePackage, packageLeft, upcomingSessions } from "../../lib/sessionLedger.js";
 import { FoodsLibraryScreen } from "../nutrition-v2/FoodsLibraryScreen.jsx";
 import { CoachNutritionDashboard } from "./CoachNutritionDashboard.jsx";
 import { Calendar } from "./Calendar.jsx";
@@ -552,6 +553,47 @@ export function CoachAutomationsScreen({ user, onBack }) {
   </div>;
 }
 
+
+// Clients are a list, never cards (Denis, 2026-12-22): one grouped white
+// list, hairline rows, 40px tiny picture. The big picture lives inside
+// the client (ClientView coach header).
+export function clientRowMeta(client, now = new Date()) {
+  const pkg = activePackage(client);
+  const type = client.clientType === "Online" ? "Online" : client.clientType === "Self-guided" ? "Self-guided" : "In person";
+  const left = pkg ? `${packageLeft(pkg)} left` : null;
+  const pay = paymentStatus(client);
+  const next = upcomingSessions(client, now, 14)[0];
+  let right = "";
+  let rightColor = BRAND.muted;
+  if (pay.color === BRAND.red || pay.color === BRAND.gold) { right = pay.label; rightColor = pay.color; }
+  else if (next) {
+    const today = isoDate(now);
+    const tomorrow = isoDate(addDays(now, 1));
+    const day = next.date === today ? "Today" : next.date === tomorrow ? "Tomorrow" : new Date(`${next.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short" });
+    right = `${day} ${next.time}`;
+  } else if (pay.label !== "Not scheduled") right = pay.label;
+  return { sub: [type, left].filter(Boolean).join(" · "), right, rightColor };
+}
+export function ClientListRow({ client, onClick, last = false }) {
+  const meta = clientRowMeta(client);
+  return (
+    <button type="button" onClick={onClick} aria-label={`Open ${client.name}`} style={{
+      fontFamily: BRAND.sans, width: "100%", minHeight: 62, display: "flex", alignItems: "center", gap: 12,
+      padding: "10px 14px", background: "transparent", border: "none",
+      borderBottom: last ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`,
+      color: BRAND.text, cursor: "pointer", textAlign: "left", boxSizing: "border-box",
+    }}>
+      <ClientAvatar client={client} size={40} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontFamily: BRAND.display, fontSize: 14.5, fontWeight: 700, letterSpacing: "-0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</span>
+        <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5, fontWeight: 500, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.sub}</span>
+      </span>
+      {meta.right && <span style={{ color: meta.rightColor, fontSize: 11.5, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}>{meta.right}</span>}
+      <span aria-hidden="true" style={{ color: BRAND.dim, fontSize: 16, lineHeight: 1, flexShrink: 0 }}>›</span>
+    </button>
+  );
+}
+
 export function CoachToolsTab({ onOpen }) {
   const isMobile = useIsMobile(520);
   return <div style={{ display: "grid", gap: 12 }}>
@@ -963,10 +1005,9 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   const [templatesCount, setTemplatesCount] = useState(0);
   const [trialsCount, setTrialsCount] = useState(0);
   const isMobile = useIsMobile(520);
-  const isTablet = useIsMobile(1180) && !isMobile;
-  // Matches CoachSidebarShell's own breakpoint exactly (DESKTOP_SIDEBAR_MIN)
-  // - whenever the sidebar is showing, the old bottom nav shouldn't be too.
-  const isDesktop = !isMobile && !isTablet;
+  const coachLayout = useCoachLayout();
+  const isPhoneShell = coachLayout === "phone";
+  const isTablet = coachLayout === "rail";
   const typeFilter = clientTypeFilter;
   const filtered = clients.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()) && (c.clientType || "1:1") === typeFilter);
   function adherenceSortValue(c) { const a = overallAdherence(c.program, c.trainingLogs); return a.total > 0 ? a.pct : 101; }
@@ -1080,18 +1121,6 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
         </div>
         <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 3 }}>{filtered.length} {clientTypeOption(typeFilter).short.toLowerCase()}</div>
       </div>
-      {(() => { const stats = coachStats(clients); const flaggedCount = stats.cold.length; return (
-        <HeroCard
-          eyebrow={`${clientTypeOption(typeFilter).short} clients`}
-          value={String(filtered.length)}
-          support={flaggedCount ? `${flaggedCount} client${flaggedCount === 1 ? " has" : "s have"} not logged a session in 7+ days.` : "Nobody flagged cold this week."}
-          stats={[
-            { label: "Showing", value: String(filtered.length) },
-            { label: "Adherence", value: stats.adherence != null ? `${stats.adherence}%` : "—" },
-            { label: "Flagged", value: String(flaggedCount) },
-          ]}
-        />
-      ); })()}
       <SegmentedControl options={[{ key: "1:1", label: "In-Person" }, { key: "Online", label: "Online" }, { key: "Self-guided", label: "Self-guided" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto auto", gap: 10 }}>
         <input className="liquid-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients..." style={inputStyle()} />
@@ -1100,16 +1129,13 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
           <option value="name">Sort: Name</option>
           <option value="adherence">Sort: Adherence</option>
         </select>
-        <Button onClick={() => setShowAdd(true)}>+ Add new client</Button>
+        <Button onClick={() => setShowAdd(true)}>+ Add client</Button>
       </div>
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : isTablet ? "repeat(3,minmax(0,1fr))" : "repeat(auto-fit,minmax(150px,1fr))",
-        gap: isMobile ? 12 : isTablet ? 14 : 18,
-        alignItems: "start",
-      }}>
-        {sorted.map((c, i) => <ClientCard key={c.id} client={c} onClick={() => selectClient(c)} index={i} />)}
-      </div>
+      {sorted.length > 0 && (
+        <div data-clients-list="true" style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", overflow: "hidden" }}>
+          {sorted.map((c, i) => <ClientListRow key={c.id} client={c} onClick={() => selectClient(c)} last={i === sorted.length - 1} />)}
+        </div>
+      )}
       {filtered.length === 0 && <SectionCard title={`No ${clientTypeOption(typeFilter).short.toLowerCase()} clients`} sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
     </div>
   );
@@ -1118,7 +1144,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => openTool(k, "settings")} />;
   return (
     <CoachSidebarShell>
-    <div data-app="coach" style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: isDesktop ? 0 : 96 }}>
+    <div data-app="coach" style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: isPhoneShell ? 96 : 0 }}>
       <header style={{ position: "sticky", top: 0, zIndex: 50, background: "color-mix(in srgb, var(--page) 93%, transparent)", backdropFilter: "blur(16px)", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "10px 12px" : "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ fontFamily: BRAND.display, width: isMobile ? 38 : 44, height: isMobile ? 38 : 44, borderRadius: "50%", background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, overflow: "hidden", display: "grid", placeItems: "center", color: BRAND.gold, fontWeight: 500 }}>
@@ -1133,10 +1159,10 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
           {syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced"}
         </span>
       </header>
-      <main style={{ width: "100%", maxWidth: isMobile ? 480 : isTablet ? 960 : 1180, margin: "0 auto", padding: isMobile ? 12 : 16, boxSizing: "border-box", overflowX: "clip" }}>
+      <main style={{ width: "100%", maxWidth: isPhoneShell ? 480 : isTablet ? "none" : 1280, margin: "0 auto", padding: isPhoneShell ? 12 : isTablet ? 20 : 24, boxSizing: "border-box", overflowX: "clip" }}>
         <div key={screen || tab} className={screen ? "fx-push" : "fx-screen"}>{body}</div>
       </main>
-      {!isDesktop && <CoachBottomNav tab={screen ? toolOrigin : tab} setTab={(t) => { setScreen(null); setNavStack([]); setTab(t); }} unread={notifications.length} />}
+      {isPhoneShell && <CoachBottomNav tab={screen ? toolOrigin : tab} setTab={(t) => { setScreen(null); setNavStack([]); setTab(t); }} unread={notifications.length} />}
       {showAdd && <AddClientModal onClose={() => setShowAdd(false)} onCreate={createClient} />}
       {showSettings && <CoachSettingsModal user={user} trainer={trainer} onClose={() => setShowSettings(false)} onSaved={(next) => { setTrainer?.(next); setShowSettings(false); refresh(); }} />}
     </div>

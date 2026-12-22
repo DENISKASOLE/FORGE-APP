@@ -26,6 +26,23 @@ export function ensureMobileViewport() {
   document.body.style.maxWidth = "100%";
   document.body.style.overflowX = "hidden";
 }
+// Coach-only breakpoint ladder (tablet phases 1-2, approved mockups):
+// phone <=600 unchanged bottom nav, 601-1023 icon rail, >=1024 sidebar.
+// Client app never uses this; its useIsMobile(520) behaviour is untouched.
+export function coachLayoutForWidth(width) {
+  if (!width || width <= 600) return "phone";
+  if (width <= 1023) return "rail";
+  return "sidebar";
+}
+export function useCoachLayout() {
+  const [layout, setLayout] = useState(() => coachLayoutForWidth(typeof window !== "undefined" ? window.innerWidth : 0));
+  useEffect(() => {
+    const onResize = () => setLayout(coachLayoutForWidth(window.innerWidth));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return layout;
+}
 export function useIsMobile(breakpoint = 760) {
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" ? window.innerWidth <= breakpoint : false);
   useEffect(() => {
