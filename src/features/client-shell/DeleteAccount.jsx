@@ -7,7 +7,7 @@ import { BackButton } from "../../components/ui/BubbleButton.jsx";
 // goes, and needs the word DELETE typed to enable the button. Progress photos
 // are removed through the Storage API, then the delete_my_account() database
 // function removes the client's data and login (see the migration of the
-// same date), and the app signs out to the welcome screen.
+// same date), and the app signs out to the sign-in page.
 async function removeFolder(bucket, prefix) {
   const { data, error } = await supabase.storage.from(bucket).list(prefix, { limit: 1000 });
   if (error || !data) return;

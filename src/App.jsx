@@ -16,7 +16,6 @@ import { AccountNotActiveScreen } from "./features/auth/AccountNotActiveScreen.j
 import { PaymentLockedScreen } from "./features/auth/PaymentLockedScreen.jsx";
 import { ResetPasswordScreen } from "./features/auth/ResetPasswordScreen.jsx";
 import { LoginScreen } from "./features/auth/LoginScreen.jsx";
-import { WelcomeIntro } from "./features/auth/WelcomeIntro.jsx";
 import { NotFound } from "./components/NotFound.jsx";
 import { applyPageMeta } from "./lib/pageMeta.js";
 import { CLIENT_TABS, COACH_TABS, COACH_CLIENT_TABS, crossRoleRedirect } from "./lib/roleRoute.js";
@@ -356,11 +355,9 @@ function withPendingSections(clientId, rows) {
   return extra.length ? [...rows, ...extra] : rows;
 }
 
-// Signed out: the video welcome first, then the login page. An invite link
-// goes straight to account creation.
+// Signed out lands on the sign-in page directly (Denis, 2026-12-22:
+// the three-video welcome carousel is removed). An invite link opens
+// account creation with the code already in place, password only.
 function SignedOut({ onReady }) {
-  const hasInvite = typeof window !== "undefined" && new URL(window.location.href).searchParams.has("invite");
-  const [stage, setStage] = useState(hasInvite ? "login" : "intro");
-  if (stage === "intro") return <WelcomeIntro onLogin={() => setStage("login")} />;
-  return <LoginScreen onReady={onReady} onBack={hasInvite ? null : () => setStage("intro")} />;
+  return <LoginScreen onReady={onReady} />;
 }

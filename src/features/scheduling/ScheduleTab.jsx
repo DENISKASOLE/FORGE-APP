@@ -97,7 +97,7 @@ export function InviteTab({ client, updateClient }) {
   return (
     <Card>
       <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 8 }}>Invite Client</div>
-      <div style={label}>You add their email, it becomes their login. Send the invite by email or WhatsApp. They open the link, the invitation code is filled in, they choose a password and they are in. They never type an email.</div>
+      <div style={label}>You add their email, it becomes their login. Send the invite by email or WhatsApp. They open the link and choose a password. They never type an email.</div>
       <div style={{ display: "grid", gap: 12 }}>
         <Field label="Client email (required, becomes their login)" type="email" autoComplete="email" value={email} onChange={setEmail} placeholder="client@example.com" />
         <Field label="Phone (optional, for WhatsApp)" type="tel" autoComplete="tel" value={phone} onChange={setPhone} placeholder="+971 …" />
