@@ -1,5 +1,6 @@
 import { Component } from "react";
 import { BRAND } from "../theme/tokens.js";
+import { isChunkLoadError, reloadForStaleDeploy } from "../lib/staleDeploy.js";
 
 // The app had no error boundary anywhere - a single uncaught render error in
 // ANY screen (a null field on unexpected data, a bad API response shape,
@@ -20,6 +21,10 @@ export class ErrorBoundary extends Component {
   }
   componentDidCatch(error, info) {
     console.error("Forge crashed:", error, info?.componentStack);
+    // A stale page whose lazy chunk was replaced by a deploy cannot
+    // recover by retrying the same import - reload once for the new
+    // build instead of stranding the person on this screen.
+    if (isChunkLoadError(error)) reloadForStaleDeploy();
   }
   render() {
     if (!this.state.hasError) return this.props.children;
