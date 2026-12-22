@@ -330,7 +330,7 @@ function CoachClientRoute({ clients, clientsLoaded, updateClient, refresh }) {
   if (!client) return <NotFound home="/coach/clients" label="Back to clients" />;
   return <Suspense fallback={<Skeleton />}><ClientView client={client} updateClient={updateClient} isCoach refresh={refresh}
     back={() => navigate(location.state?.from || "/coach/clients")}
-    tab={tab || "profile"} setTab={(t) => navigate(`/coach/clients/${clientId}/${t}`)} /></Suspense>;
+    tab={tab || "overview"} setTab={(t) => navigate(`/coach/clients/${clientId}/${t}`)} /></Suspense>;
 }
 
 // The saved Supabase login, read straight from the phone. Used only when

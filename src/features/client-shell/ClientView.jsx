@@ -58,7 +58,7 @@ function sessionsSub(client) {
 }
 
 export function ClientView({ client, updateClient, back, refresh, isCoach = true, tab: tabProp, setTab: setTabProp }) {
-  const [tabState, setTabState] = useState(isCoach ? "profile" : "home");
+  const [tabState, setTabState] = useState(isCoach ? "overview" : "home");
   const tab = tabProp !== undefined ? tabProp : tabState;
   const setTabRaw = setTabProp || setTabState;
   // Previous-screen stack (Denis, 2026-12-16): Back returns where you
@@ -115,12 +115,22 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     || (isCoach && isSelfGuided && ["schedule", "packages", "sessions", "checkins"].includes(tab))
     || (isCoach && isInPerson && ["checkins", "payments"].includes(tab));
   if (forbiddenTab) return <NotFound home={isCoach ? "/coach/clients" : "/"} label={isCoach ? "Back to clients" : "Back to home"} />;
-  const tabs = isCoach ? [
-    ["profile", "Profile"], ["program", "Program"], ["nutrition", "Nutrition"], ["progress", "Progress"], ["photos", "Photos"],
-    ...(isOnline ? [["checkins", "Check-ins"]] : isInPerson ? [["schedule", "Schedule"], ["sessions", "Sessions"]] : []),
-    ...(isInPerson ? [["packages", "Packages"]] : [["payments", "Payments"]]),
-    ["notes", "Notes"], ["invite", "Invite"],
-  ] : [
+  // Coach redesign phase 2 (Denis 2026-12-22): one client, five
+  // sections. Legacy tab values keep working as sub-screens inside
+  // their section, so deep links never break.
+  const coachSections = [
+    ["overview", "Overview"], ["program", "Train"], ["nutrition", "Fuel"], ["progress", "Progress"], ["notes", "Notes"],
+  ];
+  const coachSubTabs = {
+    overview: [["overview", "Summary"], ["profile", "Profile"],
+      ...(isInPerson ? [["schedule", "Schedule"], ["sessions", "Sessions"], ["packages", "Packages"]] : [["payments", "Payments"]]),
+      ["invite", "Invite"]],
+    progress: [["progress", "Trends"], ["photos", "Photos"], ...(isOnline ? [["checkins", "Check-ins"]] : [])],
+  };
+  const coachSectionOf = (t) => t === "program" ? "program" : t === "nutrition" ? "nutrition" : t === "notes" ? "notes"
+    : ["progress", "photos", "checkins", "progress_hub"].includes(t) ? "progress" : "overview";
+  const coachSection = coachSectionOf(tab);
+  const tabs = isCoach ? coachSections : [
     ["home", "Home"], ["nutrition", "Nutrition"], ["program", "Program"], ["progress", "Progress"], ["photos", "Photos"],
     ...(isOnline ? [["checkins", "Check-ins"], ["payments", "Payments"]] : []),
     ["messages", "Messages"], ["ai_coach", "AI Coach"], ["profile", "Profile"],
@@ -137,6 +147,28 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const content = <>
     {tab === "home" && !isCoach && <InstallPrompt color={client.color} />}
     {tab === "home" && <HomeDaily client={client} updateClient={updateClient} goTo={!isCoach ? setTab : undefined} onOpenNotification={!isCoach ? openNotification : undefined} unread={(client.messages || []).filter((m) => m.from === "coach" && !m.read).length} openLog={!isCoach ? setQuickView : undefined} />}
+    {tab === "overview" && isCoach && (
+      <div data-coach-overview="true" style={{ display: "grid", gridTemplateColumns: coachWide ? "1fr 1fr" : "1fr", gap: 12 }}>
+        <Card style={{ padding: 16 }}>
+          <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>This week</div>
+          <div style={{ marginTop: 10, display: "grid", gap: 8, fontSize: 14, fontWeight: 600 }}>
+            <div>Training <span style={{ float: "right", color: BRAND.muted }}>{client.program ? (client.program.goal || "Program set") : "No program yet"}</span></div>
+            <div>Fuel <span style={{ float: "right", color: BRAND.muted }}>{client.nutritionPlan || client.nutrition ? "Plan set" : "No plan yet"}</span></div>
+            <div>Sessions <span style={{ float: "right", color: BRAND.muted }}>{sessionsSub(client)}</span></div>
+            <div>Payment <span style={{ float: "right", color: BRAND.muted }}>{paymentStatus(client).label}</span></div>
+          </div>
+        </Card>
+        <Card style={{ padding: 16 }}>
+          <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>Manage</div>
+          <div style={{ marginTop: 10, display: "grid", gap: 2 }}>
+            {[["profile", "Profile, intake & PAR-Q"], ...(isInPerson ? [["schedule", "Schedule"], ["packages", "Package"]] : [["payments", "Payments"]]), ["invite", "Invite & password"]].map(([k, l]) => (
+              <button key={k} onClick={() => setTab(k)} style={{ display: "flex", justifyContent: "space-between", padding: "10px 2px", background: "none", border: "none", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, color: BRAND.text, fontFamily: BRAND.sans, fontSize: 14, fontWeight: 600, cursor: "pointer", textAlign: "left" }}>{l}<span style={{ color: BRAND.dim }}>›</span></button>
+            ))}
+            <button onClick={delClient} style={{ display: "flex", justifyContent: "space-between", padding: "10px 2px", background: "none", border: "none", color: "var(--red)", fontFamily: BRAND.sans, fontSize: 14, fontWeight: 600, cursor: "pointer", textAlign: "left" }}>Delete client</button>
+          </div>
+        </Card>
+      </div>
+    )}
     {tab === "profile" && <ProfileTab client={client} updateClient={updateClient} isCoach={isCoach} wide={coachWide} />}
     {tab === "program" && <ProgramTab key={deepLink?.nonce || "program"} client={client} updateClient={updateClient} isCoach={isCoach} onImmersiveChange={!isCoach ? setTrainImmersive : null} deepLink={deepLink} onBackToOrigin={!isCoach && deepLink?.origin && deepLink.origin !== "program" ? goBack : null} />}
     {tab === "nutrition" && <NutritionFlow key={deepLink?.nonce || "nutrition"} client={client} updateClient={updateClient} isCoach={isCoach} initialView={deepLink?.fuelView || "log"} />}
@@ -170,7 +202,6 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
           <BackButton onClick={back} />
           {!coachWide && <ClientAvatar client={client} size={isMobile ? 44 : 56} />}
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 17 : 19, fontWeight: 700, letterSpacing: "-0.03em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div><div style={{ color: BRAND.muted, fontWeight: 600, fontSize: 11.5 }}>{client.goals?.join(" + ") || client.goal}</div></div>
-          <Button variant="red" onClick={delClient} style={{ padding: isMobile ? "8px 10px" : undefined }}>Delete</Button>
         </header>
         <InjuryBanner client={client} />
         <main style={{ width: "100%", maxWidth: coachLayout === "phone" ? 430 : isDesktop ? 1280 : "none", margin: "0 auto", padding: coachLayout === "phone" ? "6px 8px 12px" : isDesktop ? 24 : 20, boxSizing: "border-box", overflowX: "clip" }}>
@@ -191,7 +222,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               </div>
             </div>
           )}
-          {tab === "profile" && !coachWide && (
+          {tab === "overview" && !coachWide && (
             <div style={{ marginBottom: 12 }}>
               <HeroCard
                 eyebrow={isOnline ? "Online client" : "In-person client"}
@@ -223,8 +254,8 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               height: isMobile ? 34 : 40,
               borderRadius: 10,
               border: "none",
-              background: tab === k ? "var(--accent)" : "transparent",
-              color: tab === k ? "#fff" : BRAND.muted,
+              background: coachSection === k ? "var(--accent)" : "transparent",
+              color: coachSection === k ? "#fff" : BRAND.muted,
               fontSize: isMobile ? 11 : 12.5,
               fontWeight: 800,
               whiteSpace: "nowrap",
@@ -232,6 +263,13 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               cursor: "pointer",
             }}>{l}</button>)}
           </div>
+          {coachSubTabs[coachSection] && (
+            <div data-coach-subtabs={coachSection} style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+              {coachSubTabs[coachSection].map(([k, l]) => (
+                <button key={k} onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} style={{ padding: "7px 14px", borderRadius: 999, cursor: "pointer", fontFamily: BRAND.sans, fontSize: 12.5, fontWeight: 700, background: tab === k ? "color-mix(in srgb, var(--accent) 14%, transparent)" : "transparent", border: `1px solid ${tab === k ? "color-mix(in srgb, var(--accent) 45%, transparent)" : BRAND.line}`, color: tab === k ? BRAND.text : BRAND.muted }}>{l}</button>
+              ))}
+            </div>
+          )}
           {content}
         </main>
       </div>
