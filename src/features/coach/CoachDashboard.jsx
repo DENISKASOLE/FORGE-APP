@@ -386,7 +386,7 @@ export function NotificationsTab({ notifications, selectClient }) {
               {n.severity === 0 && !isHandled && <span style={{ background: BRAND.redBg, color: BRAND.red, borderRadius: 999, padding: "5px 8px", fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" }}>Urgent</span>}
             </div>
             <div style={{ display: "flex", gap: 7 }}>
-              <button onClick={() => selectClient(n.client)} style={{ flex: 1, background: "var(--accent)", border: "none", borderRadius: 15, padding: 11, fontFamily: BRAND.sans, fontWeight: 800, fontSize: 12, color: "var(--btn-ink)", cursor: "pointer" }}>Open client</button>
+              <button onClick={() => selectClient(n.client)} style={{ flex: 1, background: "var(--btn-bg)", border: "none", borderRadius: 15, padding: 11, fontFamily: BRAND.sans, fontWeight: 800, fontSize: 12, color: "var(--btn-ink)", cursor: "pointer" }}>Open client</button>
               {!isHandled && <button onClick={() => markHandled(n.id)} style={{ flex: 1, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: 11, fontFamily: BRAND.sans, fontWeight: 700, fontSize: 12, color: BRAND.muted, cursor: "pointer" }}>Mark handled</button>}
             </div>
           </div>

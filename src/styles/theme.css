@@ -510,44 +510,64 @@ button, [role="button"], a, label, input, select, textarea { touch-action: manip
   -webkit-overflow-scrolling: touch;
 }
 
-/* Coach blue experiment (Denis, 2026-12-22): coach end only, client
-   app untouched. Everywhere coach green/teal was, blue goes - sampled
-   from Denis's screenshot: Allow button gradient #0464D5 -> #4055E4
-   (blue to indigo), "Needs approval" light blue #65ADFF. Not too much
-   blue: canvas, cards and ink stay cream/dark exactly as they are;
-   only the accent family changes. Semantic green stays green
+/* Coach dark teal -> light teal (Denis, 2026-12-22 night): coach end
+   ONLY, client/member app untouched exactly. Replaces the blue coach
+   experiment (PR #191). From the approved pictures
+   (forge-dark-light-teal): dark = black layers/cards/sidebar, teal
+   glow only at the top of the background fading into black, hero
+   solid black; light = white, soft teal glow at the top fading into
+   white, hero carries the gradient. Small primary/selected buttons
+   in both modes: dark teal #04332F -> #0B5E57 -> #149A8C -> light
+   teal #43D9C3. Selected menu bubble stays transparent glass
+   (accent 14% in CoachSidebarShell). Semantic green stays green
    (--green untouched: success, logger tick, paid/income), WhatsApp
-   brand green and red/amber warnings are untouched. data-coach is
-   set in App.jsx only for a confirmed coach session, never for the
-   client portal. */
+   brand green and red/amber warnings untouched. data-coach is set
+   in App.jsx only for a confirmed coach session, never the client
+   portal, so no client token below is ever overridden for members. */
 html[data-coach="true"]{
-  --accent:#1459C8; --accent-deep:#0B3E96; --gold:#65ADFF;
-  --btn-bg:linear-gradient(90deg,#0464D5,#4055E4); --btn-ink:#FFFFFF;
-  --blue:#1459C8; --blue-bg:rgba(20,89,200,.13);
-  --today-bg:#E3EDFF;
-  --liquid-teal:rgba(10,92,214,.90);
-  --liquid-pill:rgba(101,173,255,.30);
-  --hero-teal:linear-gradient(150deg,#0A56C4,#2E3FB8);
-  --hero-support:#C9DCFF; --hero-shadow:0 16px 36px -16px rgba(20,60,180,.55);
-  --pill-bg:rgba(20,89,200,.13); --icon-tile-bg:rgba(20,89,200,.13);
+  --shell:#FFFFFF; --page:#F8FCFB; --card:#FFFFFF; --card-soft:#F0F7F5; --chip:#EAF4F1;
+  --sheet:#FFFFFF;
+  --line:#DCE9E5; --line-soft:#EAF2EF; --line-strong:#C4DAD4;
+  --accent:#0B5E57; --accent-deep:#04332F; --gold:#149A8C;
+  --btn-bg:linear-gradient(90deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3); --btn-ink:#FFFFFF;
+  --blue:#0B7A6E; --blue-bg:rgba(20,154,140,.13);
+  --today-bg:#DFF7F2;
+  --liquid-teal:linear-gradient(90deg,rgba(4,51,47,.94),rgba(11,94,87,.93) 45%,rgba(20,154,140,.92) 75%,rgba(67,217,195,.90));
+  --liquid-pill:rgba(67,217,195,.28);
+  --hero-teal:linear-gradient(120deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3);
+  --hero-support:#D8F5EF; --hero-shadow:0 16px 36px -16px rgba(4,51,47,.5);
+  --pill-bg:rgba(20,154,140,.13); --icon-tile-bg:rgba(20,154,140,.13);
   --cinematic-gradient:
-    radial-gradient(90% 45% at 15% -5%, #E8EFFC 0, transparent 60%),
-    radial-gradient(80% 45% at 100% 100%, #FBEFD9 0, transparent 60%),
-    #F5F2EC;
+    radial-gradient(110% 42% at 50% -8%, rgba(67,217,195,.34) 0, rgba(20,154,140,.14) 42%, transparent 72%),
+    linear-gradient(180deg,#EFFAF7 0,#FFFFFF 46%);
 }
 html[data-coach="true"][data-theme="dark"],
 :root:not([data-theme="light"])[data-coach="true"]{
-  --accent:#65ADFF; --accent-deep:#2E5FD0; --gold:#8FC0FF;
-  --btn-bg:linear-gradient(90deg,#0464D5,#4055E4); --btn-ink:#FFFFFF;
-  --blue:#65ADFF; --blue-bg:rgba(101,173,255,.16);
-  --today-bg:#16263F;
-  --liquid-teal:rgba(16,95,216,.92);
-  --liquid-pill:rgba(101,173,255,.30);
-  --hero-teal:linear-gradient(150deg,#0B4FB8,#27348F);
-  --hero-support:#BCD4FF; --hero-shadow:0 16px 36px -16px rgba(20,60,180,.6);
-  --pill-bg:rgba(101,173,255,.16); --icon-tile-bg:rgba(101,173,255,.16);
-  --cinematic-gradient:#0A0A0A;
+  --shell:#000000; --page:#030605; --card:#0D1110; --card-soft:#090D0C; --chip:#171D1B;
+  --sheet:#0D1110;
+  --line:#22302C; --line-soft:#18211E; --line-strong:#2E403A;
+  --accent:#43D9C3; --accent-deep:#149A8C; --gold:#43D9C3;
+  --btn-bg:linear-gradient(90deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3); --btn-ink:#FFFFFF;
+  --blue:#43D9C3; --blue-bg:rgba(67,217,195,.15);
+  --today-bg:#0C2B27;
+  --liquid-teal:linear-gradient(90deg,rgba(4,51,47,.94),rgba(11,94,87,.93) 45%,rgba(20,154,140,.92) 75%,rgba(67,217,195,.90));
+  --liquid-pill:rgba(67,217,195,.26);
+  /* Dark hero stays a solid black layer like the inspiration images;
+     the gradient lives in the top glow and the small buttons. */
+  --hero-teal:linear-gradient(150deg,#0B100F,#050807);
+  --hero-support:#9FB8B2; --hero-shadow:0 16px 36px -16px rgba(0,0,0,.7);
+  --pill-bg:rgba(67,217,195,.15); --icon-tile-bg:rgba(67,217,195,.15);
+  --cinematic-gradient:
+    radial-gradient(110% 42% at 50% -8%, rgba(20,154,140,.5) 0, rgba(11,94,87,.24) 42%, transparent 72%),
+    linear-gradient(180deg,#04211E 0,#000000 52%);
 }
+/* Coach backdrop spans the whole tablet width (the client column
+   backdrop is capped at 480px); coach only, member app unchanged. */
+html[data-coach="true"] .app-shell::before,
+html[data-coach="true"] .app-shell::after { width: 100vw; }
+/* Selected pills in the coach end carry the same small-button
+   gradient instead of a flat accent fill. */
+html[data-coach="true"] .glass-pill-active { background: var(--btn-bg); }
 
 /* Coach menu hidden (Denis 2026-12-22): Hide means full screen. The
    shell column is 0px and the content max-width cap is lifted so the

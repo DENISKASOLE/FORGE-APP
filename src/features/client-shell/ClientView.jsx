@@ -254,7 +254,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               height: isMobile ? 34 : 40,
               borderRadius: 10,
               border: "none",
-              background: coachSection === k ? "var(--accent)" : "transparent",
+              background: coachSection === k ? "var(--btn-bg)" : "transparent",
               color: coachSection === k ? "#fff" : BRAND.muted,
               fontSize: isMobile ? 11 : 12.5,
               fontWeight: 800,
