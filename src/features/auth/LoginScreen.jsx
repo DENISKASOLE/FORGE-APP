@@ -57,6 +57,10 @@ export function LoginScreen({ onReady, onBack }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState(urlInvite);
+  // Invite link carries the code, so the client only types a password:
+  // no code field shown, nothing said about it. Manual entry (no code
+  // in the link, or too short to be real) still shows the field.
+  const codeFromLink = urlInvite.length >= 4;
   const [resetCode, setResetCode] = useState("");
   const [msg, setMsg] = useState("");
   const [showTerms, setShowTerms] = useState(false);
@@ -138,7 +142,7 @@ export function LoginScreen({ onReady, onBack }) {
         <form onSubmit={(e) => { e.preventDefault(); (isInvite ? acceptInvite : isForgot ? forgotPassword : isCode ? resetWithCode : login)(); }} noValidate>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: isMobile ? 26 : 32 }}>
           {!isInvite && <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />}
-          {isInvite && <AuthField label="Invite code" value={inviteCode} onChange={(v) => setInviteCode(v.toUpperCase())} placeholder="ABC123" autoComplete="off" />}
+          {isInvite && !codeFromLink && <AuthField label="Invite code" value={inviteCode} onChange={(v) => setInviteCode(v.toUpperCase())} placeholder="ABC123" autoComplete="off" />}
           {isCode && <AuthField label="Code from your coach" value={resetCode} onChange={(v) => setResetCode(v.toUpperCase())} placeholder="8 characters" autoComplete="one-time-code" />}
           {!isForgot && <AuthField label={isCode ? "New password" : "Password"} value={password} onChange={setPassword} type="password" placeholder={isInvite || isCode ? "At least 6 characters" : "Enter your password"} autoComplete={isInvite || isCode ? "new-password" : "current-password"} />}
         </div>

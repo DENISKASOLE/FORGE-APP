@@ -8,7 +8,7 @@ describe("invite signup", () => {
     expect(inviteCodeFromUrl("not a url")).toBe("");
   });
 
-  it("client enters invitation code and password only, never email", () => {
+  it("signup validates code and password, never email", () => {
     expect(validateInviteSignup({ code: "", password: "secret1" }).error).toMatch(/invite code/);
     expect(validateInviteSignup({ code: "ABC123", password: "123" }).error).toMatch(/6 characters/);
     expect(validateInviteSignup({ code: " abc123 ", password: "secret1" }))
@@ -28,7 +28,8 @@ describe("invite signup", () => {
     const msg = inviteMessage({ name: "Sara Ali", origin: "https://app.forgeperformance.online", code: "ABC123" });
     expect(msg).toContain("Hi Sara!");
     expect(msg).toContain("?invite=ABC123");
-    expect(msg).not.toMatch(/enter your email/i);
+    expect(msg).toContain("set your password");
+    expect(msg).not.toMatch(/enter your email|filled|invitation code|type.*code/i);
   });
 
   it("email-from-Forge stays off until a provider is configured", () => {

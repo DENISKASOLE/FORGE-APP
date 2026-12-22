@@ -1,7 +1,7 @@
 // Invite sign-up (Denis, 2026-12-22): the coach enters the client's
 // email when creating the client. That email is the login. The client
-// only enters the invitation code and chooses a password, never an
-// email. The code arrives prefilled when they open the invite link.
+// only sets a password, never an email. The invite link carries the
+// code silently; the code field only appears for manual entry.
 export function inviteCodeFromUrl(href) {
   try {
     return (new URL(href).searchParams.get("invite") || "").trim().toUpperCase();
@@ -31,7 +31,7 @@ export function inviteLink(origin, code) {
 
 export function inviteMessage({ name, origin, code }) {
   const first = String(name || "").trim().split(" ")[0] || "there";
-  return `Hi ${first}! Here's your Forge invite: ${inviteLink(origin, code)}\nOpen it, check the invitation code is filled in, choose a password and you're in.`;
+  return `Hi ${first}! Here's your Forge invite: ${inviteLink(origin, code)}\nOpen it and set your password.`;
 }
 
 // No transactional email provider is configured yet (no Resend/SMTP in

@@ -189,7 +189,7 @@ export function AddClientModal({ onClose, onCreate }) {
               <Field label="NEAT / Daily Activity" value={form.profile.neat} onChange={(v) => setProfile("neat", v)} textarea />
               <Field label="Work Schedule" value={form.profile.workSchedule} onChange={(v) => setProfile("workSchedule", v)} textarea />
             </div>
-            <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 14, lineHeight: 1.5 }}>Their email becomes their login. An invite code is created with the client. Send the invite by email or WhatsApp from their Invite tab. They only enter the code and a password.</div>
+            <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 14, lineHeight: 1.5 }}>Their email becomes their login. An invite code is created with the client. Send the invite by email or WhatsApp from their Invite tab. They open the link and choose a password.</div>
             {error && <div role="alert" style={{ color: "var(--red)", fontFamily: BRAND.sans, fontSize: 13, fontWeight: 600, marginTop: 12 }}>{error}</div>}
             <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
               <Button variant="ghost" onClick={() => setStep(1)}>Back</Button>
