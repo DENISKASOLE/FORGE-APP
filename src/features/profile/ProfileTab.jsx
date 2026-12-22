@@ -91,6 +91,7 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
   const [profile, setProfile] = useState({ ...emptyProfile(), ...(client.profile || {}) });
   const [name, setName] = useState(client.name || "");
   const [phone, setPhone] = useState(client.phone || "");
+  const [email, setEmail] = useState(client.email || "");
   const [weight, setWeight] = useState(client.weight || "");
   const [editing, setEditing] = useState(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -101,14 +102,15 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
   const age = ageFromBirthday(profile.birthday);
   const photoUrl = usePhotoUrl(profile.photo || client.photo);
 
-  async function persist(nextProfile, { nextName = name, nextPhone = phone, nextWeight = weight } = {}) {
+  async function persist(nextProfile, { nextName = name, nextPhone = phone, nextEmail = email, nextWeight = weight } = {}) {
     const cleanName = nextName.trim() || client.name;
-    setProfile(nextProfile); setName(cleanName); setPhone(nextPhone); setWeight(nextWeight);
+    const cleanEmail = String(nextEmail || "").trim().toLowerCase();
+    setProfile(nextProfile); setName(cleanName); setPhone(nextPhone); setEmail(cleanEmail); setWeight(nextWeight);
     const r1 = await upsertSection(client.id, "profile", nextProfile);
-    const r2 = await updateClientRow(client.id, { name: cleanName, phone: nextPhone, weight_kg: Number(nextWeight || 0) });
+    const r2 = await updateClientRow(client.id, { name: cleanName, phone: nextPhone, email: cleanEmail, weight_kg: Number(nextWeight || 0) });
     if (r1?.error || r2?.error) showToast((r1?.error || r2?.error)?.message || "Couldn't save - check your connection. It'll keep this on the device and retry.", "error");
     updateClient({
-      ...client, profile: nextProfile, name: cleanName, phone: nextPhone,
+      ...client, profile: nextProfile, name: cleanName, phone: nextPhone, email: cleanEmail,
       weight: Number(nextWeight || 0), age: ageFromBirthday(nextProfile.birthday) ?? client.age,
       photo: nextProfile.photo || client.photo, color: nextProfile.color || client.color,
       goals: nextProfile.goals, goal: nextProfile.goals?.[0] || client.goal,
@@ -170,6 +172,9 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
       </SettingsGroup>
 
       <SettingsGroup label="Contact">
+        {isCoach && !client.client_user_id
+          ? <SettingsRow title="Email (login)" right={rowRight(email)} onClick={() => setEditing("email")} />
+          : <SettingsRow title="Email (login)" right={rowRight(email)} />}
         <SettingsRow title="Phone" value={rowValue(phone)} onClick={() => setEditing("phone")} />
         <SettingsRow title="Emergency contact" right={rowRight(emergencySummary(profile))} onClick={() => setEditing("emergency")} last />
       </SettingsGroup>
@@ -261,6 +266,7 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
           profile={profile}
           name={name}
           phone={phone}
+          email={email}
           isCoach={isCoach}
           onClose={() => setEditing(null)}
           onSave={async (patch, extras) => { await persist({ ...profile, ...patch }, extras); setEditing(null); }}
@@ -325,9 +331,9 @@ function NotesField({ value, onSave }) {
   );
 }
 
-function EditSheet({ field, profile, name, phone, isCoach, onClose, onSave }) {
+function EditSheet({ field, profile, name, phone, email, isCoach, onClose, onSave }) {
   const [draft, setDraft] = useState(() => ({
-    name, phone,
+    name, phone, email,
     sex: profile.sex || "",
     heightCm: profile.heightCm || "",
     birthday: profile.birthday || "",
@@ -348,12 +354,16 @@ function EditSheet({ field, profile, name, phone, isCoach, onClose, onSave }) {
   const titles = {
     name: "Name", sex: "Sex", height: "Height", birthday: "Date of birth",
     goal: "Goal", experience: "Training experience", injuries: "Injuries / limitations",
-    allergies: "Food allergies", phone: "Phone", emergency: "Emergency contact",
+    allergies: "Food allergies", phone: "Phone", email: "Email (becomes their login)", emergency: "Emergency contact",
   };
 
   function save() {
     if (field === "name") return onSave({}, { nextName: draft.name });
     if (field === "phone") return onSave({}, { nextPhone: draft.phone });
+    if (field === "email") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(draft.email || "").trim())) { showToast("Add a valid client email. It becomes their login.", "warn"); return; }
+      return onSave({}, { nextEmail: draft.email });
+    }
     if (field === "sex") return onSave({ sex: draft.sex });
     if (field === "height") return onSave({ heightCm: draft.heightCm === "" ? "" : Number(draft.heightCm) });
     if (field === "birthday") return onSave({ birthday: draft.birthday });
@@ -372,6 +382,7 @@ function EditSheet({ field, profile, name, phone, isCoach, onClose, onSave }) {
     <Sheet title={titles[field]} onClose={onClose} bottomOffset={isCoach ? "0px" : SHEET_ABOVE_DOCK}>
       {field === "name" && <Field label="Name" value={draft.name} onChange={(v) => set("name", v)} placeholder="Client name" />}
       {field === "phone" && <Field label="Phone" value={draft.phone} onChange={(v) => set("phone", v)} placeholder="+971 …" />}
+      {field === "email" && <><Field label="Client email" type="email" autoComplete="email" value={draft.email} onChange={(v) => set("email", v)} placeholder="client@example.com" /><div style={{ ...subStyle, marginTop: 10 }}>This becomes their login. They only enter the invitation code and a password.</div></>}
       {field === "sex" && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {SEX_OPTIONS.map((s) => <Chip key={s} label={s} active={draft.sex === s} onClick={() => set("sex", s)} />)}

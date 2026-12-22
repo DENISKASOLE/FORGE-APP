@@ -37,14 +37,16 @@ describe("client types", () => {
   it("validates each type's setup", () => {
     expect(validateClientSetup({ name: "" })).toMatch(/name/);
     expect(validateClientSetup({ name: "A", email: "nope" })).toMatch(/email/);
-    expect(validateClientSetup({ name: "A", profile: { clientType: "1:1", clientSetup: { packageSessions: "" } } })).toBe("");
-    expect(validateClientSetup({ name: "A", profile: { clientType: "1:1", clientSetup: { packageSessions: 0 } } })).toMatch(/sessions/);
-    expect(validateClientSetup({ name: "A", profile: { clientType: "1:1", clientSetup: { packageSessions: 12, packageExpiry: "2027-03-01" } } })).toBe("");
-    expect(validateClientSetup({ name: "A", profile: { clientType: "Online", clientSetup: { checkInDay: "Saturday", reviewRhythm: "Weekly" } } })).toBe("");
-    expect(validateClientSetup({ name: "A", profile: { clientType: "Online", clientSetup: { checkInDay: "Funday" } } })).toMatch(/check-in day/);
-    expect(validateClientSetup({ name: "A", profile: { clientType: "Self-guided", clientSetup: { accessStart: "", accessWeeks: 8 } } })).toMatch(/access starts/);
-    expect(validateClientSetup({ name: "A", profile: { clientType: "Self-guided", clientSetup: { accessStart: "2026-12-22", accessWeeks: 8 } } })).toBe("");
-    expect(validateClientSetup({ name: "A", profile: { clientType: "Self-guided", clientSetup: { accessStart: "2026-12-22", accessWeeks: 0 } } })).toMatch(/weeks/);
+    expect(validateClientSetup({ name: "A" })).toMatch(/email/);
+    expect(validateClientSetup({ name: "A", email: "" })).toMatch(/email/);
+    expect(validateClientSetup({ name: "A", email: "a@example.com", profile: { clientType: "1:1", clientSetup: { packageSessions: "" } } })).toBe("");
+    expect(validateClientSetup({ name: "A", email: "a@example.com", profile: { clientType: "1:1", clientSetup: { packageSessions: 0 } } })).toMatch(/sessions/);
+    expect(validateClientSetup({ name: "A", email: "a@example.com", profile: { clientType: "1:1", clientSetup: { packageSessions: 12, packageExpiry: "2027-03-01" } } })).toBe("");
+    expect(validateClientSetup({ name: "A", email: "a@example.com", profile: { clientType: "Online", clientSetup: { checkInDay: "Saturday", reviewRhythm: "Weekly" } } })).toBe("");
+    expect(validateClientSetup({ name: "A", email: "a@example.com", profile: { clientType: "Online", clientSetup: { checkInDay: "Funday" } } })).toMatch(/check-in day/);
+    expect(validateClientSetup({ name: "A", email: "a@example.com", profile: { clientType: "Self-guided", clientSetup: { accessStart: "", accessWeeks: 8 } } })).toMatch(/access starts/);
+    expect(validateClientSetup({ name: "A", email: "a@example.com", profile: { clientType: "Self-guided", clientSetup: { accessStart: "2026-12-22", accessWeeks: 8 } } })).toBe("");
+    expect(validateClientSetup({ name: "A", email: "a@example.com", profile: { clientType: "Self-guided", clientSetup: { accessStart: "2026-12-22", accessWeeks: 0 } } })).toMatch(/weeks/);
   });
 
   it("initial package only for one-on-one with sessions", () => {

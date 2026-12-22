@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inviteCodeFromUrl, validateInviteSignup } from "./inviteSignup.js";
+import { inviteCodeFromUrl, validateInviteSignup, isValidClientEmail, cleanClientEmail, inviteLink, inviteMessage, FORGE_EMAIL_INVITE_READY } from "./inviteSignup.js";
 
 describe("invite signup", () => {
   it("prefills the invite code from the link Denis sends", () => {
@@ -8,15 +8,30 @@ describe("invite signup", () => {
     expect(inviteCodeFromUrl("not a url")).toBe("");
   });
 
-  it("requires email first, then code, then a real password", () => {
-    expect(validateInviteSignup({ email: "", code: "ABC123", password: "secret1" }).error).toMatch(/email/);
-    expect(validateInviteSignup({ email: "a@b", code: "ABC123", password: "secret1" }).error).toMatch(/email/);
-    expect(validateInviteSignup({ email: "a@b.com", code: "", password: "secret1" }).error).toMatch(/invite code/);
-    expect(validateInviteSignup({ email: "a@b.com", code: "ABC123", password: "123" }).error).toMatch(/6 characters/);
+  it("client enters invitation code and password only, never email", () => {
+    expect(validateInviteSignup({ code: "", password: "secret1" }).error).toMatch(/invite code/);
+    expect(validateInviteSignup({ code: "ABC123", password: "123" }).error).toMatch(/6 characters/);
+    expect(validateInviteSignup({ code: " abc123 ", password: "secret1" }))
+      .toEqual({ code: "ABC123", password: "secret1" });
   });
 
-  it("normalizes email and code for the claim", () => {
-    expect(validateInviteSignup({ email: "  Client@Example.com ", code: " abc123 ", password: "secret1" }))
-      .toEqual({ email: "client@example.com", code: "ABC123", password: "secret1" });
+  it("coach-entered email is validated and normalized as the login", () => {
+    expect(isValidClientEmail("")).toBe(false);
+    expect(isValidClientEmail("a@b")).toBe(false);
+    expect(isValidClientEmail(" Client@Example.com ")).toBe(true);
+    expect(cleanClientEmail(" Client@Example.com ")).toBe("client@example.com");
+  });
+
+  it("invite link and WhatsApp message carry code, no email typing", () => {
+    expect(inviteLink("https://app.forgeperformance.online", "abc123"))
+      .toBe("https://app.forgeperformance.online/?invite=ABC123");
+    const msg = inviteMessage({ name: "Sara Ali", origin: "https://app.forgeperformance.online", code: "ABC123" });
+    expect(msg).toContain("Hi Sara!");
+    expect(msg).toContain("?invite=ABC123");
+    expect(msg).not.toMatch(/enter your email/i);
+  });
+
+  it("email-from-Forge stays off until a provider is configured", () => {
+    expect(FORGE_EMAIL_INVITE_READY).toBe(false);
   });
 });
