@@ -1,10 +1,23 @@
 // Invite sign-up (Denis, 2026-12-22): the coach enters the client's
-// email when creating the client. That email is the login. The client
-// only sets a password, never an email. The invite link carries the
-// code silently; the code field only appears for manual entry.
+// email when creating the client. That email is the login. On the
+// invite link the client sees that email pre-filled (read-only) and
+// only chooses a password. The code rides in the link silently and
+// is never shown; the code field only appears for manual entry.
+// The email in the link is display only: forge-auth always creates
+// the login from the email stored on the client profile, so editing
+// the link cannot change which email becomes the login.
 export function inviteCodeFromUrl(href) {
   try {
     return (new URL(href).searchParams.get("invite") || "").trim().toUpperCase();
+  } catch {
+    return "";
+  }
+}
+
+export function inviteEmailFromUrl(href) {
+  try {
+    const email = cleanClientEmail(new URL(href).searchParams.get("email"));
+    return isValidClientEmail(email) ? email : "";
   } catch {
     return "";
   }
@@ -25,13 +38,15 @@ export function validateInviteSignup({ code, password }) {
   return { code: cleanCode, password };
 }
 
-export function inviteLink(origin, code) {
-  return `${String(origin || "").replace(/\/$/, "")}/?invite=${encodeURIComponent(String(code || "").trim().toUpperCase())}`;
+export function inviteLink(origin, code, email) {
+  const base = `${String(origin || "").replace(/\/$/, "")}/?invite=${encodeURIComponent(String(code || "").trim().toUpperCase())}`;
+  const clean = cleanClientEmail(email);
+  return isValidClientEmail(clean) ? `${base}&email=${encodeURIComponent(clean)}` : base;
 }
 
-export function inviteMessage({ name, origin, code }) {
+export function inviteMessage({ name, origin, code, email }) {
   const first = String(name || "").trim().split(" ")[0] || "there";
-  return `Hi ${first}! Here's your Forge invite: ${inviteLink(origin, code)}\nOpen it and set your password.`;
+  return `Hi ${first}! Here's your Forge invite: ${inviteLink(origin, code, email)}\nOpen it and set your password.`;
 }
 
 // No transactional email provider is configured yet (no Resend/SMTP in

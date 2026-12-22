@@ -4,6 +4,7 @@ import { EmptyState } from "../../components/ui/DesignSystem.jsx";
 import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
+import { useCoachLayout } from "../../lib/browser.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { inputStyle } from "../../components/ui/Field.jsx";
@@ -30,6 +31,7 @@ const ART_ICON = { Training: "Train", Nutrition: "Eat", Mindset: "Mind", Recover
 const ART_COLOR = { Training: BRAND.orange, Nutrition: BRAND.green, Mindset: BRAND.violet, Recovery: BRAND.blue };
 
 export function CoachContentScreen({ user, onBack }) {
+  const coachLayout = useCoachLayout();
   const cats = ["Training", "Nutrition", "Mindset", "Recovery"];
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -79,6 +81,7 @@ export function CoachContentScreen({ user, onBack }) {
       {loading && <Skeleton />}
       {loadError && <EmptyState title="Articles could not load" sub="Nothing was changed. Reload before publishing." />}
       {!loading && !loadError && articles.length === 0 && <EmptyState title="No articles yet" sub="Write your first one above." />}
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(320px,1fr))", alignItems: "start" }}>
       {articles.map((a) => (
         <Card key={a.id} flat style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <div style={{ minWidth: 0 }}>
@@ -91,6 +94,7 @@ export function CoachContentScreen({ user, onBack }) {
           </div>
         </Card>
       ))}
+      </div>
     </div>
   );
 }

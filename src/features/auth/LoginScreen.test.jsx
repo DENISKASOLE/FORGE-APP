@@ -20,14 +20,25 @@ describe("sign-in direct, invite password only (Denis, 2026-12-22)", () => {
     expect(html).not.toMatch(/Set your|Perfect your|See your|\.mp4/);
   });
 
-  it("invite link: password only, no code field, nothing said about the code", () => {
-    const html = renderAt("https://app.forgeperformance.online/?invite=ABC123");
+  it("invite link: email pre-filled read-only, password to choose, code never shown", () => {
+    const html = renderAt("https://app.forgeperformance.online/?invite=ABC123&email=sara%40example.com");
     expect(html).toContain("Create your account");
+    expect(html).toContain("Email");
+    expect(html).toContain("sara@example.com");
+    expect(html).toMatch(/readOnly|readonly/i);
     expect(html).toContain("Password");
     expect(html).toContain("Create account");
     expect(html).not.toContain("Invite code");
     expect(html).not.toContain("ABC123");
     expect(html).not.toMatch(/filled|already in/i);
+  });
+
+  it("older invite link without email still opens password-only", () => {
+    const html = renderAt("https://app.forgeperformance.online/?invite=ABC123");
+    expect(html).toContain("Create your account");
+    expect(html).toContain("Password");
+    expect(html).not.toContain("Invite code");
+    expect(html).not.toContain("ABC123");
   });
 
   it("manual invite entry without a link code still shows the code field", () => {

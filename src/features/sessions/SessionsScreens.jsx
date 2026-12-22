@@ -3,6 +3,7 @@
 // automatically - see lib/sessionLedger.js.
 import { useMemo, useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
+import { useCoachLayout } from "../../lib/browser.js";
 import { screenCard, screenLabel } from "../../components/ui/screenStyles.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
@@ -56,6 +57,7 @@ export function UseSessionPrompt({ client, updateClient, date }) {
 
 /* --------------- coach Home: today's sessions + late cancellations --------------- */
 export function CoachSessionsToday({ clients, updateClient }) {
+  const coachLayout = useCoachLayout();
   const today = isoDate(new Date());
   const rows = useMemo(() => (clients || []).filter((c) => (c.clientType || "1:1") === "1:1").flatMap((c) => scheduledOn(c, today).map((s) => ({ client: c, ...s })))
     .sort((a, b) => String(a.time).localeCompare(String(b.time))), [clients, today]);
@@ -93,6 +95,7 @@ export function CoachSessionsToday({ clients, updateClient }) {
             <div style={{ fontWeight: 700, fontSize: 16 }}>Sessions today</div>
             <div style={{ color: BRAND.muted, fontSize: 12 }}>nothing is used until you tap</div>
           </div>
+          <div style={{ display: "grid", gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(300px,1fr))", columnGap: 24 }}>
           {rows.map(({ client: c, time }) => {
             const used = usedEventFor(c, today, time);
             const cancelled = cancelEventFor(c, today, time);
@@ -119,6 +122,7 @@ export function CoachSessionsToday({ clients, updateClient }) {
               </div>
             );
           })}
+          </div>
         </div>
       )}
     </div>

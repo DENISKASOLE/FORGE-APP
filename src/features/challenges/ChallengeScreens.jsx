@@ -4,6 +4,7 @@
 // section "challenges" ({ items }).
 import { useMemo, useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
+import { useCoachLayout } from "../../lib/browser.js";
 import { screenCard, screenLabel } from "../../components/ui/screenStyles.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
@@ -183,6 +184,7 @@ const nextMonday = () => {
 };
 
 export function CoachChallengesScreen({ clients, updateClient, coachName = "", onBack }) {
+ const coachLayout = useCoachLayout();
  const todayISO = isoDate(new Date());
  const weekAgo = isoDate(new Date(new Date(`${todayISO}T12:00:00`).getTime() - 7 * 86400000));
  const [form, setForm] = useState({ name: "", exercise: "Push-ups", unit: "reps", days: 30, customDays: "", mode: "fixed", value: 50, start: 20, step: 2, startDate: nextMonday() });
@@ -221,9 +223,9 @@ export function CoachChallengesScreen({ clients, updateClient, coachName = "", o
 
  const lbl = { ...screenLabel, marginTop: 14, marginBottom: 6, display: "block" };
  return (
-  <div style={{ display: "grid", gap: 12 }}>
-   {onBack && <BackButton onClick={onBack} style={{ justifySelf: "start" }} />}
-   <div style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em" }}>Challenges</div>
+  <div style={{ display: "grid", gap: 12, gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(340px,1fr))", alignItems: "start" }}>
+   {onBack && <div style={{ gridColumn: "1 / -1" }}><BackButton onClick={onBack} style={{ justifySelf: "start" }} /></div>}
+   <div style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", gridColumn: "1 / -1" }}>Challenges</div>
 
    <div style={card}>
     <div style={{ fontWeight: 700, fontSize: 16 }}>New challenge</div>
@@ -266,7 +268,7 @@ export function CoachChallengesScreen({ clients, updateClient, coachName = "", o
    </div>
    <button onClick={assign} disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>{busy ? "Assigning…" : picked.length ? `Assign to ${picked.length} client${picked.length === 1 ? "" : "s"}` : "Assign"}</button>
 
-   <div style={card}>
+   <div style={{ ...card, gridColumn: "1 / -1" }}>
     <span style={{ ...screenLabel }}>Running now</span>
     {running.length === 0 && <div style={{ color: BRAND.muted, fontSize: 14, marginTop: 10 }}>No challenges running yet.</div>}
     {running.map(({ client, ch, s }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inviteCodeFromUrl, validateInviteSignup, isValidClientEmail, cleanClientEmail, inviteLink, inviteMessage, FORGE_EMAIL_INVITE_READY } from "./inviteSignup.js";
+import { inviteCodeFromUrl, inviteEmailFromUrl, validateInviteSignup, isValidClientEmail, cleanClientEmail, inviteLink, inviteMessage, FORGE_EMAIL_INVITE_READY } from "./inviteSignup.js";
 
 describe("invite signup", () => {
   it("prefills the invite code from the link Denis sends", () => {
@@ -22,12 +22,20 @@ describe("invite signup", () => {
     expect(cleanClientEmail(" Client@Example.com ")).toBe("client@example.com");
   });
 
-  it("invite link and WhatsApp message carry code, no email typing", () => {
+  it("invite link shows coach email pre-filled, WhatsApp is link + set password", () => {
+    expect(inviteLink("https://app.forgeperformance.online", "abc123", " Sara@Example.com "))
+      .toBe("https://app.forgeperformance.online/?invite=ABC123&email=sara%40example.com");
     expect(inviteLink("https://app.forgeperformance.online", "abc123"))
       .toBe("https://app.forgeperformance.online/?invite=ABC123");
-    const msg = inviteMessage({ name: "Sara Ali", origin: "https://app.forgeperformance.online", code: "ABC123" });
+    expect(inviteLink("https://app.forgeperformance.online", "abc123", "not-an-email"))
+      .toBe("https://app.forgeperformance.online/?invite=ABC123");
+    expect(inviteEmailFromUrl("https://app.forgeperformance.online/?invite=ABC123&email=Sara%40Example.com"))
+      .toBe("sara@example.com");
+    expect(inviteEmailFromUrl("https://app.forgeperformance.online/?invite=ABC123&email=nope")).toBe("");
+    expect(inviteEmailFromUrl("not a url")).toBe("");
+    const msg = inviteMessage({ name: "Sara Ali", origin: "https://app.forgeperformance.online", code: "ABC123", email: "sara@example.com" });
     expect(msg).toContain("Hi Sara!");
-    expect(msg).toContain("?invite=ABC123");
+    expect(msg).toContain("?invite=ABC123&email=sara%40example.com");
     expect(msg).toContain("set your password");
     expect(msg).not.toMatch(/enter your email|filled|invitation code|type.*code/i);
   });

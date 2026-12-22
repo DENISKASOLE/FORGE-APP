@@ -4,6 +4,7 @@
 // Logic: lib/whatsappQueue.js. Stored in trainer_data section "whatsapp".
 import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "../../components/ui/Skeleton.jsx";
+import { useCoachLayout } from "../../lib/browser.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
@@ -98,10 +99,11 @@ function MessageRow({ item, onSent, onSkip, updateClient }) {
 }
 
 function SettingsPanel({ settings, clients, onChange, updateClient }) {
+  const coachLayout = useCoachLayout();
   const s = mergedSettings(settings);
   const set = (patch) => onChange({ ...settings, ...patch });
   return (
-    <div style={{ display: "grid", gap: 12 }}>
+    <div style={{ display: "grid", gap: 12, gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(320px,1fr))", alignItems: "start" }}>
       {KINDS.map(({ kind, label, hint }) => (
         <Card key={kind} style={{ padding: 14 }}>
           <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
@@ -143,6 +145,7 @@ function SettingsPanel({ settings, clients, onChange, updateClient }) {
 }
 
 export function WhatsAppMessagesScreen({ trainerId, clients, onBack, updateClient }) {
+  const coachLayout = useCoachLayout();
   const [state, save] = useWhatsAppState(trainerId);
   const [showSettings, setShowSettings] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -169,7 +172,7 @@ export function WhatsAppMessagesScreen({ trainerId, clients, onBack, updateClien
             <div style={{ fontWeight: 600, fontSize: 16 }}>All caught up </div>
             <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 6, lineHeight: 1.5 }}>New messages show up here as the day goes on: session reminders, follow-ups, missed workouts, check-ins and payments.</div>
           </Card>
-        ) : queue.map((item) => <MessageRow key={item.key} item={item} updateClient={updateClient} onSent={(i) => mark(i, "sent")} onSkip={(i) => mark(i, "skipped")} />)}
+        ) : <div style={{ display: "grid", gap: 12, gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(340px,1fr))", alignItems: "start" }}>{queue.map((item) => <MessageRow key={item.key} item={item} updateClient={updateClient} onSent={(i) => mark(i, "sent")} onSkip={(i) => mark(i, "skipped")} />)}</div>}
     </div>
   );
 }

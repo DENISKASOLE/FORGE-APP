@@ -5,7 +5,7 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { upsertSection } from "../../lib/clientData.js";
@@ -138,6 +138,7 @@ function PairPriceRow({ pair, onSetPrice }) {
 }
 
 export function BuddyPairsScreen({ user, clients, updateClient, onBack }) {
+  const coachLayout = useCoachLayout();
   const [pairs, setPairs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -205,7 +206,7 @@ export function BuddyPairsScreen({ user, clients, updateClient, onBack }) {
   }
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+    <div style={{ display: "grid", gridTemplateColumns: coachLayout === "phone" ? "minmax(0, 1fr)" : "repeat(auto-fit,minmax(340px,1fr))", gap: 14, alignItems: "start" }}>
       <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div>
@@ -276,7 +277,7 @@ export function BuddyPairsScreen({ user, clients, updateClient, onBack }) {
 }
 
 export function BuddyPairSlotView({ pair, clients, updateClient, onBack }) {
-  const isMobile = useIsMobile(760);
+  const isMobile = useCoachLayout() === "phone";
   const members = pair.buddy_members.map((m) => clients.find((c) => c.id === m.client_id)).filter(Boolean);
   const label = pair.name || members.map((m) => m.name).join(" & ");
   return (

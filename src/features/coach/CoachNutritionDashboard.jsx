@@ -75,9 +75,9 @@ function nutritionHealthFor(client, today) {
 
 function RosterTable({ healths, selectedId, onSelect }) {
   return (
-    <div style={{ flex: "1 1 380px", minWidth: 0, background: FUEL.card, border: `1px solid ${FUEL.line}`, borderRadius: 22, padding: 8 }}>
+    <div style={{ flex: "1 1 320px", minWidth: 0, background: FUEL.card, border: `1px solid ${FUEL.line}`, borderRadius: 22, padding: 8 }}>
       <div className="h-scroll">
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 380 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 0 }}>
           <thead>
             <tr style={{ textAlign: "left" }}>
               <th style={{ ...fuelLbl, padding: "12px 12px 10px" }}>Client</th>
@@ -259,7 +259,7 @@ function RotationEditor({ health, onApplied, workoutByDate }) {
           const { label, training } = dayTypeFor(r, workoutByDate.get(isoDate(dateForDow)));
           const selected = d === selectedDay;
           return (
-            <button key={d} onClick={() => setSelectedDay(d)} style={{ padding: "10px 8px", borderRadius: 12, minWidth: 70, textAlign: "left", cursor: "pointer", fontWeight: 500, background: selected ? FUEL.text : FUEL.card2, color: selected ? FUEL.onText : FUEL.text, border: selected ? "none" : `1px solid ${training ? FUEL.amber : FUEL.line}` }}>
+            <button key={d} onClick={() => setSelectedDay(d)} style={{ padding: "10px 8px", borderRadius: 12, minWidth: 0, textAlign: "left", cursor: "pointer", fontWeight: 500, background: selected ? FUEL.text : FUEL.card2, color: selected ? FUEL.onText : FUEL.text, border: selected ? "none" : `1px solid ${training ? FUEL.amber : FUEL.line}` }}>
               <div style={{ fontSize: 12 }}>{DAY_SHORT[d]}</div>
               <div style={{ fontSize: 10, marginTop: 3, letterSpacing: ".04em", textTransform: "uppercase", opacity: 0.8 }}>{label}</div>
               <div style={{ fontSize: 11, marginTop: 6 }}>{(r.targets?.kcal || 0).toLocaleString()}</div>
@@ -287,7 +287,7 @@ function RotationEditor({ health, onApplied, workoutByDate }) {
 function SelectedClientPanel({ health, selectClient, onApplied, workoutByDate }) {
   const { client, livePlan } = health;
   return (
-    <div style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ flex: "999 1 480px", minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <div>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>{client.name}</div>

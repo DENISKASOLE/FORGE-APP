@@ -3,7 +3,7 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { DAYS } from "../../lib/dateUtils.js";
 import { DEFAULT_TIME_SLOTS } from "../../lib/constants.js";
@@ -15,6 +15,7 @@ import { showToast } from "../../components/ui/Toast.jsx";
 
 export function ScheduleTab({ client, updateClient }) {
   const isMobile = useIsMobile(520);
+  const coachLayout = useCoachLayout();
   const [schedule, setSchedule] = useState(client.schedule || []);
   const [form, setForm] = useState({ day: "Mon", time: DEFAULT_TIME_SLOTS[0] });
   async function save(next) { setSchedule(next); await upsertSection(client.id, "sessions", { schedule: next, checkIns: client.legacyCheckIns || [], sessions: client.sessions || 0 }); updateClient({ ...client, schedule: next }); }
@@ -27,7 +28,7 @@ export function ScheduleTab({ client, updateClient }) {
         <select value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} style={inputStyle()}>{DEFAULT_TIME_SLOTS.map((t, i) => <option key={`${t}_${i}`} value={t}>{timeLabel(t)}</option>)}</select>
         <Button onClick={() => save([...schedule, { ...form, id: uid() }])}>Add</Button>
       </div>
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(280px,1fr))", columnGap: 24 }}>
         {schedule.length === 0 ? (
           <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, textAlign: "center", padding: "18px 0" }}>No recurring sessions yet. Add a day and time above.</div>
         ) : schedule.map((s, i) => (
@@ -47,6 +48,7 @@ function makeResetCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => abc[b % 32]).join("");
 }
 export function InviteTab({ client, updateClient }) {
+  const coachLayout = useCoachLayout();
   const [code, setCode] = useState(client.inviteCode || makeInviteCode());
   const [email, setEmail] = useState(client.email || "");
   const [phone, setPhone] = useState(client.phone || "");
@@ -72,9 +74,9 @@ export function InviteTab({ client, updateClient }) {
     } finally { setBusy(false); }
   }
   const origin = window.location.origin;
-  const link = inviteLink(origin, code);
+  const link = inviteLink(origin, code, cleanEmail);
   const first = (client.name || "").split(" ")[0] || "there";
-  const inviteMsg = inviteMessage({ name: client.name, origin, code });
+  const inviteMsg = inviteMessage({ name: client.name, origin, code, email: cleanEmail });
   const resetMsg = `Hi ${first}, here's your Forge password reset code: ${resetCode}\nOpen ${origin}, tap "Forgot Password?", then "I have a code from my coach", and enter your email (${client.email || "your email"}), this code and a new password.`;
   const label = { fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, lineHeight: 1.6, marginBottom: 12 };
   const wa = { display: "block", width: "100%", border: "none", cursor: "pointer", boxSizing: "border-box", textAlign: "center", marginTop: 10, padding: "12px 16px", borderRadius: 999, background: "#25D366", color: "#fff", fontFamily: BRAND.sans, fontWeight: 600, fontSize: 15, textDecoration: "none" };
@@ -97,8 +99,8 @@ export function InviteTab({ client, updateClient }) {
   return (
     <Card>
       <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 8 }}>Invite Client</div>
-      <div style={label}>You add their email, it becomes their login. Send the invite by email or WhatsApp. They open the link and choose a password. They never type an email.</div>
-      <div style={{ display: "grid", gap: 12 }}>
+      <div style={label}>You add their email, it becomes their login. Send the invite by email or WhatsApp. They open the link, see their email already filled in, and choose a password.</div>
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(260px,1fr))" }}>
         <Field label="Client email (required, becomes their login)" type="email" autoComplete="email" value={email} onChange={setEmail} placeholder="client@example.com" />
         <Field label="Phone (optional, for WhatsApp)" type="tel" autoComplete="tel" value={phone} onChange={setPhone} placeholder="+971 …" />
         <Field label="Invitation code" value={code} onChange={(v) => setCode(v.toUpperCase())} />
