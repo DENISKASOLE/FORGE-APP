@@ -42,14 +42,6 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => { applyPageMeta(location.pathname); }, [location.pathname]);
-  // Coach app is monochrome (Denis, 2026-12-22: too much green): the
-  // data-coach token overrides in theme.css turn accent/buttons/selected
-  // black-white-grey, green kept only for done/success/today. Client
-  // portal never gets the attribute, so the client app is unchanged.
-  useEffect(() => {
-    if (isCoachConfirmed && !clientPortal) document.documentElement.dataset.coach = "true";
-    else delete document.documentElement.dataset.coach;
-  }, [isCoachConfirmed, clientPortal]);
   // Login renders on whatever URL the phone was left on. A valid coach at
   // "/" or a valid client at "/coach/..." must land home, not on the 404
   // (PR #170 turned the old catch-all redirect into a real 404). Known

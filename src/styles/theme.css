@@ -510,40 +510,6 @@ button, [role="button"], a, label, input, select, textarea { touch-action: manip
   -webkit-overflow-scrolling: touch;
 }
 
-/* ---------- Coach app monochrome (Denis, 2026-12-22) ----------
-   "There's too much green in the coach app." While a coach session is
-   confirmed, App.jsx sets data-coach on <html> and these overrides turn
-   every accent surface black / white / grey: primary buttons, selected
-   pills and chips, sidebar bubble, links, icons, hero cards, charts.
-   Green survives only where it truly matters: --green (done tick,
-   success, paid/income) and --today-bg (today marker), untouched here.
-   The client portal never gets data-coach, so the client app - green
-   Train cards and all - is byte-for-byte the same. Sheets and bars
-   portal to <body>, still under <html>, so they inherit this too. */
-html[data-coach="true"] {
-  --accent: #152321; --accent-deep: #152321; --gold: #5F6D69;
-  --btn-bg: #152321; --btn-ink: #FFFFFF;
-  --liquid-teal: rgba(21,35,33,.92);
-  --liquid-pill: rgba(21,35,33,.08);
-  --hero-teal: linear-gradient(150deg, #FFFFFF, #F4EFE6);
-  --hero-ink: #152321; --hero-support: #5F6D69; --hero-eyebrow: #5F6D69;
-  --hero-line: #E7E1D7; --hero-stat: rgba(21,35,33,.05);
-  --hero-shadow: 0 1px 2px rgba(21,48,46,.05), 0 8px 24px -16px rgba(21,48,46,.22);
-  --icon-tile-bg: #F2EEE6; --pill-bg: #F2EEE6;
-}
-html[data-coach="true"][data-theme="dark"],
-html[data-coach="true"]:not([data-theme="light"]) {
-  --accent: #FFFFFF; --accent-deep: #FFFFFF; --gold: #A7A7AD;
-  --btn-bg: #FFFFFF; --btn-ink: #111111;
-  --liquid-teal: rgba(72,72,74,.92);
-  --liquid-pill: rgba(255,255,255,.16);
-  --hero-teal: linear-gradient(150deg, #1F1F21, #18181A);
-  --hero-ink: #FFFFFF; --hero-support: #A7A7AD; --hero-eyebrow: #A7A7AD;
-  --hero-line: #2C2C2E; --hero-stat: rgba(255,255,255,.08);
-  --hero-shadow: none;
-  --icon-tile-bg: #2C2C2E; --pill-bg: #2C2C2E;
-}
-
 /* Coach menu hidden (Denis 2026-12-22): Hide means full screen. The
    shell column is 0px and the content max-width cap is lifted so the
    page genuinely uses the whole width. Coach shell only; the client
