@@ -3,7 +3,7 @@ import { addDays, isoDate } from "./dateUtils.js";
 import { habitLogFor } from "./nutrition.js";
 import { normalizeLogs } from "./nutritionV2.js";
 import { loggedDayTotals, mergeLegacyMacroLog } from "../features/nutrition-v2/nutritionV2Math.js";
-import { sessionStatsV2, sessionEntriesV2 } from "./trainingLogs.js";
+import { sessionStatsV2 } from "./trainingLogs.js";
 import { hydrateAIProgram, summarizeProgramForAI } from "./programModel.js";
 
 // Supabase's client wraps every non-2xx edge function response in a generic
@@ -83,7 +83,7 @@ function buildBodyAnalysisSummary(client) {
   return parts.join("\n");
 }
 
-// ==================== 4-week client summary ====================
+// ==================== Client data summaries (AI chat grounding) ====================
 
 function buildTrainingSummary(client, days) {
   const sessions = client.trainingLogs?.sessions || [];
@@ -139,83 +139,6 @@ function buildNutritionSummary(client, days) {
   return parts.join(" ");
 }
 
-function weightTrendFromCheckins(checkIns, days) {
-  const cutoff = isoDate(addDays(new Date(), -days));
-  const points = [];
-  (checkIns || []).forEach((c) => {
-    if (!c.date || c.date < cutoff) return;
-    const ans = (c.answers || []).find((a) => /weight/i.test(a.question));
-    const val = ans ? parseFloat(String(ans.answer).replace(/[^0-9.]/g, "")) : NaN;
-    if (!isNaN(val) && val > 0) points.push({ date: c.date, value: val });
-  });
-  points.sort((a, b) => a.date.localeCompare(b.date));
-  if (points.length < 2) return "";
-  const delta = +(points[points.length - 1].value - points[0].value).toFixed(1);
-  return ` Bodyweight ${delta > 0 ? "up" : delta < 0 ? "down" : "unchanged"} ${Math.abs(delta)}kg over the period (${points[0].value}kg -> ${points[points.length - 1].value}kg).`;
-}
-
-// Drafts a coach-facing summary of a client's recent training + nutrition
-// + habits, for the coach to review before a check-in. Purely a read-only
-// analysis - generates nothing that gets saved or shown to the client.
-export async function generateClientSummary(client, days = 28) {
-  const trainingSummary = buildTrainingSummary(client, days);
-  const nutritionSummary = buildNutritionSummary(client, days) + weightTrendFromCheckins(client.checkIns, days);
-
-  const data = await callForgeAI("client_summary", {
-    clientName: client.name?.split(" ")[0] || "",
-    goal: client.goals?.join(", ") || client.goal || "",
-    periodLabel: `Last ${days} days`,
-    trainingSummary,
-    nutritionSummary,
-    bodyAnalysis: buildBodyAnalysisSummary(client),
-  });
-  if (!data?.summary) throw new Error("AI summary request returned nothing usable");
-  return data.summary;
-}
-
-// ==================== Training trend insight ====================
-
-// Groups logged sets by exercise, one line per session showing that
-// session's top set (max value logged) and its RPE if given - compact
-// enough to fit many exercises/sessions in one prompt while still showing
-// a real week-over-week trajectory per exercise.
-function buildExerciseTrendSummary(client, weeks) {
-  const entries = sessionEntriesV2(client.trainingLogs);
-  const cutoff = isoDate(addDays(new Date(), -weeks * 7));
-  const byExercise = {};
-  for (const e of entries) {
-    if (!e.date || e.date < cutoff) continue;
-    byExercise[e.exercise] = byExercise[e.exercise] || {};
-    const bySession = byExercise[e.exercise];
-    const rpe = Number(e.rpe) || 0;
-    if (!bySession[e.date] || e.value > bySession[e.date].value) {
-      bySession[e.date] = { value: e.value, rpe, timed: e.timed };
-    }
-  }
-
-  const lines = [];
-  for (const [exercise, bySession] of Object.entries(byExercise)) {
-    const sessions = Object.entries(bySession).sort(([a], [b]) => a.localeCompare(b));
-    if (sessions.length < 2) continue; // need at least 2 points to show a trend
-    const recent = sessions.slice(-6);
-    const points = recent.map(([date, s]) => `${date}: ${s.value}${s.timed ? "s" : "kg"}${s.rpe ? `@RPE${s.rpe}` : ""}`);
-    lines.push(`${exercise}, ${points.join(", ")}`);
-  }
-  return lines.join("\n");
-}
-
-// On-demand, client-facing pattern-level insight across recent training
-// (never a specific prescribed load - see the edge function's prompt for
-// why). Purely informational.
-export async function getTrainingInsight(client, weeks = 6) {
-  const trainingSummary = buildExerciseTrendSummary(client, weeks);
-  const data = await callForgeAI("training_insight", {
-    goal: client.goals?.join(", ") || client.goal || "",
-    trainingSummary,
-  });
-  if (!data?.insight) throw new Error("AI insight request returned nothing usable");
-  return data.insight;
-}
 
 // ==================== Coach assistant: AI program builder ====================
 // Both functions below only ever return plain data for the coach to review -

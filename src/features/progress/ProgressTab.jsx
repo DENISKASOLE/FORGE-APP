@@ -5,8 +5,6 @@ import { useIsMobile } from "../../lib/browser.js";
 import { isoDate } from "../../lib/dateUtils.js";
 import { sessionForWorkout, sessionStatsV2, detectSessionPBs, sessionEntriesV2 } from "../../lib/trainingLogs.js";
 import { MEASUREMENT_FIELDS } from "../../lib/constants.js";
-import { showToast } from "../../components/ui/Toast.jsx";
-import { generateClientSummary, getTrainingInsight } from "../../lib/ai.js";
 import { CheckInsTab } from "../checkin/CheckInsTab.jsx";
 import { TransformPhotos } from "./TransformPhotos.jsx";
 import { BodyCompositionCard } from "./BodyComposition.jsx";
@@ -19,102 +17,6 @@ import { HeroCard, KpiRow, SectionCard, ListRow, PaceChart, InsightCard } from "
 import { weightHistoryFromCheckins } from "../../lib/clientMetrics.js";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { mainTabSubmenuTop } from "../../components/ui/mainTabTitle.js";
-
-function AITrainingInsightCard({ client }) {
-  const [insight, setInsight] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  async function generate() {
-    setLoading(true);
-    try {
-      setInsight(await getTrainingInsight(client));
-    } catch (e) {
-      showToast(e.message || "Couldn't get a training insight.", "error");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="glass-soft" style={{ padding: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: insight ? 10 : 0 }}>
-        <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.muted, letterSpacing: "0.14em", textTransform: "uppercase" }}>AI Training Insight</div>
-        <button onClick={generate} disabled={loading} style={{ fontFamily: BRAND.sans, background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "6px 12px", fontWeight: 500, fontSize: 11, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.6 : 1, whiteSpace: "nowrap", flexShrink: 0 }}>{loading ? "Thinking..." : insight ? "Refresh" : "Get Insight "}</button>
-      </div>
-      {!insight && !loading && <div style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.dim, lineHeight: 1.5 }}>Spot patterns across your recent training that a single session can't show.</div>}
-      {insight && (
-        <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ fontFamily: BRAND.sans, color: BRAND.text, fontWeight: 600, fontSize: 13, lineHeight: 1.4 }}>{insight.insight}</div>
-          {insight.recommendation && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 12, lineHeight: 1.5 }}>{insight.recommendation}</div>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AIClientSummaryCard({ client }) {
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  async function generate() {
-    setLoading(true);
-    try {
-      setSummary(await generateClientSummary(client));
-    } catch (e) {
-      showToast(e.message || "Couldn't generate a summary.", "error");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="glass" style={{ padding: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: summary ? 12 : 0 }}>
-        <div>
-          <div style={{ fontFamily: BRAND.sans, fontSize: 8, fontWeight: 500, color: BRAND.muted, letterSpacing: "0.14em", textTransform: "uppercase" }}>Coach only</div>
-          <div style={{ fontFamily: BRAND.display, fontWeight: 700, fontSize: 16, color: BRAND.text, marginTop: 2 }}>AI Client Summary</div>
-        </div>
-        <button onClick={generate} disabled={loading} style={{ fontFamily: BRAND.sans, background: BRAND.gold, color: BRAND.btnInk, border: "none", borderRadius: 999, padding: "8px 14px", fontWeight: 500, fontSize: 12, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.6 : 1, whiteSpace: "nowrap", flexShrink: 0 }}>{loading ? "Thinking..." : summary ? "Regenerate" : "Generate "}</button>
-      </div>
-      {!summary && !loading && <div style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.dim, lineHeight: 1.5 }}>Analyzes the last 4 weeks of training, nutrition, and habits into one read - useful before a check-in call.</div>}
-      {summary && (
-        <div style={{ display: "grid", gap: 12 }}>
-          <div style={{ fontFamily: BRAND.sans, fontSize: 14, fontWeight: 500, color: BRAND.text, lineHeight: 1.4 }}>{summary.headline}</div>
-          {summary.trainingHighlights?.length > 0 && (
-            <div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.green, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Training, working</div>
-              {summary.trainingHighlights.map((t, i) => <div key={i} style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, lineHeight: 1.5 }}>• {t}</div>)}
-            </div>
-          )}
-          {summary.trainingConcerns?.length > 0 && (
-            <div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.red, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Training, concerns</div>
-              {summary.trainingConcerns.map((t, i) => <div key={i} style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, lineHeight: 1.5 }}>• {t}</div>)}
-            </div>
-          )}
-          {summary.nutritionHighlights?.length > 0 && (
-            <div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.green, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Nutrition, working</div>
-              {summary.nutritionHighlights.map((t, i) => <div key={i} style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, lineHeight: 1.5 }}>• {t}</div>)}
-            </div>
-          )}
-          {summary.nutritionConcerns?.length > 0 && (
-            <div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: BRAND.red, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Nutrition, concerns</div>
-              {summary.nutritionConcerns.map((t, i) => <div key={i} style={{ fontFamily: BRAND.sans, fontSize: 12, color: BRAND.muted, lineHeight: 1.5 }}>• {t}</div>)}
-            </div>
-          )}
-          {summary.recommendation && (
-            <div style={{ background: BRAND.blueBg, border: `${BRAND.hairline} solid var(--blue)`, borderRadius: 12, padding: 12 }}>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 9, fontWeight: 500, color: "var(--blue)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>Recommendation</div>
-              <div style={{ fontFamily: BRAND.sans, fontSize: 13, color: BRAND.text, lineHeight: 1.5 }}>{summary.recommendation}</div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function clampPercent(value, total) {
   const v = Number(value || 0);
@@ -287,8 +189,6 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
     {pbs.length > 0 && <InsightCard lead="Latest PB:">{pbs[0].name}, {pbs[0].detail}. That is the work showing up.</InsightCard>}
     </>)}
 
-    {isCoach && <AIClientSummaryCard client={client} />}
-
     <BodyCompositionCard client={client} updateClient={updateClient} isCoach={isCoach} />
 
     {!isCoach && (
@@ -353,9 +253,6 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
         </div>
       </div>
     </div>
-
-    {/* AI training insight: coach only (removed from the client app Nov 19 2026). */}
-    {isCoach && <AITrainingInsightCard client={client} />}
 
     {showProgressReport && <ProgressReportBuilder client={client} updateClient={updateClient} onClose={() => setShowProgressReport(false)} />}
     {showLiftingHistory && <LiftingHistorySheet client={client} onClose={() => setShowLiftingHistory(false)} />}
