@@ -12,7 +12,7 @@ import { HapticTap } from "../../components/ui/HapticTap.jsx";
 // the exact same fields/behavior. Fuel quality: each set is a hairline
 // layer row like Fuel's logged ingredients, inputs sit in soft sand
 // fields with large tabular numbers, and the tick is a generous
-// 38px circle that fills deep teal when done. Columns follow the
+// 38px outline circle with a small green tick when done (Denis 2026-12-22: never a big filled green circle). Columns follow the
 // client's tracking fields (weight/reps/time/distance/RPE/calories).
 const FIELD_META = {
   weight: { label: (side) => (side ? `Kg/${side}` : "Kg"), inputMode: "decimal", placeholder: (prev) => prev.load || "kg" },
@@ -119,11 +119,10 @@ export function SetLogRows({ entry, timed, lastSets, best, rpePickerFor, setRpeP
                 <span style={{
                   width: 38, height: 38, borderRadius: "50%", display: "grid", placeItems: "center",
                   border: `1.5px solid ${s.done ? TRAIN.deep : isCurrent ? TRAIN.deep : TRAIN.lineStrong}`,
-                  background: s.done ? TRAIN.deep : TRAIN.chip,
-                  color: s.done ? "#FFFFFF" : "transparent",
-                  fontSize: 17, fontWeight: 800, lineHeight: 1, boxSizing: "border-box",
-                  boxShadow: s.done ? "0 8px 18px -10px rgba(14,94,90,.6)" : "none",
-                }}></span>
+                  background: TRAIN.surface,
+                  color: s.done ? TRAIN.deep : "transparent",
+                  fontSize: 15, fontWeight: 800, lineHeight: 1, boxSizing: "border-box",
+                }} data-set-tick={s.done ? "done" : "pending"}>{s.done ? "✓" : ""}</span>
                 <HapticTap />
               </button>
             </div>

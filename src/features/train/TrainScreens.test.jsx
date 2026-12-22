@@ -689,3 +689,13 @@ describe("program builder save bar (Denis, 2026-12-21)", () => {
     expect(html).toContain("z-index:1100");
   });
 });
+
+describe("logger done tick (Denis 2026-12-22)", () => {
+  it("outline circle, small green tick, never filled green", () => {
+    const entry = { id: "e9", name: "Walking Lunge", sets: [{ load: "7.5", reps: "10", duration: "", rpe: "", done: true }] };
+    const html = renderToString(<SetLogRows entry={entry} timed={false} lastSets={[]} best={null} rpePickerFor={null} setRpePickerFor={() => {}} patchSet={() => {}} addSet={() => {}} toggleDone={() => {}} />);
+    expect(html).toContain('data-set-tick="done"');
+    expect(html).toContain("✓");
+    expect(html).toContain("background:var(--card)");
+  });
+});

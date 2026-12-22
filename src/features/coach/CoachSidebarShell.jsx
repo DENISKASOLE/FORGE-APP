@@ -36,7 +36,7 @@ export function CoachSidebarShell({ children }) {
     <div style={{ display: "flex", minHeight: "100dvh", width: "100%" }}>
       <nav aria-label="Coach" data-coach-shell={layout} style={{
         width: rail ? COACH_RAIL_WIDTH : COACH_SIDEBAR_WIDTH, flexShrink: 0, position: "sticky", top: 0, alignSelf: "flex-start", height: "100dvh",
-        overflowY: "auto", overflowX: "hidden", background: BRAND.card, borderRight: `${BRAND.hairline} solid ${BRAND.line}`,
+        overflowY: "auto", overflowX: "hidden", background: "color-mix(in srgb, var(--card) 55%, transparent)", backdropFilter: "blur(18px) saturate(1.5)", WebkitBackdropFilter: "blur(18px) saturate(1.5)", borderRight: `${BRAND.hairline} solid ${BRAND.line}`,
         padding: rail ? "16px 8px" : "18px 12px", display: "flex", flexDirection: "column", gap: 2, boxSizing: "border-box",
         scrollbarWidth: "none",
       }}>
@@ -57,18 +57,24 @@ export function CoachSidebarShell({ children }) {
                 aria-label={item.name}
                 aria-current={active ? "page" : undefined}
                 title={rail ? item.name : undefined}
-                className={active ? "liquid-teal" : undefined}
+                data-coach-nav-active={active ? "glass" : undefined}
                 style={{
                   display: "flex", alignItems: "center", justifyContent: rail ? "center" : "flex-start", gap: 10,
                   width: "100%", minHeight: 44, textAlign: "left",
                   padding: rail ? "10px 0" : "10px 12px", borderRadius: 999, cursor: "pointer",
-                  background: "transparent", border: "1px solid transparent",
-                  color: active ? "#fff" : BRAND.muted,
+                  // Denis 2026-12-22: selected menu bubble is transparent
+                  // glass, content/icons visible through it, never an
+                  // opaque bubble covering the menu.
+                  background: active ? "color-mix(in srgb, var(--accent) 14%, transparent)" : "transparent",
+                  backdropFilter: active ? "blur(12px) saturate(1.5)" : undefined,
+                  WebkitBackdropFilter: active ? "blur(12px) saturate(1.5)" : undefined,
+                  border: `1px solid ${active ? "color-mix(in srgb, var(--accent) 45%, transparent)" : "transparent"}`,
+                  color: active ? BRAND.text : BRAND.muted,
                   fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: active ? 700 : 600,
                   whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box",
                 }}
               >
-                <span style={{ display: "grid", placeItems: "center", width: 18, height: 18, flexShrink: 0, color: active ? "#fff" : BRAND.dim }}>{iconFor(item)}</span>
+                <span style={{ display: "grid", placeItems: "center", width: 18, height: 18, flexShrink: 0, color: active ? "var(--accent)" : BRAND.dim }}>{iconFor(item)}</span>
                 {!rail && item.name}
               </button>
             </div>

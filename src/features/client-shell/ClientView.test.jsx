@@ -4,6 +4,7 @@
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { ClientView } from "./ClientView.jsx";
+import { MemoryRouter } from "react-router-dom";
 
 // Signed PAR-Q on file, so the signup gate lets him straight in.
 const client = { name: "DENIS", goals: ["General Fitness"], clientType: "In-person", messages: [], healthScreening: { signed_at: "2026-08-29T10:00:00Z" } };
@@ -62,5 +63,18 @@ describe("client main tabs have no Back button", () => {
     expect(html).toContain('aria-label="Back"');
     expect(html).toContain(">Back</button>");
     expect(html).not.toContain("Back to");
+  });
+});
+
+describe("coach client five sections (phase 2)", () => {
+  it("lands Overview with Train Fuel Progress Notes, legacy sub-screens inside", () => {
+    const html = renderToString(
+      <MemoryRouter><ClientView client={client} updateClient={() => {}} back={() => {}} refresh={() => {}} isCoach tab="overview" setTab={() => {}} /></MemoryRouter>,
+    );
+    for (const label of ["Overview", "Train", "Fuel", "Progress", "Notes"]) expect(html).toContain(`>${label}</button>`);
+    expect(html).toContain('data-coach-overview="true"');
+    expect(html).toContain("This week");
+    expect(html).toContain("Delete client");
+    expect(html).toContain('data-coach-subtabs="overview"');
   });
 });
