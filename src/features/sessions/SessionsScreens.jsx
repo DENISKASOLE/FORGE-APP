@@ -17,7 +17,7 @@ import {
 const card = { ...screenCard, padding: 16 };
 const btn = (kind) => ({
   padding: "9px 14px", borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap",
-  ...(kind === "use" ? { background: "var(--accent)", color: "#fff" } : kind === "danger" ? { background: "color-mix(in srgb, var(--red) 14%, transparent)", color: "var(--red)" } : { background: BRAND.card2, color: BRAND.text }),
+  ...(kind === "use" ? { background: "var(--accent)", color: "var(--btn-ink)" } : kind === "danger" ? { background: "color-mix(in srgb, var(--red) 14%, transparent)", color: "var(--red)" } : { background: BRAND.card2, color: BRAND.text }),
 });
 const fmtDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const fmtWhen = (d) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
@@ -131,7 +131,7 @@ export function CoachSessionsToday({ clients, updateClient }) {
 
 /* --------------- calendar --------------- */
 const MARK = {
-  used: { background: "var(--accent)", color: "#fff" },
+  used: { background: "var(--accent)", color: "var(--btn-ink)" },
   late: { background: "var(--red)", color: "#fff" },
   cancelled: { background: BRAND.card2, color: BRAND.dim, textDecoration: "line-through" },
   upcoming: { outline: "2px dashed var(--accent)", outlineOffset: -2, color: "var(--accent)" },
@@ -219,7 +219,7 @@ export function SessionsScreen({ client, updateClient, isCoach }) {
     <div style={{ display: "grid", gap: 12 }}>
       <div style={{ fontFamily: BRAND.display, fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em" }}>{isCoach ? "Sessions" : "My sessions"}</div>
 
-      <div style={{ borderRadius: 22, padding: 16, color: "#fff", background: "linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000))" }}>
+      <div style={{ borderRadius: 22, padding: 16, color: "var(--btn-ink)", background: "linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000))" }}>
         <div style={{ ...screenLabel, color: "rgba(255,255,255,.78)" }}>{p ? p.name || `${p.total}-session pack` : "No package yet"}</div>
         <div style={{ fontSize: 34, fontWeight: 800, marginTop: 4, lineHeight: 1.1 }}>{heroLeft} <span style={{ fontSize: 15, opacity: 0.8 }}>{p ? `of ${p.total} left` : "sessions"}</span></div>
         {p && <div style={{ height: 8, borderRadius: 9, background: "rgba(255,255,255,.25)", marginTop: 10, overflow: "hidden" }}><div style={{ width: `${p.total ? (heroLeft / p.total) * 100 : 0}%`, height: "100%", background: "#fff" }} /></div>}

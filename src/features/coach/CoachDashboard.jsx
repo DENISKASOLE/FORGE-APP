@@ -386,7 +386,7 @@ export function NotificationsTab({ notifications, selectClient }) {
               {n.severity === 0 && !isHandled && <span style={{ background: BRAND.redBg, color: BRAND.red, borderRadius: 999, padding: "5px 8px", fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" }}>Urgent</span>}
             </div>
             <div style={{ display: "flex", gap: 7 }}>
-              <button onClick={() => selectClient(n.client)} style={{ flex: 1, background: "var(--accent)", border: "none", borderRadius: 15, padding: 11, fontFamily: BRAND.sans, fontWeight: 800, fontSize: 12, color: "#fff", cursor: "pointer" }}>Open client</button>
+              <button onClick={() => selectClient(n.client)} style={{ flex: 1, background: "var(--accent)", border: "none", borderRadius: 15, padding: 11, fontFamily: BRAND.sans, fontWeight: 800, fontSize: 12, color: "var(--btn-ink)", cursor: "pointer" }}>Open client</button>
               {!isHandled && <button onClick={() => markHandled(n.id)} style={{ flex: 1, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: 11, fontFamily: BRAND.sans, fontWeight: 700, fontSize: 12, color: BRAND.muted, cursor: "pointer" }}>Mark handled</button>}
             </div>
           </div>
@@ -689,7 +689,7 @@ export function CoachTile({ icon, name, meta, count, quiet, wide, isTablet, colo
       justifyContent: wide ? "flex-start" : "space-between", gap: wide ? 16 : 0, textAlign: "left", minWidth: 0,
     }}>
       {count != null && !wide && (
-        <div style={{ position: "absolute", top: isTablet ? 20 : 16, right: isTablet ? 20 : 16, minWidth: isTablet ? 26 : 22, height: isTablet ? 26 : 22, padding: "0 7px", borderRadius: 999, background: quiet ? "transparent" : color, border: quiet ? `${BRAND.hairline} solid ${BRAND.line}` : "none", color: quiet ? BRAND.dim : "#000", fontSize: isTablet ? 13 : 11, fontWeight: 500, display: "grid", placeItems: "center" }}>{count}</div>
+        <div style={{ position: "absolute", top: isTablet ? 20 : 16, right: isTablet ? 20 : 16, minWidth: isTablet ? 26 : 22, height: isTablet ? 26 : 22, padding: "0 7px", borderRadius: 999, background: quiet ? "transparent" : color, border: quiet ? `${BRAND.hairline} solid ${BRAND.line}` : "none", color: quiet ? BRAND.dim : "var(--btn-ink)", fontSize: isTablet ? 13 : 11, fontWeight: 500, display: "grid", placeItems: "center" }}>{count}</div>
       )}
       <div style={{ width: isTablet ? 66 : 52, height: isTablet ? 66 : 52, borderRadius: isTablet ? BRAND.radiusCard : BRAND.radiusControl, background: `color-mix(in srgb, ${color} 18%, transparent)`, display: "grid", placeItems: "center", flexShrink: 0 }}>
         <CoachIcon name={icon} size={isTablet ? 32 : 26} color={color} />
@@ -989,12 +989,12 @@ export function CoachSettingsTab({ user, trainer, onEditProfile, clientsCount, s
       </SettingsGroup>
       <SettingsGroup label="Business">
         <SettingsRow coachIcon="payments" color={BRAND.yellow} title="Payments" sub="Cash · client payments" onClick={() => onOpenTool?.("payments")} />
-        <SettingsRow icon="progress" color={BRAND.green} title="Finances" sub="Income, burn, owner pay" onClick={() => onOpenTool?.("finances")} />
+        <SettingsRow icon="progress" color={BRAND.muted} title="Finances" sub="Income, burn, owner pay" onClick={() => onOpenTool?.("finances")} />
         <SettingsRow coachIcon="automations" color={BRAND.blue} title="Automations" sub="Reminders & follow-ups" onClick={() => onOpenTool?.("automations")} last />
       </SettingsGroup>
       <SettingsGroup label="Account">
         <SettingsRow coachIcon="clients" color={BRAND.orange} title="Active clients" value={String(clientsCount)} />
-        <SettingsRow icon="checkcircle" color={BRAND.green} title="Sync" value={syncLabel} last />
+        <SettingsRow icon="checkcircle" color={BRAND.muted} title="Sync" value={syncLabel} last />
       </SettingsGroup>
       <div style={{ gridColumn: "1 / -1" }}><SettingsLogout onClick={logout} busy={busy} /></div>
     </div>

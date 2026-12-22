@@ -60,7 +60,7 @@ export function ChallengeHomeCard({ client, onOpen }) {
 }
 
 const CELL = {
- hit: { background: "var(--accent)", color: "#fff" },
+ hit: { background: "var(--accent)", color: "var(--btn-ink)" },
  part: { background: "color-mix(in srgb, var(--accent) 28%, transparent)", color: "var(--ink)" },
  miss: { background: "color-mix(in srgb, var(--red) 85%, transparent)", color: "#fff" },
  today: { background: "var(--card)", color: "var(--ink)", outline: "2.5px solid var(--ink)", outlineOffset: 1 },

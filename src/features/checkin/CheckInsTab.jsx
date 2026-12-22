@@ -27,7 +27,7 @@ const C = {
   card: { background: "var(--card)", border: "1px solid var(--line-strong)", borderRadius: 20, padding: 16 },
   lab: { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 6 },
   q: { fontSize: 15, fontWeight: 600, margin: "16px 0 8px", color: "var(--ink)" },
-  btn: { height: 52, borderRadius: 999, background: "var(--accent)", color: "#fff", border: "none", width: "100%", fontWeight: 600, fontSize: 16, cursor: "pointer", fontFamily: "inherit" },
+  btn: { height: 52, borderRadius: 999, background: "var(--accent)", color: "var(--btn-ink)", border: "none", width: "100%", fontWeight: 600, fontSize: 16, cursor: "pointer", fontFamily: "inherit" },
   ta: { width: "100%", boxSizing: "border-box", minHeight: 70, borderRadius: 16, border: "1.5px solid var(--line-strong)", background: "var(--card)", padding: "12px 14px", fontSize: 15, color: "var(--ink)", fontFamily: "inherit", resize: "vertical", outline: "none" },
 };
 const tile = (on) => ({

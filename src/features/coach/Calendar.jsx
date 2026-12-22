@@ -83,7 +83,7 @@ export function Calendar({ clients, refresh: _refresh, user }) {
             <thead>
               <tr>
                 <th style={{ width: fluid ? 64 : 90 }}></th>
-                {days.map((d) => { const isToday = d.date === new Date().toISOString().slice(0, 10); return <th key={d.date} style={{ fontFamily: BRAND.display, color: isToday ? "var(--accent)" : BRAND.text, fontWeight: 700, letterSpacing: "-0.02em", fontSize: 13, paddingBottom: 4 }}>{d.label}</th>; })}
+                {days.map((d) => { const isToday = d.date === new Date().toISOString().slice(0, 10); return <th key={d.date} style={{ fontFamily: BRAND.display, color: isToday ? "var(--green)" : BRAND.text, fontWeight: 700, letterSpacing: "-0.02em", fontSize: 13, paddingBottom: 4 }}>{d.label}</th>; })}
               </tr>
             </thead>
             <tbody>
@@ -95,7 +95,7 @@ export function Calendar({ clients, refresh: _refresh, user }) {
                   {days.map((d) => {
                     const b = all.find((x) => (x.date === d.date || x.day === d.name) && timeKey(x.time) === timeKey(slot.label));
                     return (
-                      <td key={d.date} onClick={() => openBooking(d, slot, b)} style={{ height: calendarCellHeight, background: b ? b.color : BRAND.card2, color: b ? inkOn(b.color) : BRAND.dim, border: d.date === new Date().toISOString().slice(0, 10) ? "2px solid var(--accent)" : `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: zoom < 0.75 ? 5 : 8, cursor: "pointer", fontWeight: 500, verticalAlign: "top", overflow: "hidden" }}>
+                      <td key={d.date} onClick={() => openBooking(d, slot, b)} style={{ height: calendarCellHeight, background: b ? b.color : BRAND.card2, color: b ? inkOn(b.color) : BRAND.dim, border: d.date === new Date().toISOString().slice(0, 10) ? "2px solid var(--green)" : `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: zoom < 0.75 ? 5 : 8, cursor: "pointer", fontWeight: 500, verticalAlign: "top", overflow: "hidden" }}>
                         {b ? (
                           <>
                             <div style={{ fontSize: zoom < 0.75 ? 10 : 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.type === "Free Trial" ? "TRIAL" : b.title}</div>
