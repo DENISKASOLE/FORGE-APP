@@ -5,10 +5,10 @@
 // `if (action === "...")` block for each new capability as it's built.
 // Uses Google's Gemini API (free tier - see README below).
 //
-// Never a direct write to the database. Two actions (nutrition_report,
-// client_summary) are coach-facing drafts reviewed by a human before a
-// client ever sees them; two (daily_nutrition_feedback, training_insight)
-// go straight to the client on-demand (they tapped a button asking for
+// Never a direct write to the database. One action (nutrition_report)
+// is a coach-facing draft reviewed by a human before a
+// client ever sees it; one (daily_nutrition_feedback)
+// goes straight to the client on-demand (they tapped a button asking for
 // it), so their prompts are deliberately constrained to safe, generic
 // advice - never a specific prescribed load/weight (that's
 // trainingLogs.js's suggestProgression/suggestPlateauBump's job) and
@@ -31,12 +31,8 @@
 // Actions:
 //   nutrition_report         - drafts a client's weekly nutrition report
 //     (coach-reviewed; NutritionFlow.jsx's "Draft with AI" button)
-//   client_summary            - drafts a 4-week training+nutrition+habits
-//     summary for a coach (coach-only; ProgressTab.jsx "Generate AI Summary")
 //   daily_nutrition_feedback - today's macro gaps + meal suggestions
 //     (client-facing; MacroTracker.jsx "Get AI Feedback" button)
-//   training_insight          - cross-exercise trend analysis, no specific
-//     loads prescribed (client-facing; ProgressTab.jsx "AI Training Insight")
 //   coach_program_create      - generates a full program from a coach's
 //     instruction (coach-reviewed; CoachAssistantModal "Create a new
 //     program" - the client never sees this until the coach opens it in
@@ -49,7 +45,7 @@
 //     client-side (see applyProgramSwaps in src/lib/ai.js)
 //   client_chat                - open-ended, multi-turn client chatbot
 //     grounded in that client's own real training/nutrition/program data;
-//     constrained like training_insight to never prescribe a specific
+//     constrained to never prescribe a specific
 //     new weight/load and to defer anything medical to their coach
 //   progression_suggestion    - exercise-aware next-session increment for
 //     a detected 2-session plateau (client-facing, automatic; see the
@@ -231,39 +227,6 @@ Write the report as JSON matching the given schema:
 - nextStep: one clear, actionable instruction for what happens next.`;
 }
 
-// ---------- action: client_summary ----------
-
-const CLIENT_SUMMARY_SCHEMA = {
-  type: "OBJECT",
-  properties: {
-    headline: { type: "STRING", description: "One sentence, the single most important thing about this client's last few weeks." },
-    trainingHighlights: { type: "ARRAY", items: { type: "STRING" }, description: "1-3 specific, data-grounded observations about training." },
-    trainingConcerns: { type: "ARRAY", items: { type: "STRING" }, description: "0-3 specific concerns about training. Empty array if none." },
-    nutritionHighlights: { type: "ARRAY", items: { type: "STRING" }, description: "1-3 specific, data-grounded observations about nutrition/habits." },
-    nutritionConcerns: { type: "ARRAY", items: { type: "STRING" }, description: "0-3 specific concerns about nutrition/habits. Empty array if none." },
-    recommendation: { type: "STRING", description: "One clear, specific recommendation for what the coach should do or discuss next with this client." },
-  },
-  required: ["headline", "trainingHighlights", "trainingConcerns", "nutritionHighlights", "nutritionConcerns", "recommendation"],
-};
-
-function clientSummaryPrompt(input: any): string {
-  const { clientName, goal, periodLabel, trainingSummary, nutritionSummary, bodyAnalysis } = input;
-  return `You are an experienced coach reviewing a client's recent progress before your next check-in call. Be direct and specific - reference actual numbers/patterns given below, never generic encouragement. If the data is too thin to say something specific, say that plainly instead of guessing.
-
-CLIENT: ${clientName || "this client"}
-GOAL: ${goal || "not specified"}
-PERIOD: ${periodLabel}
-
-TRAINING DATA
-${trainingSummary || "No training sessions logged in this period."}
-
-NUTRITION/HABITS DATA
-${nutritionSummary || "No nutrition or habit data logged in this period."}
-${bodyAnalysis ? `\nBODY COMPOSITION (from uploaded body analysis reports)\n${bodyAnalysis}\n` : ""}
-TASK
-Write a coach-facing summary as JSON matching the given schema - headline, 1-3 training highlights, 0-3 training concerns, 1-3 nutrition highlights, 0-3 nutrition concerns, and one specific recommendation for what to do or discuss next. This is for the coach's eyes only, not the client - be candid.`;
-}
-
 // ---------- action: daily_nutrition_feedback ----------
 
 const DAILY_FEEDBACK_SCHEMA = {
@@ -294,31 +257,6 @@ LOGGED SO FAR TODAY: ${totals ? `${totals.kcal}kcal, ${totals.protein}g protein,
 FOODS LOGGED TODAY: ${loggedToday || "nothing logged yet"}
 
 TASK: Write JSON matching the schema - one specific feedback sentence, the concrete remaining gaps for the rest of today (empty array if no targets exist or they're on track), and 1-3 realistic meal/snack suggestions that would help close those gaps using food similar to what they already eat.`;
-}
-
-// ---------- action: training_insight ----------
-
-const TRAINING_INSIGHT_SCHEMA = {
-  type: "OBJECT",
-  properties: {
-    insight: { type: "STRING", description: "One specific, data-grounded observation about a pattern across their recent training." },
-    recommendation: { type: "STRING", description: "One safe, actionable strategy-level suggestion. NEVER a specific weight/load/rep number to lift next - only pattern-level advice (e.g. deload, vary rep range, address recovery, work a lagging pattern)." },
-  },
-  required: ["insight", "recommendation"],
-};
-
-function trainingInsightPrompt(input: any): string {
-  const { goal, trainingSummary } = input;
-  return `You are an experienced strength coach reviewing a client's recent training log for a pattern worth pointing out to them directly. This goes straight to the client.
-
-CRITICAL RULE: Do NOT prescribe a specific weight, load, or rep number for their next session - Forge already has a separate deterministic system that handles exact load recommendations per set. Your job is pattern-level: is RPE creeping up while load stalls (possible plateau/overreach)? Is one movement pattern lagging? Is volume trending down? Etc. Recommend a strategy (deload a week, vary rep range, prioritize recovery, address a specific weak pattern), never a number.
-
-CLIENT GOAL: ${goal || "not specified"}
-
-RECENT TRAINING DATA (grouped by exercise, chronological)
-${trainingSummary || "Not enough logged data to find a pattern yet."}
-
-TASK: Write JSON matching the schema - one specific, data-grounded insight and one safe strategy-level recommendation. If there's genuinely not enough data for a real pattern, say so honestly in the insight rather than inventing one.`;
 }
 
 // ---------- document call (body_analysis_extract - reads an uploaded file) ----------
@@ -694,20 +632,12 @@ Deno.serve(async (req) => {
       return json({ draft });
     }
 
-    if (action === "client_summary") {
-      const summary = await callGemini(clientSummaryPrompt(body), CLIENT_SUMMARY_SCHEMA);
-      return json({ summary });
-    }
 
     if (action === "daily_nutrition_feedback") {
       const feedback = await callGemini(dailyFeedbackPrompt(body), DAILY_FEEDBACK_SCHEMA);
       return json({ feedback });
     }
 
-    if (action === "training_insight") {
-      const insight = await callGemini(trainingInsightPrompt(body), TRAINING_INSIGHT_SCHEMA);
-      return json({ insight });
-    }
 
     if (action === "coach_program_create") {
       const result = await callGemini(coachProgramCreatePrompt(body), COACH_PROGRAM_CREATE_SCHEMA);

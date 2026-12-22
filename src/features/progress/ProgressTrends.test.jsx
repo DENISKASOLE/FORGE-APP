@@ -50,6 +50,12 @@ describe("Progress Trends redesign", () => {
     expect(html).toContain("This week");
     expect(html).toContain("Week 4:");
   });
+  it("coach Progress has no AI summary or AI training insight cards", () => {
+    const html = renderToString(<ProgressTab client={client} updateClient={() => {}} isCoach hideTitle />);
+    expect(html).not.toContain("AI Client Summary");
+    expect(html).not.toContain("AI Training Insight");
+    expect(html).not.toContain("Get Insight");
+  });
   it("trend chart honest empty, single point, metric colours", () => {
     expect(renderToString(<TrendChart points={[]} ariaLabel="x" emptyText="No readings yet." />)).toContain("No readings yet.");
     const one = renderToString(<TrendChart points={[{ label: "19 Nov", value: 80.1, display: "19 Nov: 80.1kg" }]} ariaLabel="Weight" />);
