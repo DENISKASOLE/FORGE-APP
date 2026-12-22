@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { NotFound } from "../../components/NotFound.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { paymentStatus } from "../../lib/clientData.js";
 import { CheckInsTab } from "../checkin/CheckInsTab.jsx";
 import { MessagesTab } from "../messages/MessagesTab.jsx";
@@ -102,8 +102,10 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const swipeRef = useEdgeSwipeBack(() => backTarget && goBack(), !!backTarget);
   useTabScrollMemory(tab, MAIN_TABS);
   const isMobile = useIsMobile(520);
-  // Matches CoachSidebarShell's own breakpoint exactly (DESKTOP_SIDEBAR_MIN).
-  const isDesktop = !useIsMobile(1180);
+  // Coach shell ladder; client branch below never reads this.
+  const coachLayout = useCoachLayout();
+  const coachWide = isCoach && coachLayout !== "phone";
+  const isDesktop = coachLayout === "sidebar";
   const isOnline = client.clientType === "Online";
   const isSelfGuided = client.clientType === "Self-guided";
   const isInPerson = !isOnline && !isSelfGuided;
@@ -135,7 +137,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const content = <>
     {tab === "home" && !isCoach && <InstallPrompt color={client.color} />}
     {tab === "home" && <HomeDaily client={client} updateClient={updateClient} goTo={!isCoach ? setTab : undefined} onOpenNotification={!isCoach ? openNotification : undefined} unread={(client.messages || []).filter((m) => m.from === "coach" && !m.read).length} openLog={!isCoach ? setQuickView : undefined} />}
-    {tab === "profile" && <ProfileTab client={client} updateClient={updateClient} isCoach={isCoach} />}
+    {tab === "profile" && <ProfileTab client={client} updateClient={updateClient} isCoach={isCoach} wide={coachWide} />}
     {tab === "program" && <ProgramTab key={deepLink?.nonce || "program"} client={client} updateClient={updateClient} isCoach={isCoach} onImmersiveChange={!isCoach ? setTrainImmersive : null} deepLink={deepLink} onBackToOrigin={!isCoach && deepLink?.origin && deepLink.origin !== "program" ? goBack : null} />}
     {tab === "nutrition" && <NutritionFlow key={deepLink?.nonce || "nutrition"} client={client} updateClient={updateClient} isCoach={isCoach} initialView={deepLink?.fuelView || "log"} />}
     {tab === "progress" && <ProgressTab client={client} updateClient={updateClient} isCoach={isCoach} />}
@@ -166,13 +168,30 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
       <div data-app="coach" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans }}>
         <header style={{ borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "8px 10px" : 14, display: "flex", gap: 9, alignItems: "center", position: "sticky", top: 0, background: "color-mix(in srgb, var(--page) 96%, transparent)", backdropFilter: "blur(16px)", zIndex: 80, maxWidth: "100%", overflow: "hidden" }}>
           <BackButton onClick={back} />
-          <ClientAvatar client={client} size={isMobile ? 44 : 56} />
+          {!coachWide && <ClientAvatar client={client} size={isMobile ? 44 : 56} />}
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 17 : 19, fontWeight: 700, letterSpacing: "-0.03em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div><div style={{ color: BRAND.muted, fontWeight: 600, fontSize: 11.5 }}>{client.goals?.join(" + ") || client.goal}</div></div>
           <Button variant="red" onClick={delClient} style={{ padding: isMobile ? "8px 10px" : undefined }}>Delete</Button>
         </header>
         <InjuryBanner client={client} />
-        <main style={{ width: "100%", maxWidth: isMobile ? 430 : isDesktop ? 1180 : 960, margin: "0 auto", padding: isMobile ? "6px 8px 12px" : 16, boxSizing: "border-box", overflowX: "clip" }}>
-          {tab === "profile" && (
+        <main style={{ width: "100%", maxWidth: coachLayout === "phone" ? 430 : isDesktop ? 1280 : "none", margin: "0 auto", padding: coachLayout === "phone" ? "6px 8px 12px" : isDesktop ? 24 : 20, boxSizing: "border-box", overflowX: "clip" }}>
+          {coachWide && (
+            <div data-client-detail-header="true" style={{ display: "flex", gap: 20, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
+              <ClientAvatar client={client} size={isDesktop ? 150 : 120} />
+              <div style={{ flex: 1, minWidth: 220 }}>
+                <div style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text }}>{client.name}</div>
+                <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 600, marginTop: 4 }}>{isOnline ? "Online client" : isSelfGuided ? "Self-guided client" : "In-person client"}{client.goals?.length || client.goal ? ` · ${client.goals?.join(" + ") || client.goal}` : ""}</div>
+                <div style={{ display: "flex", gap: 28, marginTop: 14, flexWrap: "wrap" }}>
+                  {[["Sessions", sessionsSub(client).split(" · ")[0]], ["Payment", paymentStatus(client).label], ["Age / weight", `${client.age || "—"} yrs · ${client.weight || "—"}kg`]].map(([label, value]) => (
+                    <div key={label}>
+                      <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>{label}</div>
+                      <div style={{ fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, color: BRAND.text, marginTop: 3 }}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          {tab === "profile" && !coachWide && (
             <div style={{ marginBottom: 12 }}>
               <HeroCard
                 eyebrow={isOnline ? "Online client" : "In-person client"}
@@ -189,8 +208,8 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
           <div style={{
             display: "flex",
             gap: 3,
-            flexWrap: isDesktop ? "wrap" : "nowrap",
-            overflowX: isDesktop ? "visible" : "auto",
+            flexWrap: coachWide ? "wrap" : "nowrap",
+            overflowX: coachWide ? "visible" : "auto",
             marginBottom: isMobile ? 8 : 14,
             padding: 3,
             background: "var(--seg-track)",
@@ -209,7 +228,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               fontSize: isMobile ? 11 : 12.5,
               fontWeight: 800,
               whiteSpace: "nowrap",
-              flex: isDesktop ? "1 1 auto" : "0 0 auto",
+              flex: coachWide ? "1 1 96px" : "0 0 auto",
               cursor: "pointer",
             }}>{l}</button>)}
           </div>

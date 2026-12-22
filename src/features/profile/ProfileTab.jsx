@@ -87,7 +87,7 @@ function NoneOrSome({ none, onChange }) {
   );
 }
 
-export function ProfileTab({ client, updateClient, isCoach = true }) {
+export function ProfileTab({ client, updateClient, isCoach = true, wide = false }) {
   const [profile, setProfile] = useState({ ...emptyProfile(), ...(client.profile || {}) });
   const [name, setName] = useState(client.name || "");
   const [phone, setPhone] = useState(client.phone || "");
@@ -143,10 +143,10 @@ export function ProfileTab({ client, updateClient, isCoach = true }) {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={wide && isCoach ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, alignItems: "start" } : { display: "flex", flexDirection: "column", gap: 14 }}>
       {/* No "Client profile" title (Denis, 2026-12-16): being here
           already says it. Back chevron comes from the shell. */}
-      <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+      <div style={{ display: "flex", gap: 16, alignItems: "center", gridColumn: wide && isCoach ? "1 / -1" : undefined }}>
         <button type="button" onClick={() => fileRef.current?.click()} title="Tap to change profile picture" style={{ width: 84, height: 84, borderRadius: 28, background: currentColor, overflow: "hidden", display: "grid", placeItems: "center", color: inkOn(currentColor), fontFamily: BRAND.display, fontWeight: 700, fontSize: 24, border: `${BRAND.hairline} solid ${BRAND.line}`, cursor: "pointer", padding: 0, flexShrink: 0 }}>
           {photoUrl ? <img src={photoUrl} alt="client" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(client.name || client.avatar)}
         </button>
