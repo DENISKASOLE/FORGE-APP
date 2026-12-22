@@ -3,7 +3,7 @@ import { BRAND } from "../../theme/tokens.js";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
 import { useCoachLayout } from "../../lib/browser.js";
-import { COACH_NAV, TOOLS } from "./coachNav.js";
+import { COACH_NAV, COACH_SETTINGS_NAV, coachNavHome } from "./coachNav.js";
 
 // Coach shell ladder (tablet phases 1-2, approved mockups):
 // phone <=600: no side nav, CoachBottomNav exactly as before.
@@ -14,8 +14,7 @@ export const COACH_RAIL_WIDTH = 72;
 export const COACH_SIDEBAR_WIDTH = 208;
 
 function hrefFor(key) {
-  if (key === "home") return "/coach";
-  if (key === "clients") return "/coach/clients";
+  if (key === "today") return "/coach";
   return `/coach/${key}`;
 }
 function iconFor(item, size = 18) {
@@ -31,11 +30,8 @@ export function CoachSidebarShell({ children }) {
   if (layout === "phone") return <>{children}</>;
   const rail = layout === "rail";
   const seg = location.pathname.replace(/^\/coach\/?/, "").split("/")[0];
-  const activeKey = seg || "home";
-  const items = [
-    ...COACH_NAV.filter((item) => item.key !== "tools").map((item) => ({ ...item, name: item.label })),
-    ...TOOLS,
-  ];
+  const activeKey = coachNavHome(seg || "today");
+  const items = [...COACH_NAV, COACH_SETTINGS_NAV].map((item) => ({ ...item, name: item.label }));
   return (
     <div style={{ display: "flex", minHeight: "100dvh", width: "100%" }}>
       <nav aria-label="Coach" data-coach-shell={layout} style={{
@@ -50,12 +46,12 @@ export function CoachSidebarShell({ children }) {
         </div>
         {items.map((item, i) => {
           const active = activeKey === item.key;
-          const firstTool = i === COACH_NAV.length - 1;
+          const firstTool = i === COACH_NAV.length; // Settings below the line
           return (
             <div key={item.key} style={{ display: "contents" }}>
               {firstTool && (rail
                 ? <div aria-hidden="true" style={{ borderTop: `${BRAND.hairline} solid ${BRAND.line}`, margin: "10px 6px" }} />
-                : <div style={{ marginTop: 16, padding: "0 10px 6px", fontSize: 11.5, fontWeight: 700, color: BRAND.dim }}>Tools</div>)}
+                : <div aria-hidden="true" style={{ borderTop: `${BRAND.hairline} solid ${BRAND.line}`, margin: "10px 10px" }} />)}
               <button
                 onClick={() => navigate(hrefFor(item.key))}
                 aria-label={item.name}
