@@ -42,9 +42,9 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => { applyPageMeta(location.pathname); }, [location.pathname]);
-  // Coach blue experiment (Denis, 2026-12-22): the coach end swaps the
-  // green/teal accent family for blue (Allow-button gradient) via
-  // html[data-coach="true"] token overrides in theme.css. Set only for a
+  // Coach dark teal -> light teal (Denis, 2026-12-22 night): coach end
+  // only, via html[data-coach="true"] token overrides in theme.css
+  // (replaces the blue experiment). Set only for a
   // confirmed coach session, never the client portal, so the client app
   // is untouched. Sheets/bars portal to <body>, still under <html>.
   useEffect(() => {
