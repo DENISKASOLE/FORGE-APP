@@ -3,13 +3,14 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { inputStyle } from "../../components/ui/Field.jsx";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { upsertSection } from "../../lib/clientData.js";
 import { inkOn } from "../../lib/colorUtils.js";
 
 export function MessagesTab({ client, updateClient, isCoach }) {
   const isMobile = useIsMobile(520);
+  const coachLayout = useCoachLayout(); const coachWide = isCoach && coachLayout !== "phone";
   const [messages, setMessages] = useState(client.messages || []);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -37,7 +38,7 @@ export function MessagesTab({ client, updateClient, isCoach }) {
     setSending(false);
   }
   return (
-    <Card style={{ padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", height: isMobile ? "calc(100dvh - 220px)" : "65dvh", minHeight: 380 }}>
+    <Card style={{ padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", height: isMobile ? "calc(100dvh - 220px)" : coachWide ? "calc(100dvh - 280px)" : "65dvh", minHeight: 380, maxWidth: coachWide ? 860 : "none" }}>
       <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text, marginBottom: 12 }}>Messages</div>
       <div ref={listRef} style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", display: "flex", flexDirection: "column", gap: 8, paddingRight: 4 }}>
         {messages.length === 0 && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, textAlign: "center", marginTop: 30 }}>No messages yet. Say hello.</div>}

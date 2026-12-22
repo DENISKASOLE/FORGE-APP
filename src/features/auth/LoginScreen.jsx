@@ -1,17 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
 import { useIsMobile } from "../../lib/browser.js";
 import { humanError } from "../../lib/humanError.js";
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
-import { inviteCodeFromUrl, validateInviteSignup } from "./inviteSignup.js";
+import { inviteCodeFromUrl, inviteEmailFromUrl, validateInviteSignup } from "./inviteSignup.js";
 import { TermsPrivacySheet } from "../legal/TermsPrivacy.jsx";
 
 // Text box for the sign-in screens (Nov 2026 redesign, after the UP login):
 // sentence-case label above a rounded pill field; the border turns ink
 // while the field has focus (no green on this screen except Continue).
 // Password fields get a show/hide eye.
-function AuthField({ label, value, onChange, type = "text", placeholder = "", autoComplete, required = true }) {
+function AuthField({ label, value, onChange, type = "text", placeholder = "", autoComplete, required = true, readOnly = false }) {
   const [focused, setFocused] = useState(false);
   const [show, setShow] = useState(false);
   const isPw = type === "password";
@@ -22,13 +22,13 @@ function AuthField({ label, value, onChange, type = "text", placeholder = "", au
         <input
           type={isPw && !show ? "password" : isPw ? "text" : type}
           value={value || ""}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange?.(e.target.value)} readOnly={readOnly} aria-readonly={readOnly || undefined}
           placeholder={placeholder}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           autoComplete={autoComplete} required={required} aria-required={required} name={label.toLowerCase().replace(/[^a-z]+/g, "-")}
           autoCapitalize="none"
-          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: BRAND.text, fontFamily: BRAND.sans, fontWeight: 400, fontSize: 16, padding: 0 }}
+          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: readOnly ? BRAND.muted : BRAND.text, fontFamily: BRAND.sans, fontWeight: 400, fontSize: 16, padding: 0 }}
         />
         {isPw && (
           <button type="button" onClick={(e) => { e.preventDefault(); setShow((v) => !v); }} aria-label={show ? "Hide password" : "Show password"}
@@ -53,6 +53,7 @@ function EyeIcon({ off }) {
 export function LoginScreen({ onReady, onBack }) {
   const isMobile = useIsMobile(520);
   const urlInvite = typeof window === "undefined" ? "" : inviteCodeFromUrl(window.location.href);
+  const urlEmail = typeof window === "undefined" ? "" : inviteEmailFromUrl(window.location.href);
   const [mode, setMode] = useState(urlInvite ? "invite" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,6 +62,10 @@ export function LoginScreen({ onReady, onBack }) {
   // no code field shown, nothing said about it. Manual entry (no code
   // in the link, or too short to be real) still shows the field.
   const codeFromLink = urlInvite.length >= 4;
+  // Email the coach saved, shown pre-filled and read-only; the client
+  // only chooses a password. Display only, the server login always
+  // comes from the stored profile email.
+  const [inviteEmail, setInviteEmail] = useState(urlEmail);
   const [resetCode, setResetCode] = useState("");
   const [msg, setMsg] = useState("");
   const [showTerms, setShowTerms] = useState(false);
@@ -91,6 +96,18 @@ export function LoginScreen({ onReady, onBack }) {
     if (error) throw error;
     onReady?.();
   }
+  // Older invite links carry no email: ask the server which email the
+  // coach saved for this invite. Fails silently on the currently
+  // deployed forge-auth (no invite-info yet), password still works.
+  useEffect(() => {
+    if (!codeFromLink || inviteEmail) return;
+    let live = true;
+    callAuth({ action: "invite-info", code: urlInvite })
+      .then((res) => { if (live && res?.email) setInviteEmail(res.email); })
+      .catch(() => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function acceptInvite() {
     const check = validateInviteSignup({ code: inviteCode, password });
     if (check.error) { setMsg(check.error); return; }
@@ -142,6 +159,7 @@ export function LoginScreen({ onReady, onBack }) {
         <form onSubmit={(e) => { e.preventDefault(); (isInvite ? acceptInvite : isForgot ? forgotPassword : isCode ? resetWithCode : login)(); }} noValidate>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: isMobile ? 26 : 32 }}>
           {!isInvite && <AuthField label="Email" type="email" value={email} onChange={setEmail} placeholder="Enter your email" autoComplete="email" />}
+          {isInvite && inviteEmail && <AuthField label="Email" type="email" value={inviteEmail} readOnly autoComplete="email" />}
           {isInvite && !codeFromLink && <AuthField label="Invite code" value={inviteCode} onChange={(v) => setInviteCode(v.toUpperCase())} placeholder="ABC123" autoComplete="off" />}
           {isCode && <AuthField label="Code from your coach" value={resetCode} onChange={(v) => setResetCode(v.toUpperCase())} placeholder="8 characters" autoComplete="one-time-code" />}
           {!isForgot && <AuthField label={isCode ? "New password" : "Password"} value={password} onChange={setPassword} type="password" placeholder={isInvite || isCode ? "At least 6 characters" : "Enter your password"} autoComplete={isInvite || isCode ? "new-password" : "current-password"} />}

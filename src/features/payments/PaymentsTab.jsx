@@ -3,7 +3,7 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field } from "../../components/ui/Field.jsx";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { isoDate } from "../../lib/dateUtils.js";
 import { paymentStatus, upsertSection } from "../../lib/clientData.js";
 import { markBuddyPairPaid } from "../coach/BuddyPairs.jsx";
@@ -49,6 +49,7 @@ function textToFeatures(text) { return text.split("\n").map((l) => l.trim()).fil
 
 export function PaymentsTab({ client, updateClient, isCoach, onOpenTerms }) {
   const isMobile = useIsMobile(520);
+  const coachLayout = useCoachLayout(); const coachWide = isCoach && coachLayout !== "phone";
   const [dueDate, setDueDate] = useState(client.paymentDueDate || "");
   const [price, setPrice] = useState(client.price || "");
   const [packageName, setPackageName] = useState(client.profile?.packageName || "");
@@ -130,6 +131,7 @@ export function PaymentsTab({ client, updateClient, isCoach, onOpenTerms }) {
             </div>
             <Button onClick={savePackage} disabled={savingPackage} style={{ marginTop: 8 }}>{savingPackage ? "Saving..." : "Save Package"}</Button>
           </div>
+          <div style={{ display: "grid", gridTemplateColumns: coachWide ? "1fr 1fr" : "minmax(0,1fr)", gap: 12 }}>
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto", gap: 8, marginBottom: 12 }}>
             <Field label="Monthly price (USD)" value={price} onChange={setPrice} type="number" />
             <Button onClick={savePrice} disabled={saving} style={{ alignSelf: "end" }}>Set Price</Button>
@@ -137,6 +139,7 @@ export function PaymentsTab({ client, updateClient, isCoach, onOpenTerms }) {
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto", gap: 8, marginBottom: 12 }}>
             <Field label="Payment due date" value={dueDate} onChange={setDueDate} type="date" />
             <Button onClick={saveDueDate} disabled={saving} style={{ alignSelf: "end" }}>{saving ? "Saving..." : "Set Due Date"}</Button>
+          </div>
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <Button variant="dark" onClick={markPaid}>Mark as Paid</Button>

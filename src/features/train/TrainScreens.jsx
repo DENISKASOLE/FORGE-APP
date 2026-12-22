@@ -7,7 +7,7 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
-import { modalBackdrop } from "../../components/ui/modal.js";
+import { modalBackdrop, coachModalBackdrop, coachPanelCard } from "../../components/ui/modal.js";
 import { VideoPlayerModal } from "../../components/ui/VideoPlayerModal.jsx";
 import { FixedActionBar } from "../../components/ui/FixedActionBar.jsx";
 import { FixedTopBar } from "../../components/ui/FixedTopBar.jsx";
@@ -22,7 +22,7 @@ import { substitutesFor } from "../../lib/substitutes.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { haptic } from "../../lib/haptics.js";
 import { confirmDialog, promptDialog } from "../../components/ui/ConfirmDialog.jsx";
-import { useIsMobile, isTimedExercise } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout, isTimedExercise } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { isoDate, startOfWeek, addDays } from "../../lib/dateUtils.js";
 import { upsertSection, upsertTrainerData, loadTrainerTemplates } from "../../lib/clientData.js";
@@ -86,6 +86,7 @@ function FilterChipRow({ options, selected, onSelect, colorOn }) {
   );
 }
 export function ExerciseLibraryScreen({ trainerId, onBack }) {
+  const coachLayout = useCoachLayout();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -148,6 +149,7 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
         <Card><div style={{ color: BRAND.muted }}>No exercises match. Try another search or filter.</div></Card>
       ) : (
         <>
+        <div style={{ display: "grid", gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(320px,1fr))", gap: 10, alignItems: "start" }}>
         {filteredRows.slice(0, visibleCount).map((r) => {
           const t = getVideoThumb(r.videoUrl);
           return (
@@ -170,6 +172,7 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
             </div>
           );
         })}
+        </div>
         {filteredRows.length > visibleCount && (
           <Button variant="dark" onClick={() => setVisibleCount((c) => c + 80)} style={{ width: "100%" }}>Show more ({filteredRows.length - visibleCount} left)</Button>
         )}
@@ -181,6 +184,7 @@ export function ExerciseLibraryScreen({ trainerId, onBack }) {
   );
 }
 export function AddCustomExerciseModal({ initial, onClose, onSave, allNames = [] }) {
+  const coachLayout = useCoachLayout();
   const [name, setName] = useState(initial?.name || "");
   const [videoUrl, setVideoUrl] = useState(initial?.videoUrl || "");
   const [muscleGroup, setMuscleGroup] = useState(initial?.muscleGroup || "");
@@ -205,8 +209,8 @@ export function AddCustomExerciseModal({ initial, onClose, onSave, allNames = []
   // Pinned to the top of the screen (not the page), so it opens right
   // where the coach is, with no scrolling to find it.
   return createPortal(
-    <div style={{ ...modalBackdrop(), alignItems: "flex-start", paddingTop: "max(16px, env(safe-area-inset-top))", overflowY: "auto" }}>
-      <Card style={{ width: "100%", maxWidth: 420, maxHeight: "calc(100dvh - 32px)", overflow: "auto" }}>
+    <div style={coachLayout === "phone" ? { ...modalBackdrop(), alignItems: "flex-start", paddingTop: "max(16px, env(safe-area-inset-top))", overflowY: "auto" } : coachModalBackdrop(coachLayout)}>
+      <Card style={coachLayout === "phone" ? { width: "100%", maxWidth: 420, maxHeight: "calc(100dvh - 32px)", overflow: "auto" } : coachPanelCard(coachLayout, 520)}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ fontSize: 18, fontWeight: 500 }}>{initial ? "Edit Exercise" : "New Exercise"}</div>
           <CloseButton onClick={onClose} />
@@ -243,6 +247,7 @@ export function AddCustomExerciseModal({ initial, onClose, onSave, allNames = []
   );
 }
 export function ExerciseLibraryEditor({ trainerId, onClose }) {
+  const coachLayout = useCoachLayout();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -267,8 +272,8 @@ export function ExerciseLibraryEditor({ trainerId, onClose }) {
   const rows = searchExerciseRows(allRows, { query }).slice(0, 60);
 
   return createPortal(
-    <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 480, maxHeight: "88dvh", overflow: "auto" }}>
+    <div style={coachModalBackdrop(coachLayout)}>
+      <Card style={coachPanelCard(coachLayout, 560)}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <div style={{ fontSize: 19, fontWeight: 500 }}>Exercise Library</div>
           <CloseButton onClick={onClose} />
@@ -434,7 +439,8 @@ async function askStartWeekAndSplice(existingProgram, incomingProgram, loadLabel
 // ---------- Coach: Program Builder ----------
 export function ProgramBuilder({ client, program, onClose, onSave }) {
   const isMobile = useIsMobile(520);
-  const isNarrow = useIsMobile(1020); // PC-first 3 columns, stacks below this
+  const coachLayout = useCoachLayout();
+  const isNarrow = coachLayout === "phone"; // phone stacks; tablet portrait keeps session+balance, landscape 3 columns
   const hadExistingProgram = program?.version === 2;
   const [p, setP] = useState(() => normalizeProgramDays(hadExistingProgram ? JSON.parse(JSON.stringify(program)) : newProgram(`${client.name?.split(" ")[0] || "Client"}'s Program`, client.goal || "General Fitness", 4)));
   const [wk, setWk] = useState(0);
@@ -579,9 +585,9 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
           <CloseButton onClick={onClose} />
         </div>
         <InjuryBanner client={client} />
-        <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "216px minmax(0,1fr) 264px", gap: 16, alignItems: "start", marginTop: 12 }}>
-          <aside style={{ display: "grid", gap: 6 }}>
-            <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em" }}>Start from a template</div>
+        <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : coachLayout === "rail" ? "minmax(0,1fr) 240px" : "190px minmax(0,1fr) 240px", gap: 16, alignItems: "start", marginTop: 12 }} data-builder-layout={coachLayout}>
+          <aside style={{ display: "grid", gap: 6, gridColumn: coachLayout === "rail" ? "1 / -1" : "auto", gridTemplateColumns: coachLayout === "rail" ? "repeat(auto-fit,minmax(170px,1fr))" : "minmax(0,1fr)", alignItems: "start" }}>
+            <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", gridColumn: coachLayout === "rail" ? "1 / -1" : "auto" }}>Start from a template</div>
             {METHOD_TEMPLATES.map((t) => (
               <button key={t.id} onClick={() => loadMethodTemplate(t)} style={{ textAlign: "left", background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "10px 12px", cursor: "pointer", fontFamily: BRAND.sans }}>
                 <span style={{ display: "block", fontWeight: 600, fontSize: 13.5, color: BRAND.text }}>{t.name}</span>
@@ -592,7 +598,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
               <span style={{ display: "block", fontWeight: 600, fontSize: 13.5, color: BRAND.text }}>Blank</span>
               <span style={{ display: "block", color: BRAND.muted, fontSize: 12, marginTop: 2 }}>Empty method sections</span>
             </button>
-            <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 10 }}>My saved templates</div>
+            <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", marginTop: 10, gridColumn: coachLayout === "rail" ? "1 / -1" : "auto" }}>My saved templates</div>
             {templates.length === 0
               ? <div style={{ color: BRAND.muted, fontSize: 12.5, lineHeight: 1.5 }}>None yet. Build a good program, then Save as template and it lives here.</div>
               : templates.map((t) => (
@@ -624,7 +630,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
         </div>
         <div style={{ marginTop: 14, background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12 }}>
           <div style={{ color: BRAND.gold, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>Week {week.weekNum} schedule</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: coachLayout === "sidebar" ? "repeat(7,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: 6 }}>
             {[1, 2, 3, 4, 5, 6, 7].map((dow) => {
               const assigned = workoutForDay(week, dow);
               const d = dayDate(p, week.weekNum, dow);
@@ -708,7 +714,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
         </div>
         {/* Builder is a modal (z-index 1000); the save bar must sit above it
             or it renders behind the backdrop and cannot be seen or tapped. */}
-        <FixedActionBar label="Save program" maxWidth={760} zIndex={1100}>
+        <FixedActionBar label="Save program" maxWidth={coachLayout === "phone" ? 760 : 1100} zIndex={1100}>
           <Button onClick={saveProgram} disabled={savingProgram || programSaved} style={{ flex: 1, minWidth: 130 }}>{savingProgram ? "Saving..." : programSaved ? "Saved" : "Save program"}</Button>
           <Button variant="dark" disabled={savingTpl} onClick={saveAsTemplate}>{savingTpl ? "Saving..." : "Save as template"}</Button>
           <Button variant="dark" disabled={pdfBusy} onClick={sendProgramPdf}>{pdfBusy ? "Making PDF..." : "Send to client · PDF"}</Button>

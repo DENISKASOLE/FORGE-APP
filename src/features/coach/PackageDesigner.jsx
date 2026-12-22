@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
+import { useCoachLayout } from "../../lib/browser.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
@@ -86,6 +87,7 @@ function AssignRow({ pkg, clients, onAssign }) {
 }
 
 export function PackageDesigner({ user, clients, updateClient, onBack }) {
+  const coachLayout = useCoachLayout();
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -130,9 +132,9 @@ export function PackageDesigner({ user, clients, updateClient, onBack }) {
   }
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+    <div style={{ display: "grid", gridTemplateColumns: coachLayout === "phone" ? "minmax(0, 1fr)" : "repeat(auto-fit,minmax(340px,1fr))", gap: 14, alignItems: "start" }}>
+      <div style={{ gridColumn: "1 / -1" }}><BackButton onClick={onBack} style={{ justifySelf: "start" }} /></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, gridColumn: "1 / -1" }}>
         <div>
           <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Packages</div>
           <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>Design the packages you offer, then assign them to clients in a tap.</div>

@@ -3,9 +3,9 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { inputStyle } from "../../components/ui/Field.jsx";
-import { modalBackdrop } from "../../components/ui/modal.js";
+import { coachModalBackdrop, coachPanelCard } from "../../components/ui/modal.js";
 import { showToast } from "../../components/ui/Toast.jsx";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { generateProgramFromAI, suggestProgramSwaps, applyProgramSwaps } from "../../lib/ai.js";
 import { CloseButton } from "../../components/ui/BubbleButton.jsx";
 
@@ -21,6 +21,7 @@ const boxStyle = { background: BRAND.card2, border: `${BRAND.hairline} solid ${B
 // one (so ProgramTab asks which week it should start at); onApply's swaps
 // edit the same weeks/ids in place, nothing to ask about.
 export function CoachAssistantModal({ client, program, onClose, onApply, onApplyNew }) {
+  const coachLayout = useCoachLayout();
   const isMobile = useIsMobile(520);
   const hasProgram = !!(program?.weeks?.some((w) => w.workouts?.length));
 
@@ -69,8 +70,8 @@ export function CoachAssistantModal({ client, program, onClose, onApply, onApply
   }
 
   return (
-    <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 640, maxHeight: "90dvh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
+    <div style={coachModalBackdrop(coachLayout)}>
+      <Card style={{ ...coachPanelCard(coachLayout, 640), padding: isMobile ? 12 : 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "start", marginBottom: 12 }}>
           <div>
             <div style={{ fontSize: 24, fontWeight: 500, color: BRAND.gold }}>Coach Assistant</div>

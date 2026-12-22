@@ -379,7 +379,7 @@ function EditSheet({ field, profile, name, phone, email, isCoach, onClose, onSav
   }
 
   return (
-    <Sheet title={titles[field]} onClose={onClose} bottomOffset={isCoach ? "0px" : SHEET_ABOVE_DOCK}>
+    <Sheet title={titles[field]} onClose={onClose} sidePanel={!!isCoach} maxWidth={560} bottomOffset={isCoach ? "0px" : SHEET_ABOVE_DOCK}>
       {field === "name" && <Field label="Name" value={draft.name} onChange={(v) => set("name", v)} placeholder="Client name" />}
       {field === "phone" && <Field label="Phone" value={draft.phone} onChange={(v) => set("phone", v)} placeholder="+971 …" />}
       {field === "email" && <><Field label="Client email" type="email" autoComplete="email" value={draft.email} onChange={(v) => set("email", v)} placeholder="client@example.com" /><div style={{ ...subStyle, marginTop: 10 }}>This becomes their login. They only enter the invitation code and a password.</div></>}

@@ -10,7 +10,7 @@ import { ThemeToggle } from "../../components/ui/ThemeToggle.jsx";
 import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, SettingsLogout } from "../../components/ui/SettingsList.jsx";
 import { HeroCard, SectionCard, ListRow, KpiRow, InsightCard, SegmentedControl, ProgressBar } from "../../components/ui/DesignSystem.jsx";
 import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
-import { modalBackdrop } from "../../components/ui/modal.js";
+import { coachModalBackdrop, coachPanelCard } from "../../components/ui/modal.js";
 import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { compressImage } from "../../lib/compressImage.js";
 import { uploadClientPhoto, uploadTrainerPhoto, deleteClientPhoto, usePhotoUrl, isStoragePath } from "../../lib/storage.js";
@@ -61,6 +61,7 @@ const typeChipStyle = (active) => ({ fontFamily: BRAND.sans, border: `${BRAND.ha
 const typeLabelStyle = { color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 8 };
 
 export function AddClientModal({ onClose, onCreate }) {
+  const coachLayout = useCoachLayout();
   const [step, setStep] = useState(1);
   const [error, setError] = useState("");
   const [form, setForm] = useState(() => {
@@ -90,8 +91,8 @@ export function AddClientModal({ onClose, onCreate }) {
     onCreate({ ...form, photoFile });
   }
   return (
-    <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 780, maxHeight: "92dvh", overflow: "auto" }}>
+    <div style={coachModalBackdrop(coachLayout)}>
+      <Card style={coachPanelCard(coachLayout, 780)}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div>
             <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>{step === 1 ? "Create client" : `New ${clientTypeOption(type).short.toLowerCase()} client`}</div>
@@ -204,6 +205,7 @@ export function AddClientModal({ onClose, onCreate }) {
   );
 }
 export function CoachSettingsModal({ user, trainer, onClose, onSaved }) {
+  const coachLayout = useCoachLayout();
   const [form, setForm] = useState({
     name: trainer?.name || user?.user_metadata?.name || user?.email?.split("@")[0] || "",
     email: trainer?.email || user?.email || "",
@@ -253,8 +255,8 @@ export function CoachSettingsModal({ user, trainer, onClose, onSaved }) {
     setSaving(false);
   }
   return (
-    <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 560 }}>
+    <div style={coachModalBackdrop(coachLayout)}>
+      <Card style={coachPanelCard(coachLayout, 560)}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div>
             <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Coach settings</div>
@@ -348,7 +350,7 @@ function notifTone(n) {
   return { fg: BRAND.orange, bg: BRAND.orangeBg, border: "rgba(255,159,69,0.18)" };
 }
 export function NotificationsTab({ notifications, selectClient }) {
-  const isDesktop = !useIsMobile(1180);
+  const isDesktop = useCoachLayout() !== "phone"; // tablet-wide grids, not desktop-only
   const [handled, setHandled] = useState(() => new Set());
   const [filter, setFilter] = useState("all");
   const unhandled = notifications.filter((n) => !handled.has(n.id));
@@ -402,7 +404,7 @@ export function NotificationsTab({ notifications, selectClient }) {
 }
 // ---------- Coach shell: Home · Clients · Alerts · Settings ----------
 export function CoachPaymentsScreen({ clients, selectClient, onBack }) {
-  const isDesktop = !useIsMobile(1180);
+  const isDesktop = useCoachLayout() !== "phone"; // tablet-wide grids, not desktop-only
   const withDue = clients.filter((c) => c.paymentDueDate);
   const rank = (c) => { const s = paymentStatus(c); if (s.color === BRAND.red) return 0; if (s.color === BRAND.gold) return 1; if (s.color === BRAND.green) return 3; return 2; };
   const sorted = [...withDue].sort((a, b) => rank(a) - rank(b));
@@ -445,6 +447,7 @@ export function CoachPaymentsScreen({ clients, selectClient, onBack }) {
   </div>;
 }
 export function CoachBroadcastScreen({ clients, refresh, onBack }) {
+  const coachLayout = useCoachLayout();
   const [msg, setMsg] = useState("");
   const [sending, setSending] = useState(false);
   const [sentCount, setSentCount] = useState(null);
@@ -461,7 +464,7 @@ export function CoachBroadcastScreen({ clients, refresh, onBack }) {
     if (refresh) await refresh();
     setSentCount(clients.length); setMsg(""); setSending(false);
   }
-  return <div style={{ display: "grid", gap: 14 }}>
+  return <div style={{ display: "grid", gap: 14, maxWidth: coachLayout === "phone" ? "none" : 820 }}>
     <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
     <div><div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Broadcast</div><div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>Send one message to every client. Each one receives it in their Messages.</div></div>
     {sentCount != null && <Card style={{ borderColor: BRAND.green }}><div style={{ color: BRAND.green, fontWeight: 500 }}>Sent to {sentCount} client{sentCount === 1 ? "" : "s"}.</div></Card>}
@@ -501,7 +504,7 @@ function ClientIntakeAnswers({ client, selectClient }) {
   );
 }
 export function CoachIntakeFormsScreen({ user: _user, clients, selectClient, onBack }) {
-  const isDesktop = !useIsMobile(1180);
+  const isDesktop = useCoachLayout() !== "phone"; // tablet-wide grids, not desktop-only
   const submitted = clients.filter((c) => c.intake?.answers?.length);
   const pending = clients.filter((c) => !c.intake?.answers?.length);
   return <div style={{ display: "grid", gap: 14 }}>
@@ -519,7 +522,7 @@ export function CoachIntakeFormsScreen({ user: _user, clients, selectClient, onB
 
     <div>
       <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>Form questions</div>
-      <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(320px,1fr))" : "minmax(0,1fr)", gap: 10, alignItems: "start" }}>
         {INTAKE_FORM.map((s) => <Card key={s.name}>
           <div style={{ color: BRAND.dim, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.14em" }}>{s.name}</div>
           <div style={{ display: "grid", gap: 8, marginTop: 10 }}>{s.fields.map((f) => <div key={f.id} style={{ borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}`, paddingTop: 8 }}><div style={{ fontWeight: 500, fontSize: 14 }}>{f.q}{f.req ? "" : "  (optional)"}</div>{f.options && <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 3 }}>{f.options.join("  ·  ")}</div>}{f.type === "rating" && <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 400, marginTop: 3 }}>Rating 1 to 5</div>}</div>)}</div>
@@ -673,7 +676,7 @@ export function coachStats(clients) {
 }
 export function CoachHome({ trainer, user, clients, notifications, templatesCount, trialsCount, onTile, onOpenClients, updateClient }) {
   const isMobile = useIsMobile(520);
-  const isTablet = useIsMobile(1180) && !isMobile;
+  const isTablet = useCoachLayout() !== "phone";
   const { cold, adherence } = coachStats(clients);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
@@ -711,7 +714,7 @@ export function CoachHome({ trainer, user, clients, notifications, templatesCoun
       ]} />
       {needsYou.length > 0 && (
         <SectionCard title="Needs you" sub="Highest priority first" pill={`${notifications.length} alert${notifications.length === 1 ? "" : "s"}`}>
-          <div style={{ marginTop: 4 }}>
+          <div style={{ marginTop: 4, display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(300px,1fr))", columnGap: 24 }}>
             {needsYou.map((n, i) => (
               <ListRow
                 key={n.id}
@@ -748,7 +751,7 @@ export function CoachHome({ trainer, user, clients, notifications, templatesCoun
   );
 }
 export function CoachTemplates({ user, clients, refresh, onBack }) {
-  const isDesktop = !useIsMobile(1180);
+  const isDesktop = useCoachLayout() !== "phone"; // tablet-wide grids, not desktop-only
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingTemplate, setEditingTemplate] = useState(null);
@@ -808,7 +811,7 @@ export function CoachTemplates({ user, clients, refresh, onBack }) {
           </div>
         </Card>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(360px,1fr))" : "minmax(0,1fr)", gap: 14, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(320px,1fr))" : "minmax(0,1fr)", gap: 14, alignItems: "start" }}>
       {templates.map((t) => {
         const usedBy = clients.filter((c) => c.program?.templateId === t.id).length;
         const isAssigning = assigningTemplate?.id === t.id;
@@ -851,7 +854,7 @@ export function CoachTemplates({ user, clients, refresh, onBack }) {
 }
 export function CoachAnalytics({ clients, selectClient, onBack }) {
   const isMobile = useIsMobile(520);
-  const isDesktop = !useIsMobile(1180);
+  const isDesktop = useCoachLayout() !== "phone"; // tablet-wide grids, not desktop-only
   const { cold, adherence, lastSessionOf } = coachStats(clients);
   const thisMonth = new Date().toISOString().slice(0, 7);
   const pbsThisMonth = clients.reduce((n, c) => n + recentPBsAcrossHistory(c.trainingLogs, 20).filter((pb) => pb.date && pb.date.slice(0, 7) === thisMonth).length, 0);
@@ -937,12 +940,14 @@ export function CoachAnalytics({ clients, selectClient, onBack }) {
   );
 }
 export function CoachSettingsTab({ user, trainer, onEditProfile, clientsCount, syncStatus, onOpenTool }) {
+  const coachLayout = useCoachLayout();
   const [busy, setBusy] = useState(false);
   const trainerPhotoUrl = usePhotoUrl(trainer?.photo);
   async function logout() { setBusy(true); await supabase.auth.signOut(); }
   const syncLabel = syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced";
   return (
-    <div style={{ display: "grid", gap: 14 }}>
+    <div style={{ display: "grid", gap: 14, gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(320px,1fr))", alignItems: "start" }}>
+      <div style={{ gridColumn: "1 / -1", display: "grid", gap: 14 }}>
       <SettingsTitle>Settings</SettingsTitle>
       <SettingsProfileHeader
         onClick={onEditProfile}
@@ -954,6 +959,7 @@ export function CoachSettingsTab({ user, trainer, onEditProfile, clientsCount, s
           </span>
         )}
       />
+      </div>
       <SettingsGroup label="Appearance">
         <SettingsRow icon="moon" color={BRAND.gold} title="Theme" right={<ThemeToggle />} last />
       </SettingsGroup>
@@ -966,7 +972,7 @@ export function CoachSettingsTab({ user, trainer, onEditProfile, clientsCount, s
         <SettingsRow coachIcon="clients" color={BRAND.orange} title="Active clients" value={String(clientsCount)} />
         <SettingsRow icon="checkcircle" color={BRAND.green} title="Sync" value={syncLabel} last />
       </SettingsGroup>
-      <SettingsLogout onClick={logout} busy={busy} />
+      <div style={{ gridColumn: "1 / -1" }}><SettingsLogout onClick={logout} busy={busy} /></div>
     </div>
   );
 }

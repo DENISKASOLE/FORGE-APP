@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { Sheet, SHEET_ABOVE_DOCK } from "./Sheet.jsx";
+import { coachModalBackdrop, coachPanelCard } from "./modal.js";
 
 describe("bottom sheet", () => {
   it("hugs content: no fixed height, capped at the space available", () => {
@@ -40,5 +41,23 @@ describe("bottom sheet", () => {
     );
     expect(html).toContain("safe-area-inset-bottom");
     expect(html).not.toContain("92px");
+  });
+
+  it("coach sidePanel becomes a right panel on tablet width, default stays bottom", () => {
+    globalThis.window = { innerWidth: 1180, addEventListener() {}, removeEventListener() {} };
+    const panel = renderToString(<Sheet title="Log payment" onClose={() => {}} sidePanel maxWidth={560}><div>Amount</div></Sheet>);
+    // test viewport is tablet/desktop width, so the opt-in panel applies
+    expect(panel).toContain('data-sheet-panel="side"');
+    expect(panel).toContain("justify-content:flex-end");
+    const plain = renderToString(<Sheet title="Log food" onClose={() => {}}><div>Food</div></Sheet>);
+    expect(plain).toContain('data-sheet-panel="bottom"');
+    delete globalThis.window;
+  });
+
+  it("coach modal helpers: phone centred, tablet right panel", () => {
+    expect(coachModalBackdrop("phone").justifyContent).toBe("center");
+    expect(coachModalBackdrop("rail").justifyContent).toBe("flex-end");
+    expect(coachPanelCard("phone", 560).maxWidth).toBe(560);
+    expect(coachPanelCard("sidebar", 560).height).toBe("100dvh");
   });
 });

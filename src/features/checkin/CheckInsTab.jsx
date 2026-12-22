@@ -1,4 +1,5 @@
 // Weekly check-in (Nov 2026 redesign, see lib/checkinV2.js). Always
+import { useCoachLayout } from "../../lib/browser.js";
 // available - no Saturday window. Five steps in a full-screen flow; sending
 // again in the same week updates that week's check-in.
 import { useEffect, useMemo, useState } from "react";
@@ -285,6 +286,7 @@ function Thumb({ photo }) {
 }
 
 export function CheckInsTab({ client, updateClient, isCoach }) {
+  const coachLayout = useCoachLayout(); const coachWide = isCoach && coachLayout !== "phone";
   const [flow, setFlow] = useState(false);
   const [open, setOpen] = useState(null);
   const coachName = useCoachName(client.trainer_id);
@@ -369,7 +371,7 @@ export function CheckInsTab({ client, updateClient, isCoach }) {
                 </span>
               </button>
               {isOpen && (
-                <div style={{ paddingBottom: 14, display: "grid", gap: 8 }}>
+                <div style={{ paddingBottom: 14, display: "grid", gap: 8, gridTemplateColumns: coachWide ? "repeat(auto-fit,minmax(280px,1fr))" : "minmax(0,1fr)" }}>
                   {(s.answers || []).filter((a) => String(a.answer || "").trim()).map((a, j) => (
                     <div key={j}>
                       <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{a.question}</div>

@@ -4,7 +4,7 @@ import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field } from "../../components/ui/Field.jsx";
 import { Mini } from "../../components/ui/Mini.jsx";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { moneyAED, upsertSection } from "../../lib/clientData.js";
 import { isoDate } from "../../lib/dateUtils.js";
@@ -30,6 +30,8 @@ async function recordPackageIncome(client, pkg) {
 
 export function PackagesTab({ client, updateClient, isCoach }) {
   const isMobile = useIsMobile(520);
+  const coachLayout = useCoachLayout();
+  const coachWide = isCoach && coachLayout !== "phone";
   const [packages, setPackages] = useState(client.packages || []);
   const [form, setForm] = useState({ name: "10 Session Pack", total: 10, used: 0, price: "", paid: false });
   async function save(next) { setPackages(next); await upsertSection(client.id, "packages", next); updateClient({ ...client, packages: next }); }
@@ -59,7 +61,7 @@ export function PackagesTab({ client, updateClient, isCoach }) {
           <Button onClick={addPackage} style={{ marginTop: 12 }}>Add Package</Button>
         </>
       )}
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: coachWide ? "repeat(auto-fit,minmax(340px,1fr))" : "minmax(0,1fr)", gap: coachWide ? 12 : 0, alignItems: "start" }}>
         {packages.length === 0 ? (
           <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontSize: 14, textAlign: "center", padding: "12px 0" }}>{isCoach ? "No packages yet. Add one above." : "Your coach hasn't added a package yet."}</div>
         ) : packages.map((p) => {

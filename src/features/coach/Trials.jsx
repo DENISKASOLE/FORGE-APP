@@ -8,7 +8,8 @@ import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
 import { Mini } from "../../components/ui/Mini.jsx";
-import { modalBackdrop } from "../../components/ui/modal.js";
+import { coachModalBackdrop, coachPanelCard } from "../../components/ui/modal.js";
+import { useCoachLayout } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { upsertTrainerData } from "../../lib/clientData.js";
 import { buildPdfDoc, downloadBlob, sharePdfBlob, safeFilename } from "../../lib/pdf.js";
@@ -41,6 +42,7 @@ export function RatingSelect({ label, value, onChange }) {
   );
 }
 export function Trials({ user, onConvert }) {
+  const coachLayout = useCoachLayout();
   const [trials, setTrials] = useState([]);
   const [loadingTrials, setLoadingTrials] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -71,10 +73,10 @@ export function Trials({ user, onConvert }) {
     { key: "assessment", label: "Assessment" },
   ];
   return (
-    <div style={{ display: "grid", gap: 14 }}>
+    <div style={{ display: "grid", gap: 14, gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(340px,1fr))", alignItems: "start" }}>
       <Card>
         <div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>Trials</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, margin: "12px 0" }}>
+        <div style={{ display: "grid", gridTemplateColumns: coachLayout === "phone" ? "repeat(3,1fr)" : "repeat(6,1fr)", gap: 8, margin: "12px 0" }}>
           {TRIAL_TABS.map((t) => <Button key={t.key} variant={tab === t.key ? "gold" : "dark"} onClick={() => setTab(t.key)}>{t.label}</Button>)}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
@@ -106,8 +108,8 @@ export function Trials({ user, onConvert }) {
         ))}
       </Card>
       {openTrial && (
-        <div style={modalBackdrop()}>
-          <Card style={{ width: "100%", maxWidth: 760, maxHeight: "90dvh", overflow: "auto" }}>
+        <div style={coachModalBackdrop(coachLayout)}>
+          <Card style={coachPanelCard(coachLayout, 760)}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
               <div>
                 <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em", color: BRAND.text }}>{openTrial.name}</div>

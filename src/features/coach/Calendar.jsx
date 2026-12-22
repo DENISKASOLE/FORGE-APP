@@ -4,8 +4,8 @@ import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
-import { modalBackdrop } from "../../components/ui/modal.js";
-import { normalizeSlots, timeKey } from "../../lib/browser.js";
+import { coachModalBackdrop, coachPanelCard } from "../../components/ui/modal.js";
+import { normalizeSlots, timeKey, useCoachLayout } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { startOfWeek, addDays, weekKey, weekRangeLabel, weekDays } from "../../lib/dateUtils.js";
 import { upsertTrainerData, timeLabel } from "../../lib/clientData.js";
@@ -20,6 +20,8 @@ function fieldLabel(text) {
 }
 
 export function Calendar({ clients, refresh: _refresh, user }) {
+  const coachLayout = useCoachLayout();
+  const fluid = coachLayout !== "phone";
   const [slots, setSlots] = useState(() => normalizeSlots(JSON.parse(localStorage.getItem("forge_time_slots") || "null")));
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem("forge_calendar_zoom") || 1));
   const [bookings, setBookings] = useState([]);
@@ -44,7 +46,7 @@ export function Calendar({ clients, refresh: _refresh, user }) {
     localStorage.setItem("forge_calendar_zoom", String(clean));
   }
   const calendarCellHeight = zoom <= 0.7 ? 48 : zoom >= 1.25 ? 82 : 64;
-  const calendarMinWidth = zoom <= 0.75 ? 760 : 920;
+  const calendarMinWidth = fluid ? 0 : zoom <= 0.75 ? 760 : 920;
   const trialsThisWeek = all.filter((b) => b.type === "Free Trial").length;
   const bookedDays = new Set(all.map((b) => b.date || b.day)).size;
   return (
@@ -68,32 +70,32 @@ export function Calendar({ clients, refresh: _refresh, user }) {
       <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
         <input value={newSlot} onChange={(e) => setNewSlot(e.target.value)} placeholder="Add time e.g. 6:30 PM" style={inputStyle({ maxWidth: 190 })} />
         <Button onClick={addSlot}>Add time</Button>
-        <Button variant="dark" onClick={() => setCalendarZoom(zoom - 0.1)}>Zoom -</Button>
-        <input type="range" min="0.45" max="1.8" step="0.05" value={zoom} onChange={(e) => setCalendarZoom(e.target.value)} style={{ width: 180 }} />
-        <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontWeight: 500, fontSize: 13 }}>{Math.round(zoom * 100)}%</div>
-        <Button variant="dark" onClick={() => setCalendarZoom(zoom + 0.1)}>Zoom +</Button>
-        <Button variant="ghost" onClick={() => setCalendarZoom(0.65)}>Fit Week</Button>
-        <Button variant="ghost" onClick={() => setCalendarZoom(1)}>Reset</Button>
+        {!fluid && <Button variant="dark" onClick={() => setCalendarZoom(zoom - 0.1)}>Zoom -</Button>}
+        {!fluid && <input type="range" min="0.45" max="1.8" step="0.05" value={zoom} onChange={(e) => setCalendarZoom(e.target.value)} style={{ width: 180 }} />}
+        {!fluid && <div style={{ fontFamily: BRAND.sans, color: BRAND.muted, fontWeight: 500, fontSize: 13 }}>{Math.round(zoom * 100)}%</div>}
+        {!fluid && <Button variant="dark" onClick={() => setCalendarZoom(zoom + 0.1)}>Zoom +</Button>}
+        {!fluid && <Button variant="ghost" onClick={() => setCalendarZoom(0.65)}>Fit Week</Button>}
+        {!fluid && <Button variant="ghost" onClick={() => setCalendarZoom(1)}>Reset</Button>}
       </div>
       <div className="h-scroll" style={{ overflowY: "hidden", width: "100%" }}>
-        <div style={{ transform: `scale(${zoom})`, transformOrigin: "top left", width: `${100 / zoom}%`, minWidth: calendarMinWidth }}>
+        <div style={fluid ? { width: "100%" } : { transform: `scale(${zoom})`, transformOrigin: "top left", width: `${100 / zoom}%`, minWidth: calendarMinWidth }} data-calendar-fluid={fluid ? "true" : "false"}>
           <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "separate", borderSpacing: zoom < 0.75 ? 4 : 6, minWidth: calendarMinWidth, fontFamily: BRAND.sans }}>
             <thead>
               <tr>
-                <th style={{ width: 90 }}></th>
-                {days.map((d) => <th key={d.date} style={{ fontFamily: BRAND.display, color: BRAND.text, fontWeight: 700, letterSpacing: "-0.02em", fontSize: 13, paddingBottom: 4 }}>{d.label}</th>)}
+                <th style={{ width: fluid ? 64 : 90 }}></th>
+                {days.map((d) => { const isToday = d.date === new Date().toISOString().slice(0, 10); return <th key={d.date} style={{ fontFamily: BRAND.display, color: isToday ? "var(--accent)" : BRAND.text, fontWeight: 700, letterSpacing: "-0.02em", fontSize: 13, paddingBottom: 4 }}>{d.label}</th>; })}
               </tr>
             </thead>
             <tbody>
               {slots.map((slot) => (
                 <tr key={slot.id}>
-                  <td style={{ color: BRAND.muted, fontWeight: 500, fontSize: 13, width: 90 }}>
+                  <td style={{ color: BRAND.muted, fontWeight: 500, fontSize: 13, width: fluid ? 64 : 90 }}>
                     {timeLabel(slot.label)} <button onClick={() => removeSlot(slot.id)} style={{ background: "transparent", border: "none", color: BRAND.yellow, cursor: "pointer" }}>x</button>
                   </td>
                   {days.map((d) => {
                     const b = all.find((x) => (x.date === d.date || x.day === d.name) && timeKey(x.time) === timeKey(slot.label));
                     return (
-                      <td key={d.date} onClick={() => openBooking(d, slot, b)} style={{ height: calendarCellHeight, width: 120, background: b ? b.color : BRAND.card2, color: b ? inkOn(b.color) : BRAND.dim, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: zoom < 0.75 ? 5 : 8, cursor: "pointer", fontWeight: 500, verticalAlign: "top", overflow: "hidden" }}>
+                      <td key={d.date} onClick={() => openBooking(d, slot, b)} style={{ height: calendarCellHeight, background: b ? b.color : BRAND.card2, color: b ? inkOn(b.color) : BRAND.dim, border: d.date === new Date().toISOString().slice(0, 10) ? "2px solid var(--accent)" : `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 15, padding: zoom < 0.75 ? 5 : 8, cursor: "pointer", fontWeight: 500, verticalAlign: "top", overflow: "hidden" }}>
                         {b ? (
                           <>
                             <div style={{ fontSize: zoom < 0.75 ? 10 : 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.type === "Free Trial" ? "TRIAL" : b.title}</div>
@@ -111,8 +113,8 @@ export function Calendar({ clients, refresh: _refresh, user }) {
         </div>
       </div>
       {draft && (
-        <div style={modalBackdrop()}>
-          <Card style={{ width: "100%", maxWidth: 540 }}>
+        <div style={coachModalBackdrop(coachLayout)}>
+          <Card style={coachPanelCard(coachLayout, 540)}>
             <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text, marginBottom: 12 }}>{draft.auto ? "Reschedule" : "Book"} {draft.day} · {draft.time}</div>
             <label>
               {fieldLabel("TYPE")}

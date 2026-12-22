@@ -7,7 +7,7 @@ import { Sheet } from "../../components/ui/Sheet.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { isoDate } from "../../lib/dateUtils.js";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import {
   BUSINESS_EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS, paymentMethodLabel,
   PERSONAL_BUCKETS, PERSONAL_EXPENSE_CATEGORIES, PROFIT_FIRST_SPLIT, SPLIT_BUCKETS, TRANSFER_KINDS,
@@ -120,7 +120,7 @@ function SplitSheet({ settings, onClose, onSave }) {
   }
 
   return (
-    <Sheet title="Auto-split settings" onClose={onClose}>
+    <Sheet title="Auto-split settings" onClose={onClose} sidePanel maxWidth={560}>
       <div style={{ display: "grid", gap: 12 }}>
         <div style={mutedStyle}>
           Every new client payment divides itself by these percentages. Changing them only affects
@@ -194,7 +194,7 @@ function TransferSheet({ initialBucket, balances, onClose, onSave }) {
   }
 
   return (
-    <Sheet title="Record owner pay / reserve use" onClose={onClose}>
+    <Sheet title="Record owner pay / reserve use" onClose={onClose} sidePanel maxWidth={560}>
       <div style={{ display: "grid", gap: 12 }}>
         <label style={{ display: "block" }}>
           <div style={{ ...labelStyle, marginBottom: 6 }}>From</div>
@@ -281,7 +281,7 @@ function LogSheet({ clients, usdToAed, split, initialType = "income", initialSco
   });
 
   return (
-    <Sheet title="Log payment or expense" onClose={onClose}>
+    <Sheet title="Log payment or expense" onClose={onClose} sidePanel maxWidth={560}>
       <div style={{ display: "grid", gap: 12 }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 110px", gap: 10 }}>
           <Field label="Amount" type="number" value={form.amount} onChange={(v) => set("amount", v)} placeholder="0" />
@@ -392,7 +392,7 @@ function PlanSheet({ personal, month, onClose, onSave }) {
   }
 
   return (
-    <Sheet title="Conscious Spending Plan" onClose={onClose}>
+    <Sheet title="Conscious Spending Plan" onClose={onClose} sidePanel maxWidth={560}>
       <div style={{ display: "grid", gap: 14 }}>
         <div style={mutedStyle}>
           Ramit Sethi's four buckets of your owner pay. Saving applies from {monthLabel(month)} onwards,
@@ -494,7 +494,7 @@ function ContributionSheet({ initial, vaults, onClose, onSave }) {
   });
 
   return (
-    <Sheet title="Record contribution" onClose={onClose}>
+    <Sheet title="Record contribution" onClose={onClose} sidePanel maxWidth={560}>
       <div style={{ display: "grid", gap: 12 }}>
         <div style={{ display: "flex", gap: 8 }}>
           <button type="button" style={seg(kind === "investments")} onClick={() => setKind("investments")}>Investments</button>
@@ -693,6 +693,7 @@ function ReconciliationCard({ items, total, onRecord, recordingKey }) {
 // Online and Self-guided, and their revenue always show.
 export function FinancesScreen({ user, clients, privateUnlocked, selectClient, onBack }) {
   const isMobile = useIsMobile(520);
+  const coachLayout = useCoachLayout();
   const [tab, setTab] = useState("today");
   const [month, setMonth] = useState(monthKeyOf());
   const [state, setState] = useState(() => normalizeFinanceState(null));
@@ -863,7 +864,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
   ].filter(Boolean);
 
   return (
-    <div style={{ display: "grid", gap: 12, paddingBottom: 84 }}>
+    <div style={{ display: "grid", gap: 12, paddingBottom: coachLayout === "phone" ? 84 : 24 }}>
       <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <h1 style={{ margin: 0, fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>Finances</h1>
@@ -914,6 +915,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
               body="Tap + to log your first client payment or expense. Packages marked paid before this existed have no payment date, so they are not counted, only dated entries count."
             />
           )}
+          <div style={{ display: "grid", gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(340px,1fr))", gap: 12, alignItems: "start" }}>
           <SectionCard
             title="Spending pace"
             sub={pace.budget == null
@@ -945,6 +947,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
               />
             ))}
           </SectionCard>
+          </div>
           <ReconciliationCard items={unrecorded.items} total={unrecorded.total}
             onRecord={handleRecordUnrecorded} recordingKey={recordingKey} />
         </>
@@ -982,7 +985,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
             </div>
             <Button variant="dark" onClick={() => setShowSplit(true)} style={{ width: "100%", marginTop: 12 }}>Edit split</Button>
           </SectionCard>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : coachLayout === "sidebar" ? "repeat(4,minmax(0,1fr))" : "1fr 1fr", gap: 12, alignItems: "start" }}>
             {[
               { key: "profit", label: "Profit", balance: balances.profitBalance, target: 0, added: balances.profitAllocatedMonth, action: "Take profit" },
               { key: "ownerPay", label: "Owner pay", balance: balances.ownerPayAvailable, target: 0, added: balances.ownerPayAllocatedMonth, action: "Record owner pay" },
@@ -998,6 +1001,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
               </SectionCard>
             ))}
           </div>
+          <div style={{ display: "grid", gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(340px,1fr))", gap: 12, alignItems: "start" }}>
           <SectionCard
             title="Operating pot vs actual burn"
             sub={`Allocated ${formatAED(balances.businessAllocatedMonth)} · burned ${formatAED(balances.businessBurnMonth)}`}
@@ -1038,6 +1042,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
               );
             })}
           </SectionCard>
+          </div>
           <MoneyReportCard report={report} privateUnlocked={privateUnlocked} />
           <ForecastCard forecast={forecast} />
           <PriceSimulatorCard avgPerSession={avg}
@@ -1096,6 +1101,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
                 </div>
               )}
             </SectionCard>
+            <div style={{ display: "grid", gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(340px,1fr))", gap: 12, alignItems: "start" }}>
             <SectionCard title="Quick add" sub="Two taps, amount first, category second">
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 7, marginTop: 12, textAlign: "center" }}>
                 {[
@@ -1172,6 +1178,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
               </div>
               <Button onClick={() => setTransferBucket("ownerPay")} style={{ width: "100%", marginTop: 14 }}>Record owner pay</Button>
             </SectionCard>
+            </div>
           </>
         )
       ) : (
@@ -1248,7 +1255,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
         aria-label="Log payment or expense"
         onClick={() => openLog(tab === "personal" ? "expense" : "income", tab === "personal" ? "personal" : "business")}
         style={{
-          position: "fixed", right: 18, bottom: "calc(96px + env(safe-area-inset-bottom, 0px))", width: 52, height: 52, borderRadius: "50%",
+          position: "fixed", right: 18, bottom: coachLayout === "phone" ? "calc(96px + env(safe-area-inset-bottom, 0px))" : "calc(24px + env(safe-area-inset-bottom, 0px))", width: 52, height: 52, borderRadius: "50%",
           color: "#FFFFFF", fontSize: 26, lineHeight: 1,
           display: "grid", placeItems: "center", cursor: "pointer", zIndex: 95,
         }}

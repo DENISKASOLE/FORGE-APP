@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BRAND } from "../../theme/tokens.js";
 import { Button } from "../../components/ui/Button.jsx";
-import { useIsMobile } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
 import { isoDate } from "../../lib/dateUtils.js";
 import { sessionForWorkout, sessionStatsV2, detectSessionPBs, sessionEntriesV2 } from "../../lib/trainingLogs.js";
 import { MEASUREMENT_FIELDS } from "../../lib/constants.js";
@@ -122,6 +122,7 @@ const sectionLabel = { fontFamily: BRAND.sans, fontSize: 10, fontWeight: 700, co
 const CM_FIELDS = new Set(["chest", "leftArm", "rightArm", "waist", "sternum", "stomach", "hip"]);
 
 export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }) {
+  const coachLayout = useCoachLayout(); const coachWide = isCoach && coachLayout !== "phone";
   const isMobile = useIsMobile(520);
   const [showProgressReport, setShowProgressReport] = useState(false);
   const [showMeasurements, setShowMeasurements] = useState(false);
@@ -139,7 +140,7 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
   const weightChange = weightPts.length >= 2 ? Math.round((weightPts[weightPts.length - 1].value - weightPts[0].value) * 10) / 10 : null;
   const strength = computePerformanceMetrics(logs).filter((m) => m.best);
 
-  return <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: "100%", overflowX: "clip" }}>
+  return <div style={coachWide ? { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))", gap: 12, maxWidth: "100%", overflowX: "clip", alignItems: "start" } : { display: "flex", flexDirection: "column", gap: 12, maxWidth: "100%", overflowX: "clip" }} data-progress-coach-wide={coachWide ? "true" : undefined}>
     {!hideTitle && !isCoach && <MainTabTitle title="Progress" />}
     {!hideTitle && isCoach && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
       <div>
@@ -256,7 +257,7 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
 
     {showProgressReport && <ProgressReportBuilder client={client} updateClient={updateClient} onClose={() => setShowProgressReport(false)} />}
     {showLiftingHistory && <LiftingHistorySheet client={client} onClose={() => setShowLiftingHistory(false)} />}
-    {showMeasurements && <Sheet title={`Measurements · ${client.name}`} onClose={() => setShowMeasurements(false)}><MeasurementsTab client={client} updateClient={updateClient} isCoach /></Sheet>}
+    {showMeasurements && <Sheet title={`Measurements · ${client.name}`} onClose={() => setShowMeasurements(false)} sidePanel maxWidth={560}><MeasurementsTab client={client} updateClient={updateClient} isCoach /></Sheet>}
   </div>;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../supabaseClient.js";
-import { useIsMobile } from "../../lib/browser.js";
+import { useCoachLayout } from "../../lib/browser.js";
 import { BRAND } from "../../theme/tokens.js";
 import { Sheet } from "../../components/ui/Sheet.jsx";
 import { Button } from "../../components/ui/Button.jsx";
@@ -53,7 +53,8 @@ function HistoryRow({ entry }) {
 }
 
 export function ProgressReportBuilder({ client, updateClient, onClose }) {
-  const isDesktop = !useIsMobile(1180);
+  const coachLayout = useCoachLayout();
+  const isDesktop = coachLayout === "sidebar"; // side-by-side only landscape; portrait panel stacks
   const [period, setPeriod] = useState("4w");
   const [customA, setCustomA] = useState("");
   const [customB, setCustomB] = useState(isoDate());
@@ -177,8 +178,8 @@ export function ProgressReportBuilder({ client, updateClient, onClose }) {
   );
 
   return (
-    <Sheet title={`Progress Report · ${client.name}`} onClose={onClose} maxWidth={isDesktop ? 1200 : 720}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: isDesktop ? "82dvh" : "72dvh" }}>
+    <Sheet title={`Progress Report · ${client.name}`} onClose={onClose} sidePanel maxWidth={isDesktop ? 1100 : coachLayout === "rail" ? 680 : 720}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: coachLayout === "phone" ? "72dvh" : "none" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {REPORT_PERIODS.map((p) => <Chip key={p.key} selected={period === p.key} onClick={() => setPeriod(p.key)}>{p.label}</Chip>)}

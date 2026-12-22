@@ -148,7 +148,7 @@ function LogSheet({ history, entry, latest, isCoach, onClose, onSave }) {
   );
 
   return (
-    <Sheet title={entry ? "Measurements" : "Log measurements"} onClose={onClose} bottomOffset={isCoach ? "0px" : SHEET_ABOVE_DOCK}>
+    <Sheet title={entry ? "Measurements" : "Log measurements"} onClose={onClose} sidePanel={!!isCoach} maxWidth={560} bottomOffset={isCoach ? "0px" : SHEET_ABOVE_DOCK}>
       <div style={{ fontFamily: BRAND.sans }}>
         <label style={{ display: "block" }}>
           <div style={{ fontSize: 12, color: BRAND.muted, marginBottom: 6 }}>Date · cm</div>

@@ -6,7 +6,8 @@ import { Card } from "../../components/ui/Card.jsx";
 import { Field, inputStyle } from "../../components/ui/Field.jsx";
 import { Chip } from "../../components/ui/Chip.jsx";
 import { SectionLabel } from "../../components/ui/SectionLabel.jsx";
-import { modalBackdrop } from "../../components/ui/modal.js";
+import { coachModalBackdrop, coachPanelCard } from "../../components/ui/modal.js";
+import { useCoachLayout } from "../../lib/browser.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { uid } from "../../lib/uid.js";
@@ -37,6 +38,7 @@ function foodToForm(food) {
 // Add/edit sheet. Archive is the default "remove" action; hard delete
 // only offered when nothing in the library actually references this food.
 export function FoodFormModal({ initial, onClose, onSave, onArchiveToggle, onDelete, canHardDelete }) {
+  const coachLayout = useCoachLayout();
   const [form, setForm] = useState(() => (initial ? foodToForm(initial) : emptyFoodForm()));
   const isEditing = !!initial?.id;
   const kcal = Number(form.kcal) || 0;
@@ -65,8 +67,8 @@ export function FoodFormModal({ initial, onClose, onSave, onArchiveToggle, onDel
     });
   }
   return (
-    <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 480, maxHeight: "90dvh", overflow: "auto" }}>
+    <div style={coachModalBackdrop(coachLayout)}>
+      <Card style={coachPanelCard(coachLayout, 560)}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ fontFamily: BRAND.display, fontSize: 20, fontWeight: 500, color: BRAND.text }}>{isEditing ? "Edit food" : "New food"}</div>
           <CloseButton onClick={onClose} />
@@ -133,6 +135,7 @@ export function FoodFormModal({ initial, onClose, onSave, onArchiveToggle, onDel
 // plan is a disclosed, accepted gap; archive (the default action) is
 // unaffected.
 export function FoodsLibraryScreen({ trainerId, onBack }) {
+  const coachLayout = useCoachLayout();
     const [foods, setFoods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -227,7 +230,7 @@ export function FoodsLibraryScreen({ trainerId, onBack }) {
           {search.trim() && <Button variant="dark" onClick={() => setEditing({ name: search.trim() })}>+ Create "{search.trim()}"</Button>}
         </Card>
       ) : (
-        <div style={{ display: "grid", gap: 8 }}>
+        <div style={{ display: "grid", gap: 8, gridTemplateColumns: coachLayout === "phone" ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(320px,1fr))", alignItems: "start" }}>
           {visible.map((f) => (
             <button key={f.id} onClick={() => setEditing(f)} className="glass" style={{ textAlign: "left", cursor: "pointer", padding: 14, opacity: f.archived ? 0.5 : 1, fontFamily: BRAND.sans, border: "none" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
