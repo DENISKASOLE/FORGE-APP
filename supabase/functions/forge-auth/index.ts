@@ -113,3 +113,5 @@ Deno.serve(async (req) => {
     return fail((e as Error)?.message || "Something went wrong", 500);
   }
 });
+
+// Redeploy 2026-12-22: invite signup typed email.
