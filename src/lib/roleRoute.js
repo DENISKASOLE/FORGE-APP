@@ -13,7 +13,7 @@
 // returns null and keeps the 404.
 
 export const CLIENT_TABS = new Set(["home", "profile", "program", "nutrition", "progress", "progress_hub", "notifications", "photos", "schedule", "packages", "sessions", "challenge", "checkins", "learn", "intake", "payments", "invite", "messages", "ai_coach", "train_hub", "me_hub"]);
-export const COACH_TABS = new Set(["home", "clients", "tools", "alerts", "settings", "templates", "exercise_library", "calendar", "analytics", "trials", "challenges", "buddypairs", "content", "packages", "finances", "forms", "broadcast", "automations", "foods", "nutrition_dashboard", "whatsapp", "payments"]);
+export const COACH_TABS = new Set(["today", "review", "business", "resources", "home", "clients", "tools", "alerts", "settings", "templates", "exercise_library", "calendar", "analytics", "trials", "challenges", "buddypairs", "content", "packages", "finances", "forms", "broadcast", "automations", "foods", "nutrition_dashboard", "whatsapp", "payments"]);
 export const COACH_CLIENT_TABS = new Set([...CLIENT_TABS, "notes"]);
 
 // Returns the path to redirect to, or null to leave the URL alone

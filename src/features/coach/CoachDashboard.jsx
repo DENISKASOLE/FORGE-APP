@@ -45,17 +45,11 @@ import { WhatsAppHomeCard, WhatsAppMessagesScreen } from "./WhatsAppMessages.jsx
 import { CoachChallengesScreen } from "../challenges/ChallengeScreens.jsx";
 import { FinancesScreen } from "../finance/FinancesScreen.jsx";
 import { CoachSessionsToday } from "../sessions/SessionsScreens.jsx";
-import { COACH_NAV, TOOLS } from "./coachNav.js";
+import { COACH_NAV, RESOURCE_ITEMS, BUSINESS_ITEMS, REVIEW_ITEMS, coachNavHome } from "./coachNav.js";
 import { inkOn } from "../../lib/colorUtils.js";
 import { usePrivateUnlocked, setPrivateUnlocked, isPrivateUnlocked, makeSecretTap } from "../../lib/privateMode.js";
 import { BackButton, CloseButton } from "../../components/ui/BubbleButton.jsx";
 import { pushHistory, popHistory } from "../../lib/navHistory.js";
-
-async function loadExerciseLibraryData(trainerId) {
-  if (!trainerId) return [];
-  const { data } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "custom_exercise_library").maybeSingle();
-  return Array.isArray(data?.data?.items) ? data.data.items : [];
-}
 
 const typeChipStyle = (active) => ({ fontFamily: BRAND.sans, border: `${BRAND.hairline} solid ${active ? "transparent" : BRAND.line}`, background: active ? BRAND.btnBg : BRAND.card2, color: active ? BRAND.btnInk : BRAND.text, borderRadius: 999, padding: "8px 16px", minHeight: 44, fontWeight: 600, fontSize: 13, cursor: "pointer" });
 const typeLabelStyle = { color: BRAND.dim, fontSize: 11, fontWeight: 500, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 8 };
@@ -360,9 +354,9 @@ export function NotificationsTab({ notifications, selectClient }) {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <HeroCard
-        eyebrow="Alerts"
+        eyebrow="Review"
         value={unhandled.length ? `${unhandled.length} waiting` : "All clear"}
-        support={unhandled.length ? `${urgent ? `${urgent} urgent · ` : ""}Highest priority first. Open a client or mark handled as you go.` : "Nothing needs you right now. New alerts land here first."}
+        support={unhandled.length ? `${urgent ? `${urgent} urgent · ` : ""}Check-ins, messages, missed work and payments. Open a client or mark handled as you go.` : "Nothing needs you right now. New items land here first."}
         stats={[
           { label: "Unhandled", value: String(unhandled.length) },
           { label: "Urgent", value: String(urgent) },
@@ -577,8 +571,34 @@ export function clientRowMeta(client, now = new Date()) {
   } else if (pay.label !== "Not scheduled") right = pay.label;
   return { sub: [type, left].filter(Boolean).join(" · "), right, rightColor };
 }
-export function ClientListRow({ client, onClick, last = false }) {
+// One reason a client needs Denis, highest priority first. Used to sort
+// Clients (needs-you first) and as the row's right-hand reason.
+export function clientAttention(client, notifications = []) {
+  const mine = notifications.filter((n) => n.client?.id === client.id).sort((a, b) => a.severity - b.severity)[0];
+  if (mine) return { rank: mine.severity, reason: mine.type === "payment" ? "Payment due" : mine.type === "message" ? "Message" : mine.type === "birthday" ? "Birthday" : "Needs review", detail: mine.text };
+  const pkg = activePackage(client);
+  const left = pkg ? packageLeft(pkg) : null;
+  if (left !== null && left <= 3) return { rank: 2, reason: left <= 0 ? "Renew now" : "Renew soon", detail: `${left} session${left === 1 ? "" : "s"} left` };
+  const pay = paymentStatus(client);
+  if (pay.color === BRAND.red || pay.color === BRAND.gold) return { rank: pay.color === BRAND.red ? 0 : 2, reason: pay.label, detail: pay.label };
+  return null;
+}
+export function sortClientsNeedsFirst(clients, notifications = [], now = new Date()) {
+  return [...clients].sort((a, b) => {
+    const aa = clientAttention(a, notifications); const bb = clientAttention(b, notifications);
+    if (aa && bb && aa.rank !== bb.rank) return aa.rank - bb.rank;
+    if (aa && !bb) return -1;
+    if (!aa && bb) return 1;
+    const na = upcomingSessions(a, now, 30)[0]; const nb = upcomingSessions(b, now, 30)[0];
+    if (na && nb) return `${na.date}${na.time}`.localeCompare(`${nb.date}${nb.time}`);
+    if (na) return -1;
+    if (nb) return 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+export function ClientListRow({ client, onClick, last = false, attention = null }) {
   const meta = clientRowMeta(client);
+  if (attention) { meta.right = attention.reason; meta.rightColor = attention.rank === 0 ? BRAND.red : BRAND.gold; }
   return (
     <button type="button" onClick={onClick} aria-label={`Open ${client.name}`} style={{
       fontFamily: BRAND.sans, width: "100%", minHeight: 62, display: "flex", alignItems: "center", gap: 12,
@@ -597,28 +617,52 @@ export function ClientListRow({ client, onClick, last = false }) {
   );
 }
 
-export function CoachToolsTab({ onOpen }) {
+function DestinationList({ title, sub, items, onOpen }) {
   const isMobile = useIsMobile(520);
   return <div style={{ display: "grid", gap: 12 }}>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-      <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>Tools</div>
-      <span style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontSize: 11, fontWeight: 800, color: BRAND.text, whiteSpace: "nowrap" }}>{TOOLS.length} tools</span>
+    <div>
+      <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text }}>{title}</div>
+      <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 3 }}>{sub}</div>
     </div>
-    <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: -6 }}>Everything you run your coaching with</div>
-    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
-      {TOOLS.map((t) => <button key={t.key} onClick={() => onOpen(t.key)} style={{ fontFamily: BRAND.sans, textAlign: "left", cursor: "pointer", padding: 15, color: BRAND.text, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", boxSizing: "border-box", minWidth: 0 }}>
-        <div style={{ width: 34, height: 34, borderRadius: 11, background: `color-mix(in srgb, ${t.color} 18%, transparent)`, display: "grid", placeItems: "center", marginBottom: 10 }}><CoachIcon name={t.icon} size={18} color={t.color} /></div>
-        <div style={{ fontFamily: BRAND.display, color: BRAND.text, fontSize: 14, fontWeight: 700, letterSpacing: "-0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</div>
-        <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500, marginTop: 3, lineHeight: 1.45 }}>{t.meta}</div>
-      </button>)}
+    <div style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", overflow: "hidden" }}>
+      {items.map((t, i) => (
+        <button key={t.key} onClick={() => onOpen(t.key)} aria-label={`Open ${t.name}`} style={{ fontFamily: BRAND.sans, width: "100%", minHeight: 62, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: "transparent", border: "none", borderBottom: i === items.length - 1 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, color: BRAND.text, cursor: "pointer", textAlign: "left", boxSizing: "border-box" }}>
+          <span style={{ width: 40, height: 40, borderRadius: 12, background: `color-mix(in srgb, ${t.color} 16%, transparent)`, display: "grid", placeItems: "center", flexShrink: 0 }}><CoachIcon name={t.icon} size={19} color={t.color} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontFamily: BRAND.display, fontSize: 14.5, fontWeight: 700, letterSpacing: "-0.02em" }}>{t.name}</span>
+            <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5, fontWeight: 500, marginTop: 2 }}>{t.meta}</span>
+          </span>
+          <span aria-hidden="true" style={{ color: BRAND.dim, fontSize: 16 }}>›</span>
+        </button>
+      ))}
     </div>
+    {isMobile && <div style={{ color: BRAND.dim, fontSize: 11.5 }}>Settings is the gear at the top.</div>}
   </div>;
 }
+export function CoachResourcesTab({ onOpen }) {
+  return <DestinationList title="Resources" sub="Design programs and nutrition here, save them, assign to clients. You can also design inside each client." items={RESOURCE_ITEMS} onOpen={onOpen} />;
+}
+export function CoachBusinessTab({ clients, notifications, selectClient, onOpen }) {
+  const renewals = sortClientsNeedsFirst(clients, notifications).filter((c) => clientAttention(c, notifications)).slice(0, 8);
+  return <div style={{ display: "grid", gap: 14 }}>
+    <DestinationList title="Business" sub="Money, packages and renewals. Coaching stays in Clients." items={BUSINESS_ITEMS} onOpen={onOpen} />
+    {renewals.length > 0 && (
+      <SectionCard title="Renewals and due" sub="Tap a client to open them">
+        <div style={{ marginTop: 4 }}>
+          {renewals.map((c, i) => <ClientListRow key={c.id} client={c} attention={clientAttention(c, notifications)} onClick={() => selectClient(c)} last={i === renewals.length - 1} />)}
+        </div>
+      </SectionCard>
+    )}
+  </div>;
+}
+// Legacy name kept for any old import; Tools is now Resources.
+export const CoachToolsTab = CoachResourcesTab;
+
 export function CoachBottomNav({ tab, setTab, unread }) {
   const activeIndex = COACH_NAV.findIndex((i) => i.key === tab);
   return (
     <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 90, display: "flex", justifyContent: "center", padding: "28px 14px max(12px, env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--page) 45%, transparent)", pointerEvents: "none" }}>
-      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 440, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box", }}>
+      <div className="glass-dock" style={{ position: "relative", flex: 1, maxWidth: 520, height: 64, borderRadius: 999, display: "flex", padding: 5, pointerEvents: "auto", boxSizing: "border-box", }}>
         {activeIndex >= 0 && <div aria-hidden="true" data-nav-bubble="true" className="glass-dock-pill liquid-dock-bubble" style={{ "--seg-count": COACH_NAV.length, transform: `translateX(${activeIndex * 100}%)` }} />}
         {COACH_NAV.map((item) => {
           const active = tab === item.key;
@@ -626,7 +670,7 @@ export function CoachBottomNav({ tab, setTab, unread }) {
           return (
             <button key={item.key} onClick={() => setTab(item.key)} aria-current={active ? "page" : undefined} style={{ position: "relative", zIndex: 1, fontFamily: BRAND.sans, background: "transparent", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, flex: 1, minWidth: 0, padding: 0 }}>
               {item.icon === "gear" || item.icon === "home" ? <NavIcon name={item.icon} color={color} /> : <CoachIcon name={item.icon} size={21} color={color} />}
-              {item.key === "alerts" && unread > 0 && <div style={{ position: "absolute", top: 2, right: "calc(50% - 20px)", minWidth: 16, height: 16, padding: "0 4px", borderRadius: 999, background: BRAND.yellow, color: "#000", fontSize: 9, fontWeight: 500, display: "grid", placeItems: "center", border: "2px solid var(--shell)" }}>{unread > 9 ? "9+" : unread}</div>}
+              {item.key === "review" && unread > 0 && <div style={{ position: "absolute", top: 2, right: "calc(50% - 20px)", minWidth: 16, height: 16, padding: "0 4px", borderRadius: 999, background: BRAND.yellow, color: "#000", fontSize: 9, fontWeight: 500, display: "grid", placeItems: "center", border: "2px solid var(--shell)" }}>{unread > 9 ? "9+" : unread}</div>}
               <div style={{ fontSize: 10, fontWeight: active ? 700 : 400, color: active ? BRAND.text : BRAND.dim, whiteSpace: "nowrap" }}>{item.label}</div>
             </button>
           );
@@ -674,79 +718,59 @@ export function coachStats(clients) {
   }, 0);
   return { cold, adherence, sessionsToday, lastSessionOf };
 }
-export function CoachHome({ trainer, user, clients, notifications, templatesCount, trialsCount, onTile, onOpenClients, updateClient }) {
-  const isMobile = useIsMobile(520);
+export function CoachHome({ user, clients, notifications, onTile, onOpenClients, selectClient, updateClient }) {
   const isTablet = useCoachLayout() !== "phone";
-  const { cold, adherence } = coachStats(clients);
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
-  const name = (trainer?.name || user.email?.split("@")[0] || "Coach").split(" ")[0];
-  const flagged = cold.length;
-  const [customExerciseCount, setCustomExerciseCount] = useState(0);
+  const { adherence } = coachStats(clients);
   const [agenda, setAgenda] = useState(null);
-  const todaysSessions = agenda ? agenda.sessions.length : null;
   useEffect(() => { let active = true; loadTodaysAgenda(clients, user.id).then((a) => { if (active) setAgenda(a); }); return () => { active = false; }; }, [clients, user.id]);
-  useEffect(() => { loadExerciseLibraryData(user.id).then((items) => setCustomExerciseCount(items.length)); }, [user.id]);
-  const needsYou = notifications.slice(0, 3);
+  const sessions = agenda?.sessions || [];
+  const needsYou = notifications.slice(0, 6);
+  const dateLabel = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const clientFor = (b) => clients.find((c) => c.id === b.clientId);
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 700, letterSpacing: "-0.03em", color: BRAND.text }}>{greeting}, {name}</div>
-        <span style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 999, padding: "6px 10px", fontSize: 11, fontWeight: 800, color: BRAND.text, whiteSpace: "nowrap" }}>
-          {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
-        </span>
+      <div>
+        <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text }}>Today</div>
+        <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 3 }}>{dateLabel} · {agenda ? `${sessions.length} session${sessions.length === 1 ? "" : "s"}` : "Loading sessions"} · {notifications.length} to review</div>
       </div>
-      <HeroCard
-        eyebrow="Active clients"
-        value={String(clients.length)}
-        support={`${todaysSessions ?? "..."} session${todaysSessions === 1 ? "" : "s"} scheduled today${flagged > 0 ? ` · ${flagged} client${flagged === 1 ? "" : "s"} need${flagged === 1 ? "s" : ""} attention` : " · nobody flagged"}.`}
-        stats={[
-          { label: "Sessions today", value: todaysSessions ?? "..." },
-          { label: "Adherence", value: adherence != null ? `${adherence}%` : "—" },
-          { label: "Alerts", value: String(notifications.length) },
-        ]}
-      />
-      <KpiRow columns={isMobile ? 2 : 4} items={[
-        { label: "Active clients", value: String(clients.length), delta: flagged ? `${flagged} flagged` : "All active", deltaTone: flagged ? "warn" : "good", onClick: onOpenClients },
-        { label: "Adherence", value: adherence != null ? `${adherence}%` : "—", delta: adherence != null ? "Program average" : "No program data yet" },
-        { label: "Alerts", value: String(notifications.length), delta: notifications.length ? "Needs review" : "All clear", deltaTone: notifications.length ? "warn" : "good" },
-        { label: "Sessions today", value: todaysSessions ?? "...", delta: "On the calendar", onClick: () => onTile("calendar") },
-      ]} />
-      {needsYou.length > 0 && (
-        <SectionCard title="Needs you" sub="Highest priority first" pill={`${notifications.length} alert${notifications.length === 1 ? "" : "s"}`}>
-          <div style={{ marginTop: 4, display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(300px,1fr))", columnGap: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isTablet ? "1fr 1fr" : "minmax(0,1fr)", gap: 12, alignItems: "start" }}>
+        <SectionCard title="On today" sub="Tap a session to open the client" pill={agenda ? String(sessions.length) : undefined}>
+          {agenda && sessions.length === 0 && <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 8 }}>No sessions today.</div>}
+          {!agenda && <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 8 }}>Loading…</div>}
+          <div style={{ marginTop: 4 }}>
+            {sessions.map((b, i) => { const c = clientFor(b); return (
+              <ListRow key={b.id} icon={initials(b.title || "?")} title={`${b.time || ""}  ${b.title || "Session"}`.trim()} sub={b.hasInjury ? "Watch injury note" : (b.type || "Client session")} value={c ? "Open" : ""} onClick={c ? () => selectClient(c) : undefined} last={i === sessions.length - 1} />
+            ); })}
+          </div>
+          <button onClick={() => onTile("calendar")} style={{ marginTop: 10, background: "none", border: "none", padding: 0, color: BRAND.gold, fontFamily: BRAND.sans, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Open calendar ›</button>
+        </SectionCard>
+        <SectionCard title="Needs you" sub="Highest priority first, tap to open that client" pill={notifications.length ? String(notifications.length) : undefined}>
+          {needsYou.length === 0 && <div style={{ color: BRAND.muted, fontSize: 12.5, marginTop: 8 }}>Nothing needs you right now.</div>}
+          <div style={{ marginTop: 4 }}>
             {needsYou.map((n, i) => (
-              <ListRow
-                key={n.id}
-                icon={initials(n.client.name)}
-                iconBg={n.severity === 0 ? BRAND.redBg : BRAND.yellowBg}
-                iconColor={n.severity === 0 ? BRAND.red : BRAND.yellow}
-                title={n.client.name}
-                sub={n.text}
-                value="Review"
-                onClick={onOpenClients}
-                last={i === needsYou.length - 1}
-              />
+              <ListRow key={n.id} icon={initials(n.client.name)} iconBg={n.severity === 0 ? BRAND.redBg : BRAND.yellowBg} iconColor={n.severity === 0 ? BRAND.red : BRAND.yellow} title={n.client.name} sub={n.text} value="Review" onClick={() => selectClient(n.client)} last={i === needsYou.length - 1} />
             ))}
           </div>
+          {notifications.length > 0 && <button onClick={() => onTile("review")} style={{ marginTop: 10, background: "none", border: "none", padding: 0, color: BRAND.gold, fontFamily: BRAND.sans, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Open Review ›</button>}
         </SectionCard>
-      )}
-      {flagged > 0 ? (
-        <InsightCard>{flagged} client{flagged === 1 ? " has" : "s have"} not logged a session in 7+ days. A short message today usually saves a renewal later.</InsightCard>
-      ) : adherence != null ? (
-        <InsightCard>Program adherence is averaging {adherence}% across your clients, and nobody is flagged cold this week.</InsightCard>
-      ) : null}
+      </div>
+      <SectionCard title="This week" sub="Quiet numbers, detail lives in Business">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 12, marginTop: 8 }}>
+          {[
+            { label: "Clients", value: String(clients.length), onClick: onOpenClients },
+            { label: "Sessions today", value: agenda ? String(sessions.length) : "…", onClick: () => onTile("calendar") },
+            { label: "Adherence", value: adherence != null ? `${adherence}%` : "—" },
+            { label: "To review", value: String(notifications.length), onClick: () => onTile("review") },
+          ].map((x) => (
+            <button key={x.label} onClick={x.onClick} disabled={!x.onClick} style={{ fontFamily: BRAND.sans, textAlign: "left", background: "transparent", border: "none", padding: 0, cursor: x.onClick ? "pointer" : "default", color: BRAND.text }}>
+              <div style={{ color: BRAND.dim, fontSize: 10.5, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>{x.label}</div>
+              <div style={{ fontFamily: BRAND.display, fontSize: 22, fontWeight: 800, marginTop: 3 }}>{x.value}</div>
+            </button>
+          ))}
+        </div>
+      </SectionCard>
       <WhatsAppHomeCard trainerId={user.id} clients={clients} onOpen={() => onTile("whatsapp")} />
       <CoachSessionsToday clients={clients} updateClient={updateClient} />
-      <div style={{ fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: BRAND.text, marginTop: 4 }}>Go to</div>
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fit,minmax(170px,1fr))", gap: isTablet ? 18 : 12 }}>
-        <CoachTile isTablet={isTablet} icon="clients" color={BRAND.orange} name="Clients" meta={`${clients.length} active${flagged ? ` · ${flagged} flagged` : ""}`} count={clients.length} onClick={onOpenClients} />
-        <CoachTile isTablet={isTablet} icon="templates" color={BRAND.blue} name="Templates" meta={`${templatesCount} program${templatesCount === 1 ? "" : "s"} saved`} count={templatesCount} quiet onClick={() => onTile("templates")} />
-        <CoachTile isTablet={isTablet} icon="calendar" color={BRAND.violet} name="Calendar" meta={`${todaysSessions ?? "..."} session${todaysSessions === 1 ? "" : "s"} today`} count={todaysSessions || null} onClick={() => onTile("calendar")} />
-        <CoachTile isTablet={isTablet} icon="analytics" color={BRAND.green} name="Analytics" meta="Client activity trends" onClick={() => onTile("analytics")} />
-        <CoachTile isTablet={isTablet} icon="exlib" color={BRAND.yellow} name="Exercise Library" meta={customExerciseCount ? `${customExerciseCount} custom exercise${customExerciseCount === 1 ? "" : "s"}` : "Add your own with video"} onClick={() => onTile("exercise_library")} />
-        <CoachTile isTablet={isTablet} icon="trials" color={BRAND.red} name="Trials" meta={trialsCount ? `${trialsCount} saved · consultations & assessments` : "Consultations & fitness assessments"} count={trialsCount || null} onClick={() => onTile("trials")} />
-      </div>
     </div>
   );
 }
@@ -990,16 +1014,16 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   const [secretTap] = useState(() => makeSecretTap(() => setPrivateUnlocked(!isPrivateUnlocked())));
   const [showAdd, setShowAdd] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [tabState, setTabState] = useState("home");
+  const [tabState, setTabState] = useState("today");
   const tab = tabProp !== undefined ? tabProp : tabState;
   const setTab = setTabProp || setTabState;
-  const [clientTypeFilter, setClientTypeFilter] = useState("1:1"); // In-Person by default
-  const [sortBy, setSortBy] = useState("recent");
+  const [clientTypeFilter, setClientTypeFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("needs");
   const [screenState, setScreenState] = useState(null); // templates | calendar | analytics | trials
   const TOOL_KEYS = ["templates","calendar","analytics","trials","exercise_library","content","payments","forms","broadcast","automations","challenges","buddypairs","packages","finances","foods","whatsapp","nutrition_dashboard"];
   const screen = screenProp !== undefined ? screenProp : (screenState || (TOOL_KEYS.includes(tab) ? tab : null));
   const setScreen = setScreenProp || setScreenState;
-  const [toolOrigin, setToolOrigin] = useState("tools");
+  const [toolOrigin, setToolOrigin] = useState("resources");
   const [navStack, setNavStack] = useState([]);
   function openTool(k, origin) {
     setToolOrigin(origin);
@@ -1015,12 +1039,14 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   const isPhoneShell = coachLayout === "phone";
   const isTablet = coachLayout === "rail";
   const typeFilter = clientTypeFilter;
-  const filtered = clients.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()) && (c.clientType || "1:1") === typeFilter);
   function adherenceSortValue(c) { const a = overallAdherence(c.program, c.trainingLogs); return a.total > 0 ? a.pct : 101; }
+  const notifications = computeNotifications(clients);
+  const mainTab = tab === "home" ? "today" : tab === "tools" ? "resources" : tab === "alerts" ? "review" : tab;
+  const filtered = clients.filter((c) => c.name.toLowerCase().includes(query.toLowerCase())
+    && (query.trim() || typeFilter === "all" || (typeFilter === "needs" ? !!clientAttention(c, notifications) : (c.clientType || "1:1") === typeFilter)));
   const sorted = sortBy === "name" ? [...filtered].sort((a, b) => a.name.localeCompare(b.name))
     : sortBy === "adherence" ? [...filtered].sort((a, b) => adherenceSortValue(a) - adherenceSortValue(b))
-    : filtered;
-  const notifications = computeNotifications(clients);
+    : sortClientsNeedsFirst(filtered, notifications);
   // Used by the buddy pair slot view, which mounts two ProgramTab instances
   // (one per member) side by side - each needs its own updateClient so a
   // set logged for one member never touches the other's local state.
@@ -1081,7 +1107,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   }
   // Back = previous screen (origin tab), fallback Tools on deep link.
   function goHome() {
-    const { target, stack } = popHistory(navStack, toolOrigin || "tools");
+    const { target, stack } = popHistory(navStack, toolOrigin || "resources");
     setNavStack(stack);
     setScreen(null);
     setTab(target);
@@ -1104,16 +1130,16 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   else if (screen === "foods") body = <FoodsLibraryScreen trainerId={user.id} onBack={goHome} />;
   else if (screen === "whatsapp") body = <WhatsAppMessagesScreen trainerId={user.id} clients={clients} updateClient={updateClientLocal} onBack={goHome} />;
   else if (screen === "nutrition_dashboard") body = <CoachNutritionDashboard clients={clients} selectClient={selectClient} updateClient={updateClientLocal} onBack={goHome} />;
-  else if (tab === "home") body = (
+  else if (mainTab === "today") body = (
     <CoachHome
       updateClient={updateClientLocal}
       trainer={trainer} user={user} clients={clients} notifications={notifications}
       templatesCount={templatesCount} trialsCount={trialsCount}
-      onTile={(k) => openTool(k, "home")} onOpenClients={() => setTab("clients")}
+      onTile={(k) => (k === "review" || k === "calendar" ? setTab(k) : openTool(k, "today"))} onOpenClients={() => setTab("clients")}
       selectClient={selectClient}
     />
   );
-  else if (tab === "clients") body = (
+  else if (mainTab === "clients") body = (
     <div style={{ display: "grid", gap: 14 }}>
       <div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -1125,13 +1151,13 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
             </button>
           )}
         </div>
-        <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 3 }}>{filtered.length} {clientTypeOption(typeFilter).short.toLowerCase()}</div>
+        <div style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 500, marginTop: 3 }}>{filtered.length} shown · sorted by who needs you</div>
       </div>
-      <SegmentedControl options={[{ key: "1:1", label: "In-Person" }, { key: "Online", label: "Online" }, { key: "Self-guided", label: "Self-guided" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />
+      <SegmentedControl options={[{ key: "needs", label: "Needs you" }, { key: "all", label: "All" }, { key: "1:1", label: "In person" }, { key: "Online", label: "Online" }, { key: "Self-guided", label: "Self-guided" }]} value={clientTypeFilter} onChange={setClientTypeFilter} />
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto auto", gap: 10 }}>
         <input className="liquid-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients..." style={inputStyle()} />
         <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={inputStyle({ width: "auto" })}>
-          <option value="recent">Sort: Recent</option>
+          <option value="needs">Sort: Needs you</option>
           <option value="name">Sort: Name</option>
           <option value="adherence">Sort: Adherence</option>
         </select>
@@ -1139,14 +1165,16 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       </div>
       {sorted.length > 0 && (
         <div data-clients-list="true" style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", overflow: "hidden" }}>
-          {sorted.map((c, i) => <ClientListRow key={c.id} client={c} onClick={() => selectClient(c)} last={i === sorted.length - 1} />)}
+          {sorted.map((c, i) => <ClientListRow key={c.id} client={c} attention={clientAttention(c, notifications)} onClick={() => selectClient(c)} last={i === sorted.length - 1} />)}
         </div>
       )}
-      {filtered.length === 0 && <SectionCard title={`No ${clientTypeOption(typeFilter).short.toLowerCase()} clients`} sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
+      {filtered.length === 0 && <SectionCard title="No clients here" sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
     </div>
   );
-  else if (tab === "tools") body = <CoachToolsTab onOpen={(k) => openTool(k, "tools")} />;
-  else if (tab === "alerts") body = <NotificationsTab notifications={notifications} selectClient={selectClient} />;
+  else if (mainTab === "resources") body = <CoachResourcesTab onOpen={(k) => openTool(k, "resources")} />;
+  else if (mainTab === "business") body = <CoachBusinessTab clients={clients} notifications={notifications} selectClient={selectClient} onOpen={(k) => openTool(k, "business")} />;
+  else if (mainTab === "calendar") body = <Calendar clients={clients} refresh={refresh} user={user} />;
+  else if (mainTab === "review") body = <div style={{ display: "grid", gap: 14 }}><NotificationsTab notifications={notifications} selectClient={selectClient} /><DestinationList title="Messages" sub="WhatsApp queue and broadcast" items={REVIEW_ITEMS} onOpen={(k) => openTool(k, "review")} /></div>;
   else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => openTool(k, "settings")} />;
   return (
     <CoachSidebarShell>
@@ -1161,14 +1189,17 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
             <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>Coach {trainer?.name || user.email?.split("@")[0]}</div>
           </div>
         </div>
-        <span style={{ color: syncStatus === "offline" ? BRAND.yellow : syncStatus === "syncing" ? BRAND.blue : BRAND.green, fontSize: 12, fontWeight: 500 }}>
-          {syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced"}
+        <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ color: syncStatus === "offline" ? BRAND.yellow : syncStatus === "syncing" ? BRAND.blue : BRAND.green, fontSize: 12, fontWeight: 500 }}>
+            {syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced"}
+          </span>
+          {isPhoneShell && <button type="button" aria-label="Settings" onClick={() => { setScreen(null); setTab("settings"); }} style={{ width: 40, height: 40, borderRadius: 999, border: `${BRAND.hairline} solid ${BRAND.line}`, background: BRAND.card, color: BRAND.muted, display: "grid", placeItems: "center", cursor: "pointer" }}><NavIcon name="gear" size={19} color="currentColor" /></button>}
         </span>
       </header>
       <main style={{ width: "100%", maxWidth: isPhoneShell ? 480 : isTablet ? "none" : 1280, margin: "0 auto", padding: isPhoneShell ? 12 : isTablet ? 20 : 24, boxSizing: "border-box", overflowX: "clip" }}>
         <div key={screen || tab} className={screen ? "fx-push" : "fx-screen"}>{body}</div>
       </main>
-      {isPhoneShell && <CoachBottomNav tab={screen ? toolOrigin : tab} setTab={(t) => { setScreen(null); setNavStack([]); setTab(t); }} unread={notifications.length} />}
+      {isPhoneShell && <CoachBottomNav tab={screen ? coachNavHome(screen) : mainTab} setTab={(t) => { setScreen(null); setNavStack([]); setTab(t); }} unread={notifications.length} />}
       {showAdd && <AddClientModal onClose={() => setShowAdd(false)} onCreate={createClient} />}
       {showSettings && <CoachSettingsModal user={user} trainer={trainer} onClose={() => setShowSettings(false)} onSaved={(next) => { setTrainer?.(next); setShowSettings(false); refresh(); }} />}
     </div>

@@ -316,8 +316,8 @@ function CoachDashboardRoute(props) {
   const { tab } = useParams();
   const navigate = useNavigate();
   if (tab && !COACH_TABS.has(tab)) return <NotFound home="/coach" label="Back to coach home" />;
-  return <Suspense fallback={<Skeleton />}><CoachDashboard {...props} tab={tab || "home"} setTab={(t) => navigate(t === "home" ? "/coach" : `/coach/${t}`)}
-    selectClient={(c) => navigate(`/coach/clients/${c.id}`, { state: { from: tab === "home" ? "/coach" : `/coach/${tab}` } })} /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><CoachDashboard {...props} tab={tab || "today"} setTab={(t) => navigate(t === "today" || t === "home" ? "/coach" : `/coach/${t}`)}
+    selectClient={(c) => navigate(`/coach/clients/${c.id}`, { state: { from: !tab || tab === "home" || tab === "today" ? "/coach" : `/coach/${tab}` } })} /></Suspense>;
 }
 function CoachClientRoute({ clients, clientsLoaded, updateClient, refresh }) {
   const { clientId, tab } = useParams();
