@@ -543,3 +543,13 @@ html[data-coach="true"]:not([data-theme="light"]) {
   --hero-shadow: none;
   --icon-tile-bg: #2C2C2E; --pill-bg: #2C2C2E;
 }
+
+/* Coach menu hidden (Denis 2026-12-22): Hide means full screen. The
+   shell column is 0px and the content max-width cap is lifted so the
+   page genuinely uses the whole width. Coach shell only; the client
+   app never renders it. */
+[data-coach-menu="hidden"] main { max-width: none !important; }
+/* Reveal handle settles quiet after a few seconds so it does not shout
+   over the full-screen page; tapping it brings the menu back. */
+.coach-menu-handle { animation: coach-handle-dim .4s ease 3.5s forwards; }
+@keyframes coach-handle-dim { to { opacity: .45; } }
