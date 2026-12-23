@@ -1,50 +1,44 @@
 import { supabase } from "../../supabaseClient.js";
-import { isoDate, startOfWeek, weekKey, weekDays, isCheckInDue } from "../../lib/dateUtils.js";
+import { isoDate, startOfWeek, weekDays, isCheckInDue } from "../../lib/dateUtils.js";
 import { paymentStatus } from "../../lib/clientData.js";
+import { mergedBookings, activeBookings, minutesOf } from "./calendarModel.js";
 
 export function autoBookingsFor(clients, weekStart) {
   const days = weekDays(weekStart);
-  const currentWeekKey = weekKey(weekStart);
-  return clients.flatMap((c) => (c.schedule || []).map((s) => {
-    const foundDay = days.find((d) => d.name === s.day);
-    return { id: `auto_${currentWeekKey}_${c.id}_${s.day}_${s.time}`, weekKey: currentWeekKey, date: foundDay?.date || "", day: s.day, time: s.time, title: c.name, type: "Client Session", color: c.color, auto: true, clientId: c.id };
-  }));
+  return mergedBookings({ clients, bookings: [], from: days[0].date, to: days[6].date })
+    .map(({ client: _client, ...b }) => b);
 }
+
+async function savedBookings(trainerId) {
+  if (!trainerId) return [];
+  const { data } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "calendar").maybeSingle();
+  return data?.data?.bookings || [];
+}
+
+// One truth: Today counts/agenda use the same merged calendar bookings
+// (recurring schedule + manual bookings + ledger status), so a rescheduled
+// or cancelled session never appears twice or in its old slot.
 export async function countTodaysCalendarSessions(clients, trainerId) {
   const todayISO = isoDate(new Date());
-  const weekStart = startOfWeek(new Date());
-  const currentWeekKey = weekKey(weekStart);
-  const auto = autoBookingsFor(clients, weekStart);
-  let saved = [];
-  if (trainerId) {
-    const { data } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "calendar").maybeSingle();
-    saved = data?.data?.bookings || [];
-  }
-  const all = [...auto, ...saved.filter((b) => b.weekKey === currentWeekKey || b.date === todayISO)];
-  return all.filter((b) => b.date === todayISO).length;
+  const saved = await savedBookings(trainerId);
+  return activeBookings(mergedBookings({ clients, bookings: saved, from: todayISO, to: todayISO })).length;
 }
+
 export async function loadTodaysAgenda(clients, trainerId) {
   const todayISO = isoDate(new Date());
-  const weekStart = startOfWeek(new Date());
-  const currentWeekKey = weekKey(weekStart);
-  const auto = autoBookingsFor(clients, weekStart);
-  let saved = [];
-  if (trainerId) {
-    const { data } = await supabase.from("trainer_data").select("data").eq("trainer_id", trainerId).eq("section", "calendar").maybeSingle();
-    saved = data?.data?.bookings || [];
-  }
-  const all = [...auto, ...saved.filter((b) => b.weekKey === currentWeekKey || b.date === todayISO)];
-  const sessions = all.filter((b) => b.date === todayISO)
+  const saved = await savedBookings(trainerId);
+  const sessions = activeBookings(mergedBookings({ clients, bookings: saved, from: todayISO, to: todayISO }))
     .map((b) => {
-      const client = clients.find((c) => c.id === b.clientId);
+      const client = b.client;
       const hasInjury = !!(client?.profile?.injuries || "").trim() && !/^none\b|^no\b|^n\/a$/i.test((client?.profile?.injuries || "").trim());
-      return { ...b, hasInjury, injuryNote: hasInjury ? client.profile.injuries : "" };
+      const { client: _client, ...rest } = b;
+      return { ...rest, hasInjury, injuryNote: hasInjury ? client.profile.injuries : "" };
     })
-    .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+    .sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
 
   const checkInsDue = clients.filter((c) => isCheckInDue(c.checkIns || []));
-
   const paymentsDue = clients.filter((c) => c.clientType === "Online" && ["overdue", "due"].some((k) => (paymentStatus(c).label || "").toLowerCase().includes(k)));
-
   return { sessions, checkInsDue, paymentsDue };
 }
+
+export { startOfWeek };

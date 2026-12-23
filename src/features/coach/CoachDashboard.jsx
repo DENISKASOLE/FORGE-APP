@@ -1114,7 +1114,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   }
   let body;
   if (screen === "templates") body = <CoachTemplates user={user} clients={clients} refresh={refresh} onBack={goHome} />;
-  else if (screen === "calendar") body = <><BackButton onClick={goHome} style={{ marginBottom: 12 }} /><Calendar clients={clients} refresh={refresh} user={user} /></>;
+  else if (screen === "calendar") body = <><BackButton onClick={goHome} style={{ marginBottom: 12 }} /><Calendar clients={clients} user={user} updateClient={updateClientLocal} /></>;
   else if (screen === "analytics") body = <CoachAnalytics clients={clients} selectClient={selectClient} onBack={goHome} />;
   else if (screen === "trials") body = <><BackButton onClick={goHome} style={{ marginBottom: 12 }} /><Trials user={user} onConvert={convertTrialToClient} /></>;
   else if (screen === "exercise_library") body = <ExerciseLibraryScreen trainerId={user.id} onBack={goHome} />;
@@ -1173,7 +1173,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   );
   else if (mainTab === "resources") body = <CoachResourcesTab onOpen={(k) => openTool(k, "resources")} />;
   else if (mainTab === "business") body = <CoachBusinessTab clients={clients} notifications={notifications} selectClient={selectClient} onOpen={(k) => openTool(k, "business")} />;
-  else if (mainTab === "calendar") body = <Calendar clients={clients} refresh={refresh} user={user} />;
+  else if (mainTab === "calendar") body = <Calendar clients={clients} user={user} updateClient={updateClientLocal} />;
   else if (mainTab === "review") body = <div style={{ display: "grid", gap: 14 }}><NotificationsTab notifications={notifications} selectClient={selectClient} /><DestinationList title="Messages" sub="WhatsApp queue and broadcast" items={REVIEW_ITEMS} onOpen={(k) => openTool(k, "review")} /></div>;
   else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => openTool(k, "settings")} />;
   return (
