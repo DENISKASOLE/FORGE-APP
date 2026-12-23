@@ -30,6 +30,10 @@ export const PLATE_LIBRARY = [
   plate("plate-dinner-salmon-quinoa", "Salmon and quinoa", ["salmon", "quinoa"]),
   plate("plate-dinner-cod-basmati", "Cod and basmati", ["cod", "basmati"]),
   plate("plate-dinner-chicken-lentils", "Chicken and lentils", ["chicken", "lentils"]),
+  plate("plate-breakfast-idli-sambar", "Idli and sambar", ["idli", "sambar"]),
+  plate("plate-breakfast-puttu-cherupayar", "Puttu and cherupayar", ["puttu", "cherupayar"]),
+  plate("plate-breakfast-appam-egg-roast", "Appam and egg roast", ["appam", "egg roast"]),
+  plate("plate-breakfast-dosa-egg-bhurji", "Dosa and egg bhurji", ["dosa", "egg bhurji"]),
   plate("plate-cheat-burger", "Cheat meal", ["cheat", "burger", "pizza", "free meal"]),
 ];
 
@@ -40,6 +44,12 @@ const byId = Object.fromEntries(PLATE_LIBRARY.map((p) => [p.id, p]));
 // mentions basmati, so the distinguishing food must win.
 const RULES = [
   [/\bcheat\b|burger|pizza|\bfree meal\b/, "plate-cheat-burger"],
+  [/idli|sambar/, "plate-breakfast-idli-sambar"],
+  [/puttu|cherupayar|kadala/, "plate-breakfast-puttu-cherupayar"],
+  [/appam|idiyappam/, "plate-breakfast-appam-egg-roast"],
+  [/dosa/, "plate-breakfast-dosa-egg-bhurji"],
+  [/chemmeen/, "plate-dinner-prawns-edamame"],
+  [/seer fish|pomfret|fish curry/, "plate-dinner-cod-basmati"],
   [/soya|upma/, "plate-breakfast-soya-upma"],
   [/paneer/, "plate-breakfast-paneer-bhurji"],
   [/yogh?urt/, "plate-swap-yogurt-bowl"],
