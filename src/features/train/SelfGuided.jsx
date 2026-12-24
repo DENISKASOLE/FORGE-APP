@@ -88,7 +88,7 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
   const selfGuided = access.mode === "self-guided";
   const savedAnswers = client?.profile?.selfGuided?.answers || {};
   const [screen, setScreen] = useState(() => (selfGuided && !program && !savedAnswers.days ? "questions" : "home"));
-  const [answers, setAnswers] = useState({ days: 4, gender: "", ageBand: "", goal: "Build muscle", level: "Intermediate", equipment: "Full gym", sessionLength: "60 min", injuries: ["None"], ...savedAnswers });
+  const [answers, setAnswers] = useState({ days: 4, gender: "", ageBand: "", goals: ["Build muscle"], goal: "Build muscle", level: "Intermediate", equipment: "Full gym", sessionLength: "60 min", injuries: ["None"], ...savedAnswers });
   const [template, setTemplate] = useState(null);
   const [filter, setFilter] = useState("All");
   const [draft, setDraft] = useState(null); // workout being built/edited
@@ -108,6 +108,11 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
   if (!access.canCreateWorkouts) return null;
 
   const setAnswer = (patch) => setAnswers((a) => ({ ...a, ...patch }));
+  const toggleGoal = (g) => setAnswers((a) => {
+    const current = a.goals?.length ? a.goals : (a.goal ? [a.goal] : []);
+    const goals = current.includes(g) ? current.filter((x) => x !== g) : [...current, g];
+    return { ...a, goals, goal: goals.join(", ") };
+  });
   const toggleInjury = (v) => setAnswers((a) => {
     if (v === "None") return { ...a, injuries: ["None"] };
     const next = (a.injuries || []).filter((x) => x !== "None" && x !== v);
@@ -116,6 +121,7 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
   });
 
   function findProgram() {
+    if (!(answers.goals?.length || answers.goal)) { setError("Choose at least one goal."); return; }
     if (!answers.gender || !answers.ageBand) { setError("Tell us who you are first, so the program is designed for you."); return; }
     setError("");
     const t = recommendTemplate(answers);
@@ -255,8 +261,8 @@ export function SelfGuidedPanel({ client, program, weekNum = 1, onSaveProgram, o
         <QuestionGroup label="My age">
           {AGE_BANDS.map((a) => <Chip key={a} selected={answers.ageBand === a} onClick={() => setAnswer({ ageBand: a })}>{a}</Chip>)}
         </QuestionGroup>
-        <QuestionGroup label="Your goal">
-          {GOALS.map((g) => <Chip key={g} selected={answers.goal === g} onClick={() => setAnswer({ goal: g })}>{g}</Chip>)}
+        <QuestionGroup label="Your goals, choose as many as you want">
+          {GOALS.map((g) => <Chip key={g} selected={(answers.goals?.length ? answers.goals : [answers.goal]).includes(g)} onClick={() => toggleGoal(g)}>{g}</Chip>)}
         </QuestionGroup>
         <QuestionGroup label="Your level">
           {LEVELS.map((l) => <Chip key={l} selected={answers.level === l} onClick={() => setAnswer({ level: l })}>{l}</Chip>)}
