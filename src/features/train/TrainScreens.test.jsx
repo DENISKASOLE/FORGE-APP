@@ -483,6 +483,8 @@ describe("train redesign smoke", () => {
     // Manual switching still exists: small rows and superset tabs.
     expect(screens).toContain("onTap={() => selectStep(i)}");
     expect(superset).toContain("onClick={() => selectTab(i)}");
+    // Tapping superset video itself plays it, not only switches tab.
+    expect(superset).toContain("onPlayVideo(enThumb.videoId, enName)");
   });
   it("video thumbnails carry the red YouTube play badge; illustrations do not", () => {
     const thumb = { videoId: "abc", thumb: "https://img.youtube.com/vi/abc/mqdefault.jpg", thumbs: ["https://img.youtube.com/vi/abc/mqdefault.jpg"] };

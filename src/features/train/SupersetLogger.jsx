@@ -19,7 +19,7 @@ import { TRAIN } from "./trainTheme.js";
 // exercise (see groupSessionSteps in lib/trainingLogs.js) - this component
 // only changes which entry is currently visible, and that choice is local,
 // unsaved screen state.
-export function SupersetLogger({ isCoach = false, group, exById, logsBefore, taxonomyMap = {}, customExercises = [], rpePickerFor, setRpePickerFor, patchSet, patchEntry, addSet, toggleDone, renderMenu = null, onHistory = null }) {
+export function SupersetLogger({ isCoach = false, group, exById, logsBefore, taxonomyMap = {}, customExercises = [], rpePickerFor, setRpePickerFor, patchSet, patchEntry, addSet, toggleDone, renderMenu = null, onHistory = null, onPlayVideo = null }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [subFor, setSubFor] = useState(null);
   const active = Math.min(activeIdx, group.length - 1);
@@ -53,17 +53,20 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
           const doneCount = en.sets.filter((x) => x.done).length;
           const allDone = entryDone(en);
           return (
-            <button key={en.id} onClick={() => selectTab(i)} aria-pressed={enActive} aria-label={`${enName}, ${doneCount} of ${en.sets.length} sets done`}
+            <div key={en.id} aria-pressed={enActive}
               style={{
-                display: "flex", flexDirection: "column", minWidth: 0, height: "100%", textAlign: "left", cursor: "pointer",
+                display: "flex", flexDirection: "column", minWidth: 0, height: "100%", textAlign: "left",
                 background: enActive ? "color-mix(in srgb, var(--accent) 8%, var(--card))" : TRAIN.chip,
                 border: `1.5px solid ${enActive ? TRAIN.deep : TRAIN.hairline}`,
                 borderRadius: 20, padding: 0, overflow: "hidden", fontFamily: BRAND.sans, boxSizing: "border-box",
               }}>
-              {/* Thumbnail fills the card width (Denis, 2026-12-15:
-                  "make them fit the screen"), 16:9, no letterbox bars. */}
-              <ExerciseVisual name={enName} thumb={enThumb} fill fillAspect="21 / 9" radius="18px 18px 0 0" priority={enActive} />
-              <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", padding: "9px 11px 10px" }}>
+              {/* Thumbnail fills the card width. Tapping the video plays
+                  it (Denis, 2026-12-24); tapping name/dots below only
+                  switches the superset exercise being logged. */}
+              <ExerciseVisual name={enName} thumb={enThumb} fill fillAspect="21 / 9" radius="18px 18px 0 0" priority={enActive}
+                onTap={enThumb?.videoId && onPlayVideo ? () => { selectTab(i); onPlayVideo(enThumb.videoId, enName); } : () => selectTab(i)} />
+              <button type="button" onClick={() => selectTab(i)} aria-pressed={enActive} aria-label={`${enName}, ${doneCount} of ${en.sets.length} sets done`}
+                style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", padding: "9px 11px 10px", background: "transparent", border: "none", textAlign: "left", cursor: "pointer", fontFamily: BRAND.sans }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                   {enActive && !allDone && <NextPill />}
                   {allDone && <span style={{ color: TRAIN.deep, fontWeight: 800, fontSize: 14 }}></span>}
@@ -75,8 +78,8 @@ export function SupersetLogger({ isCoach = false, group, exById, logsBefore, tax
                   ))}
                   <span style={{ color: TRAIN.faint, fontSize: 11.5, fontWeight: 600, marginLeft: 3 }}>{doneCount}/{en.sets.length}</span>
                 </span>
-              </span>
-            </button>
+              </button>
+            </div>
           );
         })}
       </div>
