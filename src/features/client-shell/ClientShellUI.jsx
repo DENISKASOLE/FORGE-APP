@@ -247,7 +247,7 @@ const ABOUT_FORGE_DESCRIPTION = "Forge is a private coaching app built for Coach
 
 function ForgeTile({ size = 42 }) {
   return (
-    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: Math.round(size * 0.34), background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", fontFamily: BRAND.display, fontWeight: 800, fontSize: Math.round(size * 0.46), flexShrink: 0 }}>F</span>
+    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: Math.round(size * 0.34), background: "var(--btn-bg)", color: "#fff", display: "grid", placeItems: "center", fontFamily: BRAND.display, fontWeight: 800, fontSize: Math.round(size * 0.46), flexShrink: 0 }}>F</span>
   );
 }
 

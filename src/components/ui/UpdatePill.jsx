@@ -89,7 +89,7 @@ export function UpdatePill({ onRefresh } = {}) {
           pointerEvents: "auto",
         }}
       >
-        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--accent)", flexShrink: 0, marginRight: 4 }} />
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--btn-bg)", flexShrink: 0, marginRight: 4 }} />
         Update ready
         <button
           type="button"

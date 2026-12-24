@@ -72,7 +72,7 @@ export function NotificationList({ items, seen, onOpen }) {
               <span style={{ display: "block", fontSize: 14.5, fontWeight: 700, color: n.urgent ? "var(--red)" : "var(--ink)" }}>{n.title}</span>
               <span style={{ display: "block", fontSize: 13, color: "var(--ink-2)", lineHeight: 1.45, marginTop: 2 }}>{n.body}</span>
             </span>
-            {unread && <span aria-label="Unread" style={{ width: 9, height: 9, borderRadius: "50%", background: "var(--accent)", flexShrink: 0, marginTop: 6 }} />}
+            {unread && <span aria-label="Unread" style={{ width: 9, height: 9, borderRadius: "50%", background: "var(--btn-bg)", flexShrink: 0, marginTop: 6 }} />}
             <span style={{ color: "var(--ink-3)", fontSize: 18, alignSelf: "center", flexShrink: 0 }}>›</span>
           </button>
         );

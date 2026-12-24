@@ -1143,7 +1143,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
                   <i key={d.date} title={`${d.date} · ${formatAED(d.spend)}`}
                     style={{
                       aspectRatio: "1", borderRadius: 6, display: "block",
-                      background: d.level === 0 ? "var(--accent)" : d.level === 1 ? "var(--green-bg)" : d.level === 2 ? "var(--yellow-bg)" : "var(--red-bg)",
+                      background: d.level === 0 ? "var(--btn-bg)" : d.level === 1 ? "var(--green-bg)" : d.level === 2 ? "var(--yellow-bg)" : "var(--red-bg)",
                       opacity: d.level === 0 ? 0.9 : 1,
                     }} />
                 ))}

@@ -24,7 +24,7 @@
   --red:#C2412D; --red-bg:rgba(194,65,45,.12);
   --orange:#B8452B; --orange-bg:rgba(217,100,74,.14);
   --accent:#0E5E5A; --accent-deep:#0A4744; --gold:#F6C76B;
-  --btn-bg:var(--accent); --btn-ink:#FFFFFF;
+  --btn-bg:linear-gradient(90deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3); --btn-ink:#FFFFFF;
   /* Calendar today pill (Denis fancy, 2026-12-16): pale mint fill,
      thick teal bottom edge. */
   --today-bg:#E7EFEC;
@@ -36,7 +36,7 @@
      melt underneath, opaque enough that teal/ink text stays readable. */
   --liquid-bg:rgba(255,255,255,.58); --liquid-bg-strong:rgba(255,255,255,.74);
   --liquid-border:rgba(255,255,255,.72); --liquid-edge:rgba(255,255,255,.95);
-  --liquid-shadow:rgba(21,48,46,.20); --liquid-teal:rgba(14,94,90,.90);
+  --liquid-shadow:rgba(21,48,46,.20); --liquid-teal:linear-gradient(90deg,rgba(4,51,47,.94),rgba(11,94,87,.93) 45%,rgba(20,154,140,.92) 75%,rgba(67,217,195,.90));
   --liquid-pill:rgba(227,239,236,.82);
   --cinematic-gradient:
     radial-gradient(90% 45% at 15% -5%, #EAF3F0 0, transparent 60%),
@@ -49,7 +49,7 @@
   /* Design system v2 (Dec 2026, Denis-approved mockup language): deep-teal
      hero, radius family hero 22 / card 19 / control 15, sand segmented
      track, warm insight card. See src/components/ui/DesignSystem.jsx. */
-  --hero-teal: linear-gradient(150deg,#0E5E5A,#0A4744);
+  --hero-teal:linear-gradient(90deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3);
   --hero-support:#CFE3DF;
   --radius-hero:22px; --radius-card-v2:19px; --radius-control-v2:15px;
   --radius-sm:10px; --radius-md:14px; --radius-lg:19px; --radius-xl:24px; --radius-pill:999px;
@@ -78,12 +78,12 @@
   --red:#E26B57; --red-bg:rgba(226,107,87,.16);
   --orange:#E0805F; --orange-bg:rgba(224,128,95,.16);
   --accent:#1F756D; --accent-deep:#175C55; --gold:#F0C36A;
-  --btn-bg:var(--accent); --btn-ink:#FFFFFF;
+  --btn-bg:linear-gradient(90deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3); --btn-ink:#FFFFFF;
   --today-bg:#1E2B29;
   --glass-hi:rgba(255,255,255,.06); --glass-hi-2:rgba(255,255,255,.015); --glass-shadow:rgba(0,0,0,.5);
   --liquid-bg:rgba(44,44,46,.55); --liquid-bg-strong:rgba(44,44,46,.72);
   --liquid-border:rgba(255,255,255,.15); --liquid-edge:rgba(255,255,255,.24);
-  --liquid-shadow:rgba(0,0,0,.55); --liquid-teal:rgba(31,117,109,.92);
+  --liquid-shadow:rgba(0,0,0,.55); --liquid-teal:linear-gradient(90deg,rgba(4,51,47,.94),rgba(11,94,87,.93) 45%,rgba(20,154,140,.92) 75%,rgba(67,217,195,.90));
   --liquid-pill:rgba(42,146,136,.26);
   --hero-gradient: linear-gradient(135deg,#1F1F21 0%,#18181A 100%);
   --hero-gradient-warm: linear-gradient(135deg,#1F1F21 0%,#24211A 100%);
@@ -91,7 +91,7 @@
   --cinematic-gradient: #0A0A0A;
   /* Design system v2, dark: hero stays deep teal (slightly deeper),
      segmented track and insight card go dark-warm. */
-  --hero-teal: linear-gradient(150deg,#0B4A47,#073331);
+  --hero-teal:linear-gradient(90deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3);
   --hero-support:#B9D6D1;
   --radius-hero:22px; --radius-card-v2:19px; --radius-control-v2:15px;
   --seg-track:#262628;
@@ -567,7 +567,7 @@ html[data-coach="true"] .app-shell::before,
 html[data-coach="true"] .app-shell::after { width: 100vw; }
 /* Selected pills in the coach end carry the same small-button
    gradient instead of a flat accent fill. */
-html[data-coach="true"] .glass-pill-active { background: var(--btn-bg); }
+.glass-pill-active { background: var(--btn-bg); }
 
 /* Coach menu hidden (Denis 2026-12-22): Hide means full screen. The
    shell column is 0px and the content max-width cap is lifted so the
