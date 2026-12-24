@@ -34,6 +34,9 @@ export const PLATE_LIBRARY = [
   plate("plate-breakfast-puttu-cherupayar", "Puttu and cherupayar", ["puttu", "cherupayar"]),
   plate("plate-breakfast-appam-egg-roast", "Appam and egg roast", ["appam", "egg roast"]),
   plate("plate-breakfast-dosa-egg-bhurji", "Dosa and egg bhurji", ["dosa", "egg bhurji"]),
+  plate("plate-breakfast-eggs-only", "Eggs only", ["eggs", "egg whites"]),
+  plate("plate-lunch-chicken-potato-broccoli", "Chicken potato broccoli", ["chicken", "potato", "broccoli"]),
+  plate("plate-dinner-yogurt-veggies", "Greek yogurt and veggies", ["greek yogurt", "veggies"]),
   plate("plate-cheat-burger", "Cheat meal", ["cheat", "burger", "pizza", "free meal"]),
 ];
 
@@ -52,6 +55,7 @@ const RULES = [
   [/seer fish|pomfret|fish curry/, "plate-dinner-cod-basmati"],
   [/soya|upma/, "plate-breakfast-soya-upma"],
   [/paneer/, "plate-breakfast-paneer-bhurji"],
+  [/greek yogh?urt.*(veg|salad)|(veg|salad).*greek yogh?urt/, "plate-dinner-yogurt-veggies"],
   [/yogh?urt/, "plate-swap-yogurt-bowl"],
   [/cottage/, "plate-breakfast-cottage-cheese-eggs"],
   [/prawn|shrimp/, "plate-dinner-prawns-edamame"],
@@ -65,6 +69,8 @@ const RULES = [
   [/turkey.*quinoa|quinoa.*turkey/, "plate-lunch-turkey-quinoa"],
   [/turkey.*(basmati|rice)|(basmati|rice).*turkey/, "plate-lunch-turkey-basmati"],
   [/chicken.*(basmati|rice)|(basmati|rice).*chicken/, "plate-lunch-chicken-basmati"],
+  [/chicken.*potato|potato.*chicken/, "plate-lunch-chicken-potato-broccoli"],
+  [/egg whites|whole eggs/, "plate-breakfast-eggs-only"],
   [/egg/, "plate-breakfast-eggs-oats"],
 ];
 
