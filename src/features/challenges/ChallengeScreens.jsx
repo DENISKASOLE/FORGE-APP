@@ -60,7 +60,7 @@ export function ChallengeHomeCard({ client, onOpen }) {
 }
 
 const CELL = {
- hit: { background: "var(--accent)", color: "var(--btn-ink)" },
+ hit: { background: "var(--btn-bg)", color: "var(--btn-ink)" },
  part: { background: "color-mix(in srgb, var(--accent) 28%, transparent)", color: "var(--ink)" },
  miss: { background: "color-mix(in srgb, var(--red) 85%, transparent)", color: "#fff" },
  today: { background: "var(--card)", color: "var(--ink)", outline: "2.5px solid var(--ink)", outlineOffset: 1 },
@@ -84,7 +84,7 @@ function SetsCard({ ch, iso, n, todayISO, editable, onChange }) {
     <div style={{ fontWeight: 700, fontSize: 16 }}>{iso === todayISO ? "Today" : `Day ${n} · ${prettyDate(iso)}`}</div>
     <div style={{ color: BRAND.muted, fontSize: 13 }}>{fmtAmount(total, ch.unit)}{target ? ` / ${fmtAmount(target, ch.unit)}` : ""}</div>
    </div>
-   {target > 0 && <div style={{ height: 10, borderRadius: 9, background: BRAND.card2, overflow: "hidden", marginTop: 10 }}><div style={{ width: `${Math.min(100, (total / target) * 100)}%`, height: "100%", background: "var(--accent)", borderRadius: 9 }} /></div>}
+   {target > 0 && <div style={{ height: 10, borderRadius: 9, background: BRAND.card2, overflow: "hidden", marginTop: 10 }}><div style={{ width: `${Math.min(100, (total / target) * 100)}%`, height: "100%", background: "var(--btn-bg)", borderRadius: 9 }} /></div>}
    <div style={{ marginTop: 6 }}>
     {sets.length === 0 && <div style={{ color: BRAND.muted, fontSize: 14, padding: "10px 0" }}>{editable ? "No sets yet - add your first one." : "Nothing logged."}</div>}
     {sets.map((v, i) => (

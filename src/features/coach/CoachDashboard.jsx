@@ -930,7 +930,7 @@ export function CoachAnalytics({ clients, selectClient, onBack }) {
               return (
                 <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: 4 }}>
                   <div style={{ fontFamily: BRAND.display, color: isLast ? BRAND.text : BRAND.dim, fontSize: 11, fontWeight: 700 }}>{w.count}</div>
-                  <div style={{ width: "100%", height: `${Math.max(3, (w.count / maxWeek) * 70)}%`, background: isLast ? "var(--accent)" : "var(--chip)", borderRadius: "6px 6px 0 0" }} />
+                  <div style={{ width: "100%", height: `${Math.max(3, (w.count / maxWeek) * 70)}%`, background: isLast ? "var(--btn-bg)" : "var(--chip)", borderRadius: "6px 6px 0 0" }} />
                   <div style={{ color: BRAND.dim, fontSize: 9, fontWeight: 400 }}>{isLast ? "Now" : `-${weeks.length - 1 - i}`}</div>
                 </div>
               );

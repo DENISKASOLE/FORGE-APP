@@ -17,7 +17,7 @@ import {
 const card = { ...screenCard, padding: 16 };
 const btn = (kind) => ({
   padding: "9px 14px", borderRadius: 999, border: "none", cursor: "pointer", fontFamily: BRAND.sans, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap",
-  ...(kind === "use" ? { background: "var(--accent)", color: "var(--btn-ink)" } : kind === "danger" ? { background: "color-mix(in srgb, var(--red) 14%, transparent)", color: "var(--red)" } : { background: BRAND.card2, color: BRAND.text }),
+  ...(kind === "use" ? { background: "var(--btn-bg)", color: "var(--btn-ink)" } : kind === "danger" ? { background: "color-mix(in srgb, var(--red) 14%, transparent)", color: "var(--red)" } : { background: BRAND.card2, color: BRAND.text }),
 });
 const fmtDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const fmtWhen = (d) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
@@ -131,7 +131,7 @@ export function CoachSessionsToday({ clients, updateClient }) {
 
 /* --------------- calendar --------------- */
 const MARK = {
-  used: { background: "var(--accent)", color: "var(--btn-ink)" },
+  used: { background: "var(--btn-bg)", color: "var(--btn-ink)" },
   late: { background: "var(--red)", color: "#fff" },
   cancelled: { background: BRAND.card2, color: BRAND.dim, textDecoration: "line-through" },
   upcoming: { outline: "2px dashed var(--accent)", outlineOffset: -2, color: "var(--accent)" },

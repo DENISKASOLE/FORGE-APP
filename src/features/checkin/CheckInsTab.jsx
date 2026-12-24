@@ -27,7 +27,7 @@ const C = {
   card: { background: "var(--card)", border: "1px solid var(--line-strong)", borderRadius: 20, padding: 16 },
   lab: { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 6 },
   q: { fontSize: 15, fontWeight: 600, margin: "16px 0 8px", color: "var(--ink)" },
-  btn: { height: 52, borderRadius: 999, background: "var(--accent)", color: "var(--btn-ink)", border: "none", width: "100%", fontWeight: 600, fontSize: 16, cursor: "pointer", fontFamily: "inherit" },
+  btn: { height: 52, borderRadius: 999, background: "var(--btn-bg)", color: "var(--btn-ink)", border: "none", width: "100%", fontWeight: 600, fontSize: 16, cursor: "pointer", fontFamily: "inherit" },
   ta: { width: "100%", boxSizing: "border-box", minHeight: 70, borderRadius: 16, border: "1.5px solid var(--line-strong)", background: "var(--card)", padding: "12px 14px", fontSize: 15, color: "var(--ink)", fontFamily: "inherit", resize: "vertical", outline: "none" },
 };
 const tile = (on) => ({
@@ -221,7 +221,7 @@ function CheckinFlow({ client, coachName, existing, onClose, onSent }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(10, 1fr)", gap: 4 }}>
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
           const on = form.overall === n;
-          return <button key={n} type="button" onClick={() => set({ overall: n })} style={{ padding: "10px 0", borderRadius: 10, fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", background: on ? "var(--accent)" : "var(--card)", color: on ? "#fff" : "var(--ink)", border: `1px solid ${on ? "var(--accent)" : "var(--line-strong)"}` }}>{n}</button>;
+          return <button key={n} type="button" onClick={() => set({ overall: n })} style={{ padding: "10px 0", borderRadius: 10, fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", background: on ? "var(--btn-bg)" : "var(--card)", color: on ? "#fff" : "var(--ink)", border: `1px solid ${on ? "var(--accent)" : "var(--line-strong)"}` }}>{n}</button>;
         })}
       </div>
       <div style={C.q}>Anything else for your coach?</div>
@@ -246,7 +246,7 @@ function CheckinFlow({ client, coachName, existing, onClose, onSent }) {
         <span style={{ fontSize: 15 }}>{step + 1} of {steps.length}</span>
       </div>
       <div style={{ height: 5, borderRadius: 9, background: "var(--line)", overflow: "hidden" }}>
-        <i style={{ display: "block", height: "100%", width: "100%", transformOrigin: "left", transform: `scaleX(${(step + 1) / steps.length})`, background: "var(--accent)", borderRadius: 9, transition: "transform .3s" }} />
+        <i style={{ display: "block", height: "100%", width: "100%", transformOrigin: "left", transform: `scaleX(${(step + 1) / steps.length})`, background: "var(--btn-bg)", borderRadius: 9, transition: "transform .3s" }} />
       </div>
       <div style={{ padding: "20px 4px 150px" }}>{steps[step]}</div>
       <FixedActionBar label="Check-in actions" offset="calc(88px + env(safe-area-inset-bottom, 0px))">
