@@ -87,6 +87,7 @@ function ScanEditor({ scan, onClose, onSave, onDelete }) {
 }
 
 export function BodyCompositionCard({ client, updateClient, isCoach }) {
+  const canEditScans = isCoach || client?.profile?.accessMode === "self-guided" || client?.profile?.clientType === "Self-guided";
   const scans = scansFor(client);
   const manual = client.bodyComposition || [];
   const [metric, setMetric] = useState("weight");
@@ -131,7 +132,7 @@ export function BodyCompositionCard({ client, updateClient, isCoach }) {
         <div style={{ fontFamily: BRAND.sans, fontSize: 10, fontWeight: 700, color: BRAND.muted, letterSpacing: "0.13em", textTransform: "uppercase" }}>
           Body composition{scans[0] ? ` · Last scan ${fmtDate(scans[0].date)}` : ""}
         </div>
-        {isCoach && <Button onClick={() => setEditing("new")} style={{ flexShrink: 0 }}>+ Add scan</Button>}
+        {canEditScans && <Button onClick={() => setEditing("new")} style={{ flexShrink: 0 }}>+ Add scan</Button>}
       </div>
       <div className="glass" style={{ padding: 14 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
@@ -191,7 +192,7 @@ export function BodyCompositionCard({ client, updateClient, isCoach }) {
           </div>
           {(allScans ? scans : scans.slice(0, 1)).map((s, i) => (
             <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 0", borderTop: i ? `1px solid ${BRAND.line}` : "none", fontFamily: BRAND.sans }}>
-              <button onClick={() => isCoach && setEditing(s)} style={{ flex: 1, minWidth: 0, display: "flex", gap: 10, alignItems: "baseline", background: "none", border: "none", padding: 0, cursor: isCoach ? "pointer" : "default", textAlign: "left", color: BRAND.text, fontFamily: "inherit" }}>
+              <button onClick={() => canEditScans && setEditing(s)} style={{ flex: 1, minWidth: 0, display: "flex", gap: 10, alignItems: "baseline", background: "none", border: "none", padding: 0, cursor: canEditScans ? "pointer" : "default", textAlign: "left", color: BRAND.text, fontFamily: "inherit" }}>
                 <span style={{ fontSize: 13, fontWeight: 600, width: 74, flexShrink: 0 }}>{fmtDate(s.date)}</span>
                 <span style={{ fontSize: 12.5, color: BRAND.muted, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {[s.weight != null && `${s.weight} kg`, s.bodyFat != null && `${s.bodyFat}% fat`, s.leanMass != null && `${s.leanMass} kg lean`].filter(Boolean).join(" · ")}
@@ -203,7 +204,7 @@ export function BodyCompositionCard({ client, updateClient, isCoach }) {
         </div>
       )}
 
-      {!scans.length && isCoach && (
+      {!scans.length && canEditScans && (
         <div style={{ fontFamily: BRAND.sans, fontSize: 12.5, color: BRAND.dim, lineHeight: 1.5, marginTop: 12 }}>
           Add a scan with weight, body fat and muscle mass from an InBody or DEXA report.
         </div>
