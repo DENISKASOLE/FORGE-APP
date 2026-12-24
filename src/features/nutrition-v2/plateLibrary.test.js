@@ -8,10 +8,10 @@ import { normalizePlanVersion, parsePlanImport, cloneVersionWithNewIds } from ".
 const meal = (note, items = ["Food"]) => ({ key: "lunch", name: "Lunch", note, items: items.map((name) => ({ name })) });
 
 describe("plate library", () => {
-  it("has 21 plates with /plates/*.webp paths", () => {
-    expect(PLATE_LIBRARY).toHaveLength(21);
+  it("has 24 plates with /plates/*.webp paths", () => {
+    expect(PLATE_LIBRARY).toHaveLength(24);
     PLATE_LIBRARY.forEach((p) => expect(p.src).toBe(`/plates/${p.id}.webp`));
-    expect(new Set(PLATE_LIBRARY.map((p) => p.id)).size).toBe(21);
+    expect(new Set(PLATE_LIBRARY.map((p) => p.id)).size).toBe(24);
   });
 
   it("matches by note title, most specific food wins", () => {
