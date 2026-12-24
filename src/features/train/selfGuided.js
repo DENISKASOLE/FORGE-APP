@@ -36,11 +36,9 @@ export function normalizeAccess(profile) {
     : "coach-led";
   // Coach-led clients can only create when explicitly allowed.
   // Self-guided clients can create unless explicitly switched off.
-  const canCreate = sg.canCreateWorkouts === true
+  const canCreate = mode === "self-guided"
     ? true
-    : sg.canCreateWorkouts === false
-      ? false
-      : mode === "self-guided";
+    : sg.canCreateWorkouts === true;
   return {
     mode,
     canCreateWorkouts: canCreate,

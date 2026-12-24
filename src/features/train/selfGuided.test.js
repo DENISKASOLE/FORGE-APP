@@ -54,14 +54,14 @@ describe("access defaults and protection", () => {
     expect(normalizeAccess(allowed).canCreateWorkouts).toBe(true);
     expect(canCreateWorkouts({ profile: allowed })).toBe(true);
   });
-  it("self-guided implies creation unless explicitly switched off", () => {
+  it("self-guided always implies creation, stale false cannot block it", () => {
     expect(normalizeAccess({ selfGuided: { mode: "self-guided" } })).toEqual({
       mode: "self-guided",
       canCreateWorkouts: true,
       coachSessionsProtected: true,
       coachCanSeeAndEdit: true,
     });
-    expect(canCreateWorkouts({ selfGuided: { mode: "self-guided", canCreateWorkouts: false } })).toBe(false);
+    expect(canCreateWorkouts({ selfGuided: { mode: "self-guided", canCreateWorkouts: false } })).toBe(true);
     // The coach-facing profile.accessMode switch wins over onboarding state.
     expect(normalizeAccess({ accessMode: "self-guided", selfGuided: {} }).mode).toBe("self-guided");
     expect(canCreateWorkouts({ accessMode: "self-guided", selfGuided: {} })).toBe(true);
@@ -82,7 +82,7 @@ describe("access defaults and protection", () => {
     expect(canClientEditWorkout(
       { origin: "self" },
       { selfGuided: { mode: "self-guided", canCreateWorkouts: false } },
-    )).toBe(false);
+    )).toBe(true);
   });
 });
 
