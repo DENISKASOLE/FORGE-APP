@@ -96,22 +96,23 @@ export function catalogueVideoFor(name) {
 export function libraryVideoFor(name, library = []) {
   const item = findLibraryExercise(name, library);
   const own = item?.videoUrl && youtubeVideoId(item.videoUrl) ? item.videoUrl : "";
-  return applyDeadVideoOverride(name, own || catalogueVideoFor(name));
+  return applyDeadVideoOverride(name, catalogueVideoFor(name) || own);
 }
 
 // The single thumbnail resolver. Priority:
 //  1. the substituted exercise's library video (what the client is
 //     actually doing today beats the original prescription's video)
-//  2. videoUrl on the program exercise itself
-//  3. custom library video matched by normalized exercise name
+//  2. library/catalogue video matched by name, so updating a link
+//     updates every live client program automatically (Denis rule)
+//  3. videoUrl stored on the program exercise, fallback only
 //  4. exercise meta videoUrl
 // Returns a getVideoThumb result or null (illustration shows).
 export function resolveExerciseThumb({ exercise = null, name = "", substitutedName = "", library = [], meta = null } = {}) {
   const effectiveName = substitutedName || name || exercise?.name || "";
   const candidates = [
     substitutedName ? libraryVideoFor(substitutedName, library) : "",
-    applyDeadVideoOverride(effectiveName, exercise?.videoUrl || ""),
     libraryVideoFor(effectiveName, library),
+    applyDeadVideoOverride(effectiveName, exercise?.videoUrl || ""),
     applyDeadVideoOverride(effectiveName, meta?.videoUrl || ""),
     catalogueVideoFor(effectiveName),
   ];

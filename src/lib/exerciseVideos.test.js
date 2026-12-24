@@ -63,12 +63,12 @@ describe("resolveExerciseThumb priority", () => {
     { name: "Machine Chest Fly", videoUrl: "https://www.youtube.com/shorts/bbbbbbbbbbb" },
   ];
 
-  it("program exercise videoUrl wins over library", () => {
+  it("library video wins over stored program video, updates reflect live", () => {
     const t = resolveExerciseThumb({
       exercise: { name: "Incline DB Press", videoUrl: `https://youtu.be/${ID}` },
       library,
     });
-    expect(t.videoId).toBe(ID);
+    expect(t.videoId).toBe("aaaaaaaaaaa");
   });
 
   it("substituted exercise library video wins over original", () => {
