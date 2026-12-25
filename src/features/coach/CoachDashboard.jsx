@@ -41,7 +41,7 @@ import { BuddyPairsScreen } from "./BuddyPairs.jsx";
 import { PackageDesigner } from "./PackageDesigner.jsx";
 import { loadTodaysAgenda } from "./coachHelpers.js";
 import { CoachSidebarShell } from "./CoachSidebarShell.jsx";
-import { DesktopTopBar, DesktopToday, DesktopClients } from "./DesktopCoach.jsx";
+import { DesktopTopBar, DesktopToday, DesktopClients, DesktopReview, DesktopBusiness, DesktopResources } from "./DesktopCoach.jsx";
 import { WhatsAppHomeCard, WhatsAppMessagesScreen } from "./WhatsAppMessages.jsx";
 import { CoachChallengesScreen } from "../challenges/ChallengeScreens.jsx";
 import { FinancesScreen } from "../finance/FinancesScreen.jsx";
@@ -1136,7 +1136,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   else if (screen === "nutrition_dashboard") body = <CoachNutritionDashboard clients={clients} selectClient={selectClient} updateClient={updateClientLocal} onBack={goHome} />;
   else if (mainTab === "today" && isDesktopWeb) body = (
     <DesktopToday
-      user={user} clients={clients} notifications={notifications}
+      user={user} trainerName={trainer?.name || "Denis"} clients={clients} notifications={notifications}
       attentionFor={(c) => clientAttention(c, notifications)}
       onTile={(k) => (k === "review" || k === "calendar" || k === "business" ? setTab(k) : openTool(k, "today"))}
       onOpenClients={() => setTab("clients")}
@@ -1192,16 +1192,19 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       {filtered.length === 0 && <SectionCard title="No clients here" sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
     </div>
   );
+  else if (mainTab === "resources" && isDesktopWeb) body = <DesktopResources onOpen={(k) => openTool(k, "resources")} templatesCount={templatesCount} />;
   else if (mainTab === "resources") body = <CoachResourcesTab onOpen={(k) => openTool(k, "resources")} />;
+  else if (mainTab === "business" && isDesktopWeb) body = <DesktopBusiness clients={clients} notifications={notifications} attentionFor={(c) => clientAttention(c, notifications)} selectClient={selectClient} onOpen={(k) => openTool(k, "business")} />;
   else if (mainTab === "business") body = <CoachBusinessTab clients={clients} notifications={notifications} selectClient={selectClient} onOpen={(k) => openTool(k, "business")} />;
   else if (mainTab === "calendar") body = <Calendar clients={clients} user={user} updateClient={updateClientLocal} />;
+  else if (mainTab === "review" && isDesktopWeb) body = <DesktopReview notifications={notifications} selectClient={selectClient} onOpen={(k) => openTool(k, "review")} />;
   else if (mainTab === "review") body = <div style={{ display: "grid", gap: 14 }}><NotificationsTab notifications={notifications} selectClient={selectClient} /><DestinationList title="Messages" sub="WhatsApp queue and broadcast" items={REVIEW_ITEMS} onOpen={(k) => openTool(k, "review")} /></div>;
   else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => openTool(k, "settings")} />;
   return (
-    <CoachSidebarShell>
+    <CoachSidebarShell clientsCount={clients.length} reviewCount={notifications.length} coachName={trainer?.name || "Denis"} activeKey={screen ? coachNavHome(screen) : mainTab}>
     <div data-app="coach" data-coach-desktop={isDesktopWeb ? "true" : undefined} style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: isPhoneShell ? 96 : 0 }}>
-      <header style={{ position: "sticky", top: 0, zIndex: 50, background: "color-mix(in srgb, var(--page) 93%, transparent)", backdropFilter: "blur(16px)", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "10px 12px" : "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <header className={isDesktopWeb ? "desktop-header" : undefined} style={{ position: "sticky", top: 0, zIndex: 50, background: "color-mix(in srgb, var(--page) 93%, transparent)", backdropFilter: "blur(16px)", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "10px 12px" : "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <div style={{ display: isDesktopWeb ? "none" : "flex", alignItems: "center", gap: 10 }}>
           <div style={{ fontFamily: BRAND.display, width: isMobile ? 38 : 44, height: isMobile ? 38 : 44, borderRadius: "50%", background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, overflow: "hidden", display: "grid", placeItems: "center", color: BRAND.gold, fontWeight: 500 }}>
             {trainerPhotoUrl ? <img src={trainerPhotoUrl} alt="Coach" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(trainer?.name || user.email)}
           </div>
@@ -1211,7 +1214,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
           </div>
         </div>
         {isDesktopWeb && (
-          <DesktopTopBar clients={clients} selectClient={selectClient} onAddClient={() => setShowAdd(true)} syncStatus={syncStatus} />
+          <DesktopTopBar clients={clients} selectClient={selectClient} onAddClient={() => setShowAdd(true)} syncStatus={syncStatus} trainerName={trainer?.name || "Denis"} reviewCount={notifications.length} onQuickAction={(k) => (k === "calendar" ? setTab("calendar") : openTool(k, "today"))} onMessages={() => openTool("whatsapp", "today")} onReview={() => setTab("review")} />
         )}
         <span style={{ display: isDesktopWeb ? "none" : "flex", alignItems: "center", gap: 10 }}>
           <span style={{ color: syncStatus === "offline" ? BRAND.yellow : syncStatus === "syncing" ? BRAND.blue : BRAND.green, fontSize: 12, fontWeight: 500 }}>

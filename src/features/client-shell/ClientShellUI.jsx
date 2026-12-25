@@ -239,9 +239,12 @@ export function HubScreen({ title, subtitle, cards, onOpen, header = null }) {
     </div>
   );
 }
-export function ClientAvatar({ client, size = 54 }) {
+// mono: grey monochrome initial disc (desktop coach, Denis 2026-12-26:
+// vivid colour only in stat icons/dots/progress, avatars stay grey).
+// Default keeps the client's own colour everywhere else.
+export function ClientAvatar({ client, size = 54, mono = false }) {
   const photoUrl = usePhotoUrl(client.photo);
-  return <div style={{ fontFamily: BRAND.display, width: size, height: size, borderRadius: "50%", display: "grid", placeItems: "center", background: photoUrl ? BRAND.card2 : client.color, color: inkOn(client.color), fontWeight: 500, fontSize: size * 0.4, overflow: "hidden", flexShrink: 0, border: `2px solid ${client.color}` }}>{photoUrl ? <img src={photoUrl} alt={client.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (client.avatar || (client.name ? client.name[0] : "?"))}</div>;
+  return <div data-avatar-mono={mono ? "true" : undefined} style={{ fontFamily: BRAND.display, width: size, height: size, borderRadius: "50%", display: "grid", placeItems: "center", background: photoUrl || mono ? BRAND.card2 : client.color, color: mono ? BRAND.muted : inkOn(client.color), fontWeight: mono ? 700 : 500, fontSize: size * 0.4, overflow: "hidden", flexShrink: 0, border: `2px solid ${mono ? BRAND.line : client.color}` }}>{photoUrl ? <img src={photoUrl} alt={client.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (client.avatar || (client.name ? client.name[0] : "?"))}</div>;
 }
 const ABOUT_FORGE_DESCRIPTION = "Forge is a private coaching app built for Coach Denis and his clients. Training, nutrition, check-ins and progress, all in one place, designed around your program and your week.";
 

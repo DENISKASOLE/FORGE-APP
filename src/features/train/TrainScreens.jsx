@@ -18,11 +18,11 @@ import { SupersetLogger } from "./SupersetLogger.jsx";
 import { CueList } from "./CueList.jsx";
 import { sideUnit, cleanReps } from "../../lib/unilateral.js";
 import { SwapExercise, SubstitutePicker } from "./SwapExercise.jsx";
-import { substitutesFor } from "../../lib/substitutes.js";
+import { substitutesFor, swappedEntry } from "../../lib/substitutes.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { haptic } from "../../lib/haptics.js";
 import { confirmDialog, promptDialog } from "../../components/ui/ConfirmDialog.jsx";
-import { useIsMobile, useCoachLayout, isTimedExercise } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout, useCoachDesktop, isTimedExercise } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { isoDate, startOfWeek, addDays } from "../../lib/dateUtils.js";
 import { upsertSection, upsertTrainerData, loadTrainerTemplates } from "../../lib/clientData.js";
@@ -63,7 +63,7 @@ import { METHOD_TEMPLATES, METHOD_SECTIONS, QUALITIES, programFromMethodTemplate
 import { buildProgramPDF } from "../../lib/programPdf.js";
 import { MainTabTitle } from "../../components/ui/MainTabTitle.jsx";
 import { SelfGuidedPanel } from "./SelfGuided.jsx";
-import { normalizeAccess } from "./selfGuided.js";
+import { normalizeAccess, isSelfGuided } from "./selfGuided.js";
 
 // Coach's own exercises: shared cached loader (lib/customExerciseLibrary)
 // so every Train surface resolves library video thumbnails from one fetch.
@@ -440,6 +440,10 @@ async function askStartWeekAndSplice(existingProgram, incomingProgram, loadLabel
 export function ProgramBuilder({ client, program, onClose, onSave }) {
   const isMobile = useIsMobile(520);
   const coachLayout = useCoachLayout();
+  // Dedicated desktop web builder (>=1180px): days side by side +
+  // exercise library right panel. Phone/tablet exactly as before.
+  const isDesktopWeb = useCoachDesktop();
+  const [libraryQuery, setLibraryQuery] = useState("");
   const isNarrow = coachLayout === "phone"; // phone stacks; tablet portrait keeps session+balance, landscape 3 columns
   const hadExistingProgram = program?.version === 2;
   const [p, setP] = useState(() => normalizeProgramDays(hadExistingProgram ? JSON.parse(JSON.stringify(program)) : newProgram(`${client.name?.split(" ")[0] || "Client"}'s Program`, client.goal || "General Fitness", 4)));
@@ -570,6 +574,21 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
     patchWorkout({ blocks });
     showToast(`${entry.name} added to ${section}.`, "success");
   }
+  function addFromLibrary(row) {
+    if (!workout || !row?.name) return;
+    const ex = newExercise(row.name);
+    ex.videoUrl = row.videoUrl || catalogueVideoFor(row.name) || "";
+    if (!workout.blocks.length) {
+      patchWorkout({ blocks: [{ ...newBlock("straight", "Strength"), exercises: [ex] }] });
+    } else {
+      const blocks = workout.blocks.map((b, i) => (i === workout.blocks.length - 1 ? { ...b, exercises: [...b.exercises, ex] } : b));
+      patchWorkout({ blocks });
+    }
+    showToast(`${row.name} added to ${workout.name}.`, "success");
+  }
+  const libraryRows = isDesktopWeb
+    ? searchExerciseRows(mergeExerciseLibrary(customLibrary), { query: libraryQuery }).slice(0, 30)
+    : [];
   const balance = weekBalance(week);
   const workoutExerciseNames = (workout?.blocks || []).flatMap((b) => (b.exercises || []).map((e) => e.name));
   const suggestions = suggestionsFor(quality, {
@@ -579,13 +598,13 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
   });
   return (
     <div style={modalBackdrop()}>
-      <Card style={{ width: "100%", maxWidth: 1420, maxHeight: "94dvh", overflow: "auto", padding: isMobile ? 12 : 16 }}>
+      <Card style={{ width: "100%", maxWidth: isDesktopWeb ? 1680 : 1420, maxHeight: "94dvh", overflow: "auto", padding: isMobile ? 12 : 16 }} data-desktop-builder={isDesktopWeb ? "true" : undefined}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "start", marginBottom: 12 }}>
           <div><div style={{ fontFamily: BRAND.display, fontSize: 26, fontWeight: 700, color: BRAND.text }}>Forge Builder</div><div style={{ color: BRAND.muted, fontSize: 13 }}>Build by method for {client.name}. Prepare, Primer, Power, Strength, Athletic Circuit, Finisher.</div></div>
           <CloseButton onClick={onClose} />
         </div>
         <InjuryBanner client={client} />
-        <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : coachLayout === "rail" ? "minmax(0,1fr) 240px" : "190px minmax(0,1fr) 240px", gap: 16, alignItems: "start", marginTop: 12 }} data-builder-layout={coachLayout}>
+        <div style={{ display: "grid", gridTemplateColumns: isDesktopWeb ? "200px minmax(0,1fr) 320px" : isNarrow ? "1fr" : coachLayout === "rail" ? "minmax(0,1fr) 240px" : "190px minmax(0,1fr) 240px", gap: 16, alignItems: "start", marginTop: 12 }} data-builder-layout={coachLayout}>
           <aside style={{ display: "grid", gap: 6, gridColumn: coachLayout === "rail" ? "1 / -1" : "auto", gridTemplateColumns: coachLayout === "rail" ? "repeat(auto-fit,minmax(170px,1fr))" : "minmax(0,1fr)", alignItems: "start" }}>
             <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", gridColumn: coachLayout === "rail" ? "1 / -1" : "auto" }}>Start from a template</div>
             {METHOD_TEMPLATES.map((t) => (
@@ -654,6 +673,40 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
             {unassignedWorkouts(week).length > 0 && <span style={{ color: BRAND.gold }}> {unassignedWorkouts(week).length} workout{unassignedWorkouts(week).length === 1 ? " is" : "s are"} not on a day yet.</span>}
           </div>
         </div>
+        {isDesktopWeb && (
+          <div data-builder-days="true" style={{ marginTop: 12 }}>
+            <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 8 }}>Week {week.weekNum} days side by side · click a day to edit it below</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0,1fr))", gap: 8, alignItems: "start" }}>
+              {[1, 2, 3, 4, 5, 6, 7].map((dow) => {
+                const assigned = workoutForDay(week, dow);
+                const idx = assigned ? week.workouts.indexOf(assigned) : -1;
+                const active = idx >= 0 && idx === safeWo;
+                return (
+                  <button key={dow} type="button" disabled={!assigned} onClick={() => idx >= 0 && setWo(idx)}
+                    aria-label={assigned ? `Edit ${assigned.name} on ${DOW_LABEL[dow - 1]}` : `${DOW_LABEL[dow - 1]} rest`}
+                    style={{ fontFamily: BRAND.sans, textAlign: "left", background: assigned ? BRAND.card : "transparent", border: `${active ? 2 : 1}px ${assigned ? "solid" : "dashed"} ${active ? "var(--accent)" : BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 10, cursor: assigned ? "pointer" : "default", color: BRAND.text, minHeight: 150, boxSizing: "border-box" }}>
+                    <span style={{ display: "block", color: BRAND.dim, fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>{DOW_LABEL[dow - 1]}</span>
+                    <span style={{ display: "block", fontFamily: BRAND.display, fontWeight: 700, fontSize: 13.5, marginTop: 3 }}>{assigned ? assigned.name : "Rest"}</span>
+                    {assigned ? (assigned.blocks || []).map((b) => (
+                      <span key={b.id} style={{ display: "block", marginTop: 8 }}>
+                        <span style={{ display: "block", color: BRAND.gold, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>{b.name || blockTitle(b, 0)}</span>
+                        {(b.exercises || []).map((e) => (
+                          <span key={e.id} style={{ display: "block", color: BRAND.muted, fontSize: 11.5, lineHeight: 1.45, marginTop: 2 }}>{e.name}</span>
+                        ))}
+                        {(b.exercises || []).length === 0 && <span style={{ display: "block", color: BRAND.dim, fontSize: 11.5, marginTop: 2 }}>Empty section</span>}
+                      </span>
+                    )) : <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5, marginTop: 6 }}>{restNoteFor(week, dow) || "Recovery"}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {unassignedWorkouts(week).length > 0 && (
+              <div style={{ color: BRAND.gold, fontSize: 12, marginTop: 8 }}>
+                Not on a day yet: {unassignedWorkouts(week).map((w) => w.name).join(", ")}. Assign them in the schedule above.
+              </div>
+            )}
+          </div>
+        )}
         <div className="h-scroll" style={{ display: "flex", gap: 6, marginTop: 12, paddingBottom: 4, alignItems: "center" }}>
           {week.workouts.map((w, i) => <Button key={w.id} variant={i === safeWo ? "gold" : "dark"} onClick={() => setWo(i)} style={{ flexShrink: 0 }}>{w.name}</Button>)}
           <Button variant="ghost" onClick={addWorkout} style={{ flexShrink: 0 }}>+ Workout</Button>
@@ -680,6 +733,23 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
         </> : <Card style={{ background: BRAND.card2, marginTop: 12 }}><div style={{ color: BRAND.muted }}>No workouts in week {week.weekNum} yet. Add one above, or duplicate another week.</div></Card>}
           </div>
           <aside style={{ display: "grid", gap: 12 }}>
+            {isDesktopWeb && (
+              <div data-builder-library="true" style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12 }}>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Exercise library</div>
+                <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 2 }}>Search the full catalogue. Click to add to {workout ? workout.name : "the selected workout"}.</div>
+                <input value={libraryQuery} onChange={(e) => setLibraryQuery(e.target.value)} placeholder="Search exercises…" aria-label="Search exercise library" style={inputStyle({ marginTop: 10 })} />
+                <div style={{ display: "grid", gap: 6, marginTop: 10, maxHeight: 420, overflowY: "auto" }}>
+                  {libraryRows.map((row) => (
+                    <button key={row.name} type="button" disabled={!workout} onClick={() => addFromLibrary(row)}
+                      style={{ textAlign: "left", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusControl, padding: "8px 11px", cursor: workout ? "pointer" : "default", fontFamily: BRAND.sans }}>
+                      <span style={{ display: "block", fontWeight: 600, fontSize: 13, color: BRAND.text }}>+ {row.name}</span>
+                      {(row.muscleGroup || row.movementPattern) && <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5, marginTop: 2 }}>{[row.muscleGroup, row.movementPattern].filter(Boolean).join(" · ")}</span>}
+                    </button>
+                  ))}
+                  {libraryRows.length === 0 && <div style={{ color: BRAND.muted, fontSize: 12.5 }}>No exercise matches that search.</div>}
+                </div>
+              </div>
+            )}
             <div style={{ background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: BRAND.radiusCard, padding: 12 }}>
               <div style={{ fontWeight: 700, fontSize: 14 }}>Week {week.weekNum} balance</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
@@ -714,7 +784,7 @@ export function ProgramBuilder({ client, program, onClose, onSave }) {
         </div>
         {/* Builder is a modal (z-index 1000); the save bar must sit above it
             or it renders behind the backdrop and cannot be seen or tapped. */}
-        <FixedActionBar label="Save program" maxWidth={coachLayout === "phone" ? 760 : 1100} zIndex={1100}>
+        <FixedActionBar label="Save program" maxWidth={isDesktopWeb ? 1500 : coachLayout === "phone" ? 760 : 1100} zIndex={1100}>
           <Button onClick={saveProgram} disabled={savingProgram || programSaved} style={{ flex: 1, minWidth: 130 }}>{savingProgram ? "Saving..." : programSaved ? "Saved" : "Save program"}</Button>
           <Button variant="dark" disabled={savingTpl} onClick={saveAsTemplate}>{savingTpl ? "Saving..." : "Save as template"}</Button>
           <Button variant="dark" disabled={pdfBusy} onClick={sendProgramPdf}>{pdfBusy ? "Making PDF..." : "Send to client · PDF"}</Button>
@@ -734,6 +804,7 @@ function ExerciseThumb({ thumb, name, muscleGroup, onTap, large = false, size = 
 }
 
 export function WorkoutSession({ client, program: _program, week, workout, session, logsBefore, onUpdate, onFinish, onExit, editing = false, isCoach = false, updateClient }) {
+  const selfGuided = !isCoach && isSelfGuided(client?.profile);
   const isMobile = useIsMobile(520);
   const taxonomyMap = useExerciseTaxonomyMap();
   const trainerId = client?.trainer_id;
@@ -904,6 +975,7 @@ export function WorkoutSession({ client, program: _program, week, workout, sessi
           style={{ background: "transparent", border: "none", color: TRAIN.muted, fontSize: 18, fontWeight: 700, cursor: "pointer", minWidth: 44, minHeight: 44, fontFamily: BRAND.sans }}>···</button>
         {menuFor === entry.id && (
           <div style={{ position: "absolute", top: "calc(100% + 2px)", right: 0, zIndex: 40, width: 230, background: TRAIN.surface, border: `1px solid ${TRAIN.hairline}`, borderRadius: 14, padding: "2px 14px", boxShadow: "0 16px 40px -18px rgba(0,0,0,.35)" }}>
+            <button style={item} onClick={() => { setMenuFor(null); setSubFor(entry.id); }}>Swap exercise</button>
             <button style={item} onClick={() => openPanel(entry, "comment")}>Leave comment</button>
             {!inProgramSuperset && entry.supersetGroupId && (
               <button style={item} onClick={() => unpairSuperset(entry)}>Remove superset</button>
@@ -1282,7 +1354,7 @@ export function WorkoutSession({ client, program: _program, week, workout, sessi
         {renderPanel(entry)}
         {subbing && (
           <div style={{ marginTop: 12 }}>
-            <SwapExercise key={entry.id} hideButton entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} open={subbing} onToggle={() => setSubFor(null)} onPick={(n) => { patchEntry(entry.id, { substitutedName: n }); setSubFor(null); }} />
+            <SwapExercise key={entry.id} hideButton entry={entry} library={customExercises} programSubs={ex.substitutes} isCoach={isCoach} selfGuided={selfGuided} open={subbing} onToggle={() => setSubFor(null)} onPick={(n, reason) => { onUpdate({ ...session, entries: session.entries.map((e) => (e.id === entry.id ? swappedEntry(e, n, reason) : e)) }); setSubFor(null); }} />
           </div>
         )}
       </div>
@@ -1354,6 +1426,7 @@ export function WorkoutSession({ client, program: _program, week, workout, sessi
                 <div style={grp.group ? { minWidth: 0 } : { ...trainCard, padding: 12, minWidth: 0, borderColor: "color-mix(in srgb, var(--accent) 38%, var(--line))" }}>
                   <SupersetLogger
                     isCoach={isCoach}
+                    selfGuided={selfGuided}
                     group={step.entries}
                                         exById={exById}
                     logsBefore={logsBefore}
@@ -2100,7 +2173,9 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
   const [weekNum, setWeekNum] = useState(() => currentProgramWeek(client.program));
   const [monthCursor, setMonthCursor] = useState(() => new Date());
   const [selfImmersive, setSelfImmersive] = useState(false);
+  const [changeProgramNonce, setChangeProgramNonce] = useState(0);
   const access = normalizeAccess(client?.profile);
+  const selfGuidedMode = !isCoach && access.mode === "self-guided";
   const showSelfGuided = !isCoach && access.canCreateWorkouts;
   useEffect(() => {
     onImmersiveChange?.(isTrainImmersive(live, openKey) || selfImmersive);
@@ -2211,11 +2286,16 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
         <>
           {/* Unified sticky title; Week|Month rides in the bar, the
               program subtitle scrolls away under it. */}
-          <MainTabTitle title="Train" right={weekMonthBubble} />
-          <div style={{ color: TRAIN.muted, fontSize: 14.5, marginTop: -14 }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>
+          <MainTabTitle title="Train" right={selfGuidedMode
+            ? <button type="button" onClick={() => setChangeProgramNonce((n) => n + 1)} className="liquid-glass" style={{ padding: "10px 14px", minHeight: 44, borderRadius: 999, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>Change program</button>
+            : weekMonthBubble} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: -14 }}>
+            <div style={{ color: TRAIN.muted, fontSize: 14.5, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{programDisplayName(program, client.name)}{program.goal ? ` · ${program.goal}` : ""}</div>
+            {selfGuidedMode && weekMonthBubble}
+          </div>
         </>
       ) : !isCoach && !program ? (
-        <MainTabTitle title="Train" />
+        <MainTabTitle title="Train" right={selfGuidedMode ? <button type="button" onClick={() => setChangeProgramNonce((n) => n + 1)} className="liquid-glass" style={{ padding: "10px 14px", minHeight: 44, borderRadius: 999, color: TRAIN.deep, cursor: "pointer", fontFamily: BRAND.sans, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>Change program</button> : null} />
       ) : (
       <Card style={{ padding: isMobile ? 12 : 16, borderRadius: 20 }}>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr auto", gap: 10, alignItems: "center" }}>
@@ -2246,7 +2326,8 @@ export function ProgramTab({ client, updateClient, isCoach, onImmersiveChange = 
         </>
       )}
       {showSelfGuided && !openDay && (
-        <SelfGuidedPanel key="self-guided" client={client} program={program} weekNum={weekNum}
+        <SelfGuidedPanel key={`self-guided-${changeProgramNonce}-${deepLink?.nonce || ""}`} client={client} program={program} weekNum={weekNum}
+          initialScreen={changeProgramNonce || deepLink?.selfGuidedScreen === "questions" ? "questions" : null}
           onSaveProgram={(p) => { setProgram(p); persist(p, logs); setWeekNum(currentProgramWeek(p)); }}
           onSaveProfile={saveProfile} onOpenWorkout={openSelfWorkout}
           onImmersiveChange={setSelfImmersive} />

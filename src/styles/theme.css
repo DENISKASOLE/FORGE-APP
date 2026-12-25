@@ -595,3 +595,51 @@ html[data-coach="true"] .app-shell::after { width: 100vw; }
   .desktop-clients-grid { grid-template-columns: minmax(0,1fr) 280px !important; }
   .desktop-col-last { display: none; }
 }
+
+/* Final desktop coach system (Denis approved picture, 2026-12-26):
+   >=1180 coach only. Dark teal corners -> light teal centre gradient
+   across the top, fading down behind the KPI cards; inside stays
+   95% white/black/grey (light) or black/charcoal (dark), vivid
+   semantic colour only in a few places. Phone/tablet/client never
+   match these selectors. */
+@media (min-width:1180px){
+  html[data-coach="true"] [data-coach-desktop="true"]{
+    --radius-card-v2:20px;
+    background:
+      radial-gradient(58% 340px at 50% -120px, rgba(120,240,220,.95) 0, rgba(67,217,195,.55) 38%, rgba(20,154,140,.18) 62%, transparent 78%),
+      linear-gradient(90deg,#04332F 0,#0B5E57 24%,#2FC4AC 50%,#0B5E57 76%,#04332F 100%) top / 100% 300px no-repeat,
+      linear-gradient(180deg, rgba(20,154,140,.28), transparent 460px),
+      var(--page) !important;
+  }
+  html[data-coach="true"][data-theme="dark"] [data-coach-desktop="true"],
+  :root:not([data-theme="light"])[data-coach="true"] [data-coach-desktop="true"]{
+    background:
+      radial-gradient(52% 300px at 50% -130px, rgba(190,255,244,.9) 0, rgba(67,217,195,.42) 34%, rgba(11,94,87,.20) 60%, transparent 76%),
+      linear-gradient(90deg,#02120F 0,#04332F 26%,#0E7A6C 50%,#04332F 74%,#02120F 100%) top / 100% 280px no-repeat,
+      linear-gradient(180deg, rgba(11,94,87,.30), transparent 440px),
+      #000 !important;
+  }
+  [data-coach-desktop="true"] .desktop-header{
+    background:transparent !important; border-bottom:none !important;
+    backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  }
+  [data-coach-desktop="true"] main{padding-top:6px !important}
+  /* Floating full menu */
+  nav[data-coach-shell-desktop="true"]{
+    width:248px !important; margin:18px 0 18px 18px; height:calc(100dvh - 36px) !important;
+    top:18px !important; border-radius:24px; border:1px solid var(--line) !important;
+    background:var(--card) !important; backdrop-filter:none !important;
+    box-shadow:0 24px 60px -28px rgba(4,51,47,.45); padding:20px 14px !important;
+  }
+  nav[data-coach-shell-desktop="true"] [data-coach-nav-active="glass"]{
+    background:var(--btn-bg) !important; color:#fff !important; border-color:transparent !important;
+  }
+  nav[data-coach-shell-desktop="true"] [data-coach-nav-active="glass"] span{color:#fff !important}
+  .desktop-quick-add{background:var(--btn-bg) !important;color:#fff !important;border:none !important;
+    box-shadow:0 14px 30px -14px rgba(11,94,87,.65)}
+  [data-desktop-calendar="true"],[data-desktop-builder="true"]{--radius-card-v2:20px}
+  [data-desktop-builder="true"]{
+    background:linear-gradient(90deg,rgba(4,51,47,.16),rgba(67,217,195,.20) 50%,rgba(4,51,47,.16)) top/100% 180px no-repeat,var(--card) !important;
+    border-radius:24px !important; box-shadow:0 30px 80px -30px rgba(4,51,47,.5);
+  }
+}
