@@ -114,3 +114,30 @@ export function desktopBusinessSnapshot(rows, notifications = []) {
     sessionsLeftTotal: rows.reduce((n, r) => n + Math.max(0, r.sessionsLeft || 0), 0),
   };
 }
+
+// Phase 2: review queue grouping. Same notifications computeNotifications
+// already produces; desktop just buckets them so Denis can work one
+// kind of problem at a time.
+export const REVIEW_CATEGORIES = [
+  { key: "payment", label: "Payments", types: ["payment"] },
+  { key: "message", label: "Messages", types: ["message"] },
+  { key: "nutrition", label: "Nutrition", types: ["food", "no_nutrition_log", "nutrition_adherence", "heavy_extras"] },
+  { key: "training", label: "Training", types: ["exercise"] },
+  { key: "other", label: "Other", types: ["birthday"] },
+];
+export function reviewCategoryOf(notification) {
+  const found = REVIEW_CATEGORIES.find((c) => c.types.includes(notification?.type));
+  return found ? found.key : "other";
+}
+export function groupReviewQueue(notifications = []) {
+  return REVIEW_CATEGORIES.map((cat) => {
+    const items = notifications.filter((n) => reviewCategoryOf(n) === cat.key);
+    return { ...cat, items, count: items.length, urgent: items.filter((n) => n.severity === 0).length };
+  });
+}
+// Business table: who needs money/renewal attention first, reusing the
+// desktop client rows (package ledger + paymentStatus truth).
+export function desktopBusinessRows(rows = []) {
+  const rank = (r) => (r.attention ? r.attention.rank : /overdue/i.test(r.payment.label || "") ? 0 : /due/i.test(r.payment.label || "") ? 1 : r.sessionsLeft !== null && r.sessionsLeft <= 3 ? 2 : 9);
+  return [...rows].sort((a, b) => rank(a) - rank(b) || (a.sessionsLeft ?? 999) - (b.sessionsLeft ?? 999) || a.name.localeCompare(b.name));
+}

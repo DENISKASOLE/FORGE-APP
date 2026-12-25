@@ -9,9 +9,12 @@ import { overallAdherence } from "../progress/ProgressTab.jsx";
 import { loadTodaysAgenda } from "./coachHelpers.js";
 import { WhatsAppHomeCard } from "./WhatsAppMessages.jsx";
 import { CoachSessionsToday } from "../sessions/SessionsScreens.jsx";
+import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
+import { RESOURCE_ITEMS, BUSINESS_ITEMS, REVIEW_ITEMS } from "./coachNav.js";
 import {
   DESKTOP_CLIENT_FILTERS, desktopBusinessSnapshot, desktopClientRow,
-  filterDesktopRows, sortDesktopRows,
+  filterDesktopRows, sortDesktopRows, groupReviewQueue, reviewCategoryOf,
+  desktopBusinessRows,
 } from "./desktopCoachModel.js";
 
 // Dedicated desktop coach web layout (Denis, 2026-12-25): the computer
@@ -435,6 +438,196 @@ export function DesktopClients({ clients, notifications, attentionFor, selectCli
           )}
         </aside>
       </div>
+    </div>
+  );
+}
+
+// ---- Phase 2: Review queue | Business | Resources (desktop only) ----
+const pageTitle = { fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text };
+function DestinationCards({ items, onOpen, columns = 3 }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))`, gap: 12 }}>
+      {items.map((t) => (
+        <button key={t.key} type="button" className="desktop-row" onClick={() => onOpen(t.key)} aria-label={`Open ${t.name}`}
+          style={{ fontFamily: BRAND.sans, textAlign: "left", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", padding: 16, cursor: "pointer", color: BRAND.text, display: "grid", gap: 10, alignContent: "start" }}>
+          <span style={{ width: 40, height: 40, borderRadius: 12, background: `color-mix(in srgb, ${t.color} 16%, transparent)`, display: "grid", placeItems: "center" }}>
+            <CoachIcon name={t.icon} size={19} color={t.color} />
+          </span>
+          <span>
+            <span style={{ display: "block", fontFamily: BRAND.display, fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em" }}>{t.name}</span>
+            <span style={{ display: "block", color: BRAND.muted, fontSize: 12, fontWeight: 500, marginTop: 3, lineHeight: 1.45 }}>{t.meta}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+function StatStrip({ stats }) {
+  return (
+    <div style={{ ...panel, display: "grid", gridTemplateColumns: `repeat(${stats.length}, minmax(0,1fr))` }}>
+      {stats.map((s, i) => (
+        <button key={s.label} type="button" onClick={s.onClick} disabled={!s.onClick}
+          style={{ fontFamily: BRAND.sans, textAlign: "left", background: "transparent", border: "none", borderLeft: i ? `${BRAND.hairline} solid ${BRAND.lineSoft}` : "none", padding: "14px 16px", cursor: s.onClick ? "pointer" : "default", color: BRAND.text }}>
+          <div style={label}>{s.label}</div>
+          <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 800, marginTop: 3, color: s.color || BRAND.text }}>{s.value}</div>
+          {s.sub && <div style={{ color: BRAND.muted, fontSize: 11.5, marginTop: 2 }}>{s.sub}</div>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Review: one queue table, category rail on the right. Same notifications
+// and handled state as the phone/tablet NotificationsTab.
+export function DesktopReview({ notifications, selectClient, onOpen }) {
+  const [handled, setHandled] = useState(() => new Set());
+  const [filter, setFilter] = useState("all");
+  const groups = groupReviewQueue(notifications);
+  const unhandled = notifications.filter((n) => !handled.has(n.id));
+  const urgent = unhandled.filter((n) => n.severity === 0).length;
+  const shown = notifications.filter((n) =>
+    filter === "all" ? true : filter === "unhandled" ? !handled.has(n.id) : reviewCategoryOf(n) === filter);
+  const chips = [
+    { key: "all", label: "All", count: notifications.length },
+    { key: "unhandled", label: "Unhandled", count: unhandled.length },
+    ...groups.filter((g) => g.count).map((g) => ({ key: g.key, label: g.label, count: g.count })),
+  ];
+  return (
+    <div data-desktop-review="true" style={{ display: "grid", gap: 14 }}>
+      <div>
+        <div style={pageTitle}>Review</div>
+        <div style={sub}>{unhandled.length ? `${unhandled.length} waiting${urgent ? ` · ${urgent} urgent` : ""} · work the queue, mark handled as you go` : "All clear. New items land here first."}</div>
+      </div>
+      <StatStrip stats={[
+        { label: "Waiting", value: String(unhandled.length) },
+        { label: "Urgent", value: String(urgent), color: urgent ? BRAND.red : undefined },
+        { label: "Handled", value: String(handled.size) },
+        { label: "Payments", value: String(groups[0].count), onClick: () => setFilter("payment") },
+      ]} />
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="tablist" aria-label="Review filter">
+        {chips.map((c) => {
+          const active = filter === c.key;
+          return (
+            <button key={c.key} type="button" role="tab" aria-selected={active} onClick={() => setFilter(c.key)}
+              style={{ fontFamily: BRAND.sans, padding: "7px 14px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 700, background: active ? "var(--btn-bg)" : "transparent", color: active ? "var(--btn-ink)" : BRAND.muted, border: `1px solid ${active ? "transparent" : BRAND.line}` }}>
+              {c.label} <span style={{ opacity: 0.75 }}>{c.count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 14, alignItems: "start" }}>
+        <section style={panel} aria-label="Review queue">
+          {shown.length === 0 && <div style={empty}>{filter === "unhandled" ? "You're all caught up." : "Nothing here."}</div>}
+          {shown.map((n, i) => {
+            const isHandled = handled.has(n.id);
+            return (
+              <div key={n.id} className="desktop-row" style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 16px", opacity: isHandled ? 0.5 : 1, borderBottom: i === shown.length - 1 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
+                <ClientAvatar client={n.client} size={38} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: BRAND.text }}>{n.client.name}</div>
+                  <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 1, lineHeight: 1.45 }}>{n.text}</div>
+                </div>
+                {n.severity === 0 && !isHandled && <Pill tone="bad">Urgent</Pill>}
+                <button type="button" style={linkBtn} onClick={() => selectClient(n.client)}>Open client</button>
+                {!isHandled && (
+                  <button type="button" onClick={() => setHandled((s) => new Set(s).add(n.id))}
+                    style={{ fontFamily: BRAND.sans, padding: "8px 13px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 700, background: "transparent", color: BRAND.muted, border: `${BRAND.hairline} solid ${BRAND.line}`, whiteSpace: "nowrap" }}>
+                    Mark handled
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </section>
+        <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
+          <section style={panel} aria-label="Queue by type">
+            <div style={panelHead}><div><div style={title}>By type</div><div style={sub}>Click to filter the queue</div></div></div>
+            {groups.map((g, i) => (
+              <button key={g.key} type="button" className="desktop-row" onClick={() => setFilter(g.key)}
+                style={{ fontFamily: BRAND.sans, width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "11px 16px", background: "transparent", border: "none", borderBottom: i === groups.length - 1 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, color: BRAND.text, cursor: "pointer", textAlign: "left", boxSizing: "border-box" }}>
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{g.label}</span>
+                <span style={{ color: g.urgent ? BRAND.red : BRAND.muted, fontSize: 13, fontWeight: 700 }}>{g.count}{g.urgent ? ` · ${g.urgent} urgent` : ""}</span>
+              </button>
+            ))}
+          </section>
+          <section style={panel} aria-label="Messages">
+            <div style={panelHead}><div><div style={title}>Messages</div><div style={sub}>WhatsApp queue and broadcast</div></div></div>
+            {REVIEW_ITEMS.map((t, i) => (
+              <button key={t.key} type="button" className="desktop-row" onClick={() => onOpen(t.key)}
+                style={{ fontFamily: BRAND.sans, width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "11px 16px", background: "transparent", border: "none", borderBottom: i === REVIEW_ITEMS.length - 1 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, color: BRAND.text, cursor: "pointer", textAlign: "left", boxSizing: "border-box" }}>
+                <CoachIcon name={t.icon} size={18} color={t.color} />
+                <span style={{ flex: 1 }}><span style={{ display: "block", fontSize: 13.5, fontWeight: 700 }}>{t.name}</span><span style={{ display: "block", color: BRAND.muted, fontSize: 11.5 }}>{t.meta}</span></span>
+                <span aria-hidden="true" style={{ color: BRAND.dim }}>›</span>
+              </button>
+            ))}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Business: money snapshot strip, destination cards, renewals table.
+export function DesktopBusiness({ clients, notifications, attentionFor, selectClient, onOpen }) {
+  const rows = useMemo(
+    () => clients.map((c) => desktopClientRow(c, attentionFor ? attentionFor(c) : null)),
+    [clients, attentionFor],
+  );
+  const snapshot = desktopBusinessSnapshot(rows, notifications);
+  const table = desktopBusinessRows(rows).filter((r) => r.attention || /due|overdue/i.test(r.payment.label || "") || (r.sessionsLeft !== null && r.sessionsLeft <= 5)).slice(0, 12);
+  const th = { ...label, textAlign: "left", padding: "10px", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, whiteSpace: "nowrap" };
+  const td = { padding: "10px", borderBottom: `${BRAND.hairline} solid ${BRAND.lineSoft}`, fontSize: 13, color: BRAND.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+  return (
+    <div data-desktop-business="true" style={{ display: "grid", gap: 14 }}>
+      <div>
+        <div style={pageTitle}>Business</div>
+        <div style={sub}>Money, packages and renewals. Coaching stays in Clients.</div>
+      </div>
+      <StatStrip stats={[
+        { label: "Clients", value: String(snapshot.clients) },
+        { label: "Renew soon", value: String(snapshot.renewSoon), color: snapshot.renewSoon ? BRAND.yellow : undefined, sub: "3 sessions or less" },
+        { label: "Payments due", value: String(snapshot.paymentsAttention), color: snapshot.paymentsAttention ? BRAND.red : undefined, onClick: () => onOpen("payments") },
+        { label: "Sessions left", value: String(snapshot.sessionsLeftTotal), sub: "across all packages" },
+        { label: "To review", value: String(snapshot.toReview) },
+      ]} />
+      <DestinationCards items={BUSINESS_ITEMS} onOpen={onOpen} columns={5} />
+      <section style={{ ...panel, overflowX: "auto" }} aria-label="Renewals and due">
+        <div style={panelHead}>
+          <div><div style={title}>Renewals and due</div><div style={sub}>Who needs a money conversation first. Click to open the client.</div></div>
+          <button type="button" style={linkBtn} onClick={() => onOpen("payments")}>Payments ›</button>
+        </div>
+        {table.length === 0 ? <div style={empty}>Nothing due. Every package and payment is healthy.</div> : (
+          <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontFamily: BRAND.sans }}>
+            <colgroup><col style={{ width: "28%" }} /><col style={{ width: "16%" }} /><col style={{ width: "18%" }} /><col style={{ width: "18%" }} /><col style={{ width: "20%" }} /></colgroup>
+            <thead><tr><th style={th}>Client</th><th style={th}>Sessions left</th><th style={th}>Payment</th><th style={th}>Next session</th><th style={th}>Status</th></tr></thead>
+            <tbody>
+              {table.map((row) => (
+                <tr key={row.id} className="desktop-row" tabIndex={0} onClick={() => selectClient(row.client)}
+                  onKeyDown={(e) => { if (e.key === "Enter") selectClient(row.client); }} style={{ cursor: "pointer" }}>
+                  <td style={td}><span style={{ display: "flex", alignItems: "center", gap: 10 }}><ClientAvatar client={row.client} size={34} /><span style={{ fontFamily: BRAND.display, fontWeight: 700 }}>{row.name}</span></span></td>
+                  <td style={{ ...td, fontWeight: 700, color: row.sessionsLeft !== null && row.sessionsLeft <= 3 ? BRAND.yellow : BRAND.text }}>{row.sessionsLabel}</td>
+                  <td style={{ ...td, color: row.payment.color, fontWeight: 600 }}>{row.payment.label}</td>
+                  <td style={{ ...td, color: BRAND.muted }}>{row.nextSessionLabel}</td>
+                  <td style={td}><Pill tone={row.attention?.rank === 0 ? "bad" : row.attention ? "warn" : undefined}>{row.statusLabel}</Pill></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}
+
+// Resources: destination grid, not a phone list stretched wide.
+export function DesktopResources({ onOpen, templatesCount = 0 }) {
+  return (
+    <div data-desktop-resources="true" style={{ display: "grid", gap: 14 }}>
+      <div>
+        <div style={pageTitle}>Resources</div>
+        <div style={sub}>Design programs and nutrition here, save them, assign to clients. You can also design inside each client.{templatesCount ? ` ${templatesCount} program template${templatesCount === 1 ? "" : "s"} saved.` : ""}</div>
+      </div>
+      <DestinationCards items={RESOURCE_ITEMS} onOpen={onOpen} columns={4} />
     </div>
   );
 }

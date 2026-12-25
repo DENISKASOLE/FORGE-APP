@@ -41,7 +41,7 @@ import { BuddyPairsScreen } from "./BuddyPairs.jsx";
 import { PackageDesigner } from "./PackageDesigner.jsx";
 import { loadTodaysAgenda } from "./coachHelpers.js";
 import { CoachSidebarShell } from "./CoachSidebarShell.jsx";
-import { DesktopTopBar, DesktopToday, DesktopClients } from "./DesktopCoach.jsx";
+import { DesktopTopBar, DesktopToday, DesktopClients, DesktopReview, DesktopBusiness, DesktopResources } from "./DesktopCoach.jsx";
 import { WhatsAppHomeCard, WhatsAppMessagesScreen } from "./WhatsAppMessages.jsx";
 import { CoachChallengesScreen } from "../challenges/ChallengeScreens.jsx";
 import { FinancesScreen } from "../finance/FinancesScreen.jsx";
@@ -1192,9 +1192,12 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       {filtered.length === 0 && <SectionCard title="No clients here" sub={query ? "Nothing matches that search." : "Add your first client to get started."} />}
     </div>
   );
+  else if (mainTab === "resources" && isDesktopWeb) body = <DesktopResources onOpen={(k) => openTool(k, "resources")} templatesCount={templatesCount} />;
   else if (mainTab === "resources") body = <CoachResourcesTab onOpen={(k) => openTool(k, "resources")} />;
+  else if (mainTab === "business" && isDesktopWeb) body = <DesktopBusiness clients={clients} notifications={notifications} attentionFor={(c) => clientAttention(c, notifications)} selectClient={selectClient} onOpen={(k) => openTool(k, "business")} />;
   else if (mainTab === "business") body = <CoachBusinessTab clients={clients} notifications={notifications} selectClient={selectClient} onOpen={(k) => openTool(k, "business")} />;
   else if (mainTab === "calendar") body = <Calendar clients={clients} user={user} updateClient={updateClientLocal} />;
+  else if (mainTab === "review" && isDesktopWeb) body = <DesktopReview notifications={notifications} selectClient={selectClient} onOpen={(k) => openTool(k, "review")} />;
   else if (mainTab === "review") body = <div style={{ display: "grid", gap: 14 }}><NotificationsTab notifications={notifications} selectClient={selectClient} /><DestinationList title="Messages" sub="WhatsApp queue and broadcast" items={REVIEW_ITEMS} onOpen={(k) => openTool(k, "review")} /></div>;
   else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => openTool(k, "settings")} />;
   return (

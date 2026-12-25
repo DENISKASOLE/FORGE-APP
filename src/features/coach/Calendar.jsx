@@ -11,7 +11,7 @@ import { inputStyle } from "../../components/ui/Field.jsx";
 import { coachModalBackdrop, coachPanelCard } from "../../components/ui/modal.js";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { showToast } from "../../components/ui/Toast.jsx";
-import { useCoachLayout } from "../../lib/browser.js";
+import { useCoachLayout, useCoachDesktop } from "../../lib/browser.js";
 import { uid } from "../../lib/uid.js";
 import { addDays, isoDate, startOfWeek, weekDays, weekRangeLabel, DAYS } from "../../lib/dateUtils.js";
 import { upsertSection, upsertTrainerData, initials } from "../../lib/clientData.js";
@@ -49,6 +49,9 @@ const STATUS_TEXT = { done: "Done", cancelled: "Cancelled", late_cancel: "Late c
 export function Calendar({ clients = [], user, updateClient, initialBookings = null, now: nowProp = null }) {
   const coachLayout = useCoachLayout();
   const isPhone = coachLayout === "phone";
+  // Dedicated desktop web (>=1180px): wider week grid + day rail.
+  // Phone/tablet render exactly as before.
+  const isDesktopWeb = useCoachDesktop();
   const now = nowProp || new Date();
   const todayISO = isoDate(now);
   const [bookings, setBookings] = useState(initialBookings || []);
@@ -410,10 +413,10 @@ export function Calendar({ clients = [], user, updateClient, initialBookings = n
       ...evening.map((t) => ({ kind: "time", mins: t })),
     ];
     if (!rows.length) return <DayAgenda />;
-    const cell = { minHeight: 54, borderRadius: 12, padding: 3 };
+    const cell = { minHeight: isDesktopWeb ? 68 : 54, borderRadius: 12, padding: 3 };
     return (
       <div style={{ overflowX: "auto" }}>
-        <div style={{ display: "grid", gridTemplateColumns: `58px repeat(7, minmax(104px, 1fr))`, gap: 6, minWidth: 820 }}>
+        <div style={{ display: "grid", gridTemplateColumns: `58px repeat(7, minmax(${isDesktopWeb ? 128 : 104}px, 1fr))`, gap: 6, minWidth: isDesktopWeb ? 960 : 820 }}>
           <div />
           {days.map((d) => (
             <button key={d.date} type="button" onClick={() => { pickDay(d.date); setView("day"); }}
@@ -686,7 +689,40 @@ export function Calendar({ clients = [], user, updateClient, initialBookings = n
       </div>
       )}
 
-      {view === "day" ? DayAgenda() : isPhone ? WeekSummaries() : WeekGrid()}
+      {isDesktopWeb ? (
+        <div data-desktop-calendar="true" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 14, alignItems: "start" }}>
+          <div style={{ minWidth: 0 }}>{view === "day" ? DayAgenda() : WeekGrid()}</div>
+          <aside style={{ background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", overflow: "hidden", position: "sticky", top: 76 }} aria-label="Selected day">
+            <div style={{ padding: "14px 16px 10px", borderBottom: `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
+              <div style={{ fontFamily: BRAND.display, fontSize: 16, fontWeight: 800, color: BRAND.text }}>{fmtDay(selectedDate)}{selectedDate === todayISO ? " · Today" : ""}</div>
+              <div style={{ color: BRAND.muted, fontSize: 12, fontWeight: 500, marginTop: 2 }}>{activeBookings(dayList).length} sessions · {weekActive.length} this week</div>
+            </div>
+            {dayList.length === 0 && <div style={{ color: BRAND.muted, fontSize: 12.5, padding: "14px 16px" }}>Nothing booked. The whole day is free.</div>}
+            {dayList.map((b, i) => (
+              <button key={b.id} type="button" className="desktop-row" onClick={() => setSelected(b)}
+                style={{ fontFamily: BRAND.sans, width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", background: "transparent", border: "none", borderBottom: i === dayList.length - 1 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}`, color: BRAND.text, cursor: "pointer", textAlign: "left", boxSizing: "border-box", opacity: ["cancelled", "late_cancel", "no_show"].includes(b.status) ? 0.55 : 1 }}>
+                <span style={{ width: 58, flexShrink: 0, color: BRAND.muted, fontSize: 12, fontWeight: 700 }}>{b.time}</span>
+                <span style={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, display: "grid", placeItems: "center", background: b.color || BRAND.card2, color: inkOn(b.color || "#888"), fontWeight: 800, fontSize: 11 }}>{initials(b.title)}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.title}</span>
+                  <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5 }}>{durationOf(b)} min{b.status !== "scheduled" ? ` · ${STATUS_TEXT[b.status] || b.status}` : ""}</span>
+                </span>
+              </button>
+            ))}
+            <div style={{ padding: 14, display: "grid", gap: 8 }}>
+              <Button onClick={() => openBook({ date: selectedDate })}>+ Book session</Button>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 4 }}>
+                {days.map((d) => (
+                  <button key={d.date} type="button" onClick={() => pickDay(d.date)} aria-label={fmtDay(d.date)}
+                    style={{ fontFamily: BRAND.sans, padding: "7px 0", borderRadius: 10, cursor: "pointer", fontSize: 11, fontWeight: 700, border: `${BRAND.hairline} solid ${BRAND.line}`, background: d.date === selectedDate ? "var(--btn-bg)" : "transparent", color: d.date === selectedDate ? "var(--btn-ink)" : BRAND.muted }}>
+                    {d.name.slice(0, 1)}<span style={{ display: "block", fontSize: 12 }}>{new Date(`${d.date}T12:00:00`).getDate()}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </aside>
+        </div>
+      ) : view === "day" ? DayAgenda() : isPhone ? WeekSummaries() : WeekGrid()}
       {SessionSheet()}
       {BookSheet()}
     </div>

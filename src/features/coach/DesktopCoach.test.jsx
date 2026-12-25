@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderToString } from "react-dom/server";
 import { readFileSync } from "node:fs";
-import { DesktopClients, DesktopTopBar } from "./DesktopCoach.jsx";
+import { DesktopClients, DesktopTopBar, DesktopReview, DesktopBusiness, DesktopResources } from "./DesktopCoach.jsx";
 
 const clients = [
   {
@@ -53,11 +53,50 @@ describe("desktop coach web layout (Denis, 2026-12-25)", () => {
     const dashboard = readFileSync(new URL("./CoachDashboard.jsx", import.meta.url), "utf8");
     expect(dashboard).toContain('mainTab === "today" && isDesktopWeb');
     expect(dashboard).toContain('mainTab === "clients" && isDesktopWeb');
+    expect(dashboard).toContain('mainTab === "review" && isDesktopWeb');
+    expect(dashboard).toContain('mainTab === "business" && isDesktopWeb');
+    expect(dashboard).toContain('mainTab === "resources" && isDesktopWeb');
+    expect(dashboard).toContain("<NotificationsTab");
+    expect(dashboard).toContain("<CoachBusinessTab");
+    expect(dashboard).toContain("<CoachResourcesTab");
+    const calendar = readFileSync(new URL("./Calendar.jsx", import.meta.url), "utf8");
+    expect(calendar).toContain("useCoachDesktop");
+    expect(calendar).toContain('data-desktop-calendar="true"');
+    const builder = readFileSync(new URL("../train/TrainScreens.jsx", import.meta.url), "utf8");
+    expect(builder).toContain("useCoachDesktop");
+    expect(builder).toContain('data-builder-days="true"');
+    expect(builder).toContain('data-builder-library="true"');
     expect(dashboard).toContain("<CoachHome");
     expect(dashboard).toContain("data-clients-list");
     const browser = readFileSync(new URL("../../lib/browser.js", import.meta.url), "utf8");
     expect(browser).toContain("COACH_DESKTOP_MIN_WIDTH = 1180");
     const theme = readFileSync(new URL("../../styles/theme.css", import.meta.url), "utf8");
     expect(theme).toContain('[data-coach-desktop="true"] main { max-width: none !important; }');
+  });
+
+  it("review queue, business table and resources grid render", () => {
+    const notifications = [
+      { id: "n1", type: "payment", severity: 0, client: clients[0], text: "Arun payment overdue" },
+      { id: "n2", type: "exercise", severity: 4, client: clients[1], text: "Umma has not logged" },
+    ];
+    const review = renderToString(
+      <DesktopReview notifications={notifications} selectClient={() => {}} onOpen={() => {}} />,
+    );
+    expect(review).toContain('data-desktop-review="true"');
+    expect(review).toContain("Mark handled");
+    expect(review).toContain("By type");
+    expect(review).toContain("WhatsApp");
+    const business = renderToString(
+      <DesktopBusiness clients={clients} notifications={notifications} attentionFor={attentionFor}
+        selectClient={() => {}} onOpen={() => {}} />,
+    );
+    expect(business).toContain('data-desktop-business="true"');
+    expect(business).toContain("Renewals and due");
+    expect(business).toContain("Finances");
+    expect(business).toContain("Arun");
+    const resources = renderToString(<DesktopResources onOpen={() => {}} templatesCount={3} />);
+    expect(resources).toContain('data-desktop-resources="true"');
+    expect(resources).toContain("Programs");
+    expect(resources).toContain("3 program templates saved");
   });
 });
