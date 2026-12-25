@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { BRAND } from "../../theme/tokens.js";
 import { NavIcon } from "../../components/ui/NavIcon.jsx";
 import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
-import { useCoachLayout } from "../../lib/browser.js";
+import { useCoachLayout, useCoachDesktop } from "../../lib/browser.js";
 import { COACH_NAV, COACH_SETTINGS_NAV, coachNavHome } from "./coachNav.js";
 import {
   collapseStep, orientationForSize, readCoachMenuPrefs, withMode, writeCoachMenuPrefs,
@@ -55,8 +55,9 @@ function useCoachMenu() {
   return { orientation, mode: entry.mode, lastVisible: entry.lastVisible, setMode };
 }
 
-export function CoachSidebarShell({ children }) {
+export function CoachSidebarShell({ children, clientsCount, reviewCount, coachName = "Denis", activeKey: activeKeyProp }) {
   const layout = useCoachLayout();
+  const desktopWeb = useCoachDesktop();
   const location = useLocation();
   const navigate = useNavigate();
   const { mode, lastVisible, setMode } = useCoachMenu();
@@ -90,8 +91,14 @@ export function CoachSidebarShell({ children }) {
   const rail = mode === "icons";
   const hidden = mode === "hidden";
   const seg = location.pathname.replace(/^\/coach\/?/, "").split("/")[0];
-  const activeKey = coachNavHome(seg || "today");
-  const items = [...COACH_NAV, COACH_SETTINGS_NAV].map((item) => ({ ...item, name: item.label }));
+  // The page being shown wins over the URL: dashboard tab/screen can be
+  // internal state, and the menu must light the current page (Clients
+  // showed Today active, Denis 2026-12-26). URL is the fallback.
+  const activeKey = coachNavHome(activeKeyProp || seg || "today");
+  const orderedNav = desktopWeb
+    ? ["today", "clients", "calendar", "review", "business", "resources"].map((k) => COACH_NAV.find((i) => i.key === k)).filter(Boolean)
+    : COACH_NAV;
+  const items = [...orderedNav, COACH_SETTINGS_NAV].map((item) => ({ ...item, name: item.label }));
 
   // Swipe left on the menu collapses one step: Full -> Icons -> Hide.
   const menuTouch = {
@@ -118,7 +125,7 @@ export function CoachSidebarShell({ children }) {
 
   return (
     <div data-coach-menu={mode} style={{ display: "flex", minHeight: "100dvh", width: "100%" }}>
-      <nav aria-label="Coach" aria-hidden={hidden || undefined} data-coach-shell={mode} data-coach-layout={layout} {...menuTouch} style={{
+      <nav aria-label="Coach" aria-hidden={hidden || undefined} data-coach-shell-desktop={desktopWeb && !rail && !hidden ? "true" : undefined} data-coach-shell={mode} data-coach-layout={layout} {...menuTouch} style={{
         width: COACH_MENU_WIDTHS[mode], flexShrink: 0, position: "sticky", top: 0, alignSelf: "flex-start", height: "100dvh",
         overflowY: "auto", overflowX: "hidden", background: "color-mix(in srgb, var(--card) 55%, transparent)", backdropFilter: "blur(18px) saturate(1.5)", WebkitBackdropFilter: "blur(18px) saturate(1.5)",
         borderRight: hidden ? "none" : `${BRAND.hairline} solid ${BRAND.line}`,
@@ -130,14 +137,22 @@ export function CoachSidebarShell({ children }) {
       }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: rail ? "center" : "space-between", gap: 8, padding: rail ? "2px 0 14px" : "2px 10px 14px" }}>
           <div style={{ textAlign: rail ? "center" : "left" }}>
-            <div style={{ fontFamily: BRAND.display, fontSize: rail ? 20 : 19, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text }}>{rail ? "F" : "Forge"}</div>
-            {!rail && <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", marginTop: 2 }}>Coach</div>}
+            <div style={{ fontFamily: BRAND.display, fontSize: rail ? 20 : 22, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text }}>{rail ? "F" : <>Forge <span style={{ fontSize: 9, letterSpacing: "0.14em", background: BRAND.card2, color: BRAND.muted, borderRadius: 6, padding: "3px 6px", verticalAlign: "middle" }}>COACH</span></>}</div>
+            {!rail && !desktopWeb && <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", marginTop: 2 }}>Coach</div>}
           </div>
           {!rail && (
             <button type="button" aria-label="Collapse menu to icons" title="Icons" tabIndex={hidden ? -1 : undefined}
               onClick={() => setMode("icons")} style={chevronBtn}>‹‹</button>
           )}
         </div>
+        {desktopWeb && !rail && (
+          <button type="button" aria-label="Search clients" data-desktop-menu-search="true"
+            onClick={() => document.querySelector("[data-desktop-search]")?.focus()}
+            style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 40, margin: "2px 0 12px", padding: "0 12px", borderRadius: 12, border: `${BRAND.hairline} solid ${BRAND.line}`, background: "transparent", color: BRAND.dim, fontFamily: BRAND.sans, fontSize: 13, cursor: "pointer", boxSizing: "border-box" }}>
+            <span aria-hidden="true">⌕</span><span style={{ flex: 1, textAlign: "left" }}>Search</span>
+            <kbd style={{ fontFamily: BRAND.sans, fontSize: 10.5, fontWeight: 700, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 6, padding: "2px 6px" }}>⌘K</kbd>
+          </button>
+        )}
         {rail && (
           <button type="button" aria-label="Expand menu" title="Full menu" tabIndex={hidden ? -1 : undefined}
             onClick={() => setMode("full")} style={{ ...chevronBtn, alignSelf: "center", marginBottom: 8 }}>››</button>
@@ -174,11 +189,40 @@ export function CoachSidebarShell({ children }) {
                 }}
               >
                 <span style={{ display: "grid", placeItems: "center", width: 18, height: 18, flexShrink: 0, color: active ? "var(--accent)" : BRAND.dim }}>{iconFor(item)}</span>
-                {!rail && item.name}
+                {!rail && <span style={{ flex: 1 }}>{item.name}</span>}
+                {!rail && desktopWeb && item.key === "clients" && clientsCount != null && <span style={{ fontSize: 11, fontWeight: 700, background: "color-mix(in srgb, var(--accent) 16%, transparent)", borderRadius: 999, padding: "2px 8px" }}>{clientsCount}</span>}
+                {!rail && desktopWeb && item.key === "review" && reviewCount > 0 && <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, background: "#2563EB" }} /><span style={{ fontSize: 11, fontWeight: 700, background: "color-mix(in srgb, var(--accent) 16%, transparent)", borderRadius: 999, padding: "2px 8px" }}>{reviewCount}</span></span>}
               </button>
             </div>
           );
         })}
+        {desktopWeb && !rail && (
+          <div data-desktop-menu-extra="true" style={{ marginTop: 18, display: "grid", gap: 2 }}>
+            <div style={{ color: BRAND.dim, fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", padding: "0 12px 6px" }}>Your programs</div>
+            {[["Strength", "templates"], ["Hybrid", "templates"], ["Small Group", "buddypairs"]].map(([name, key]) => (
+              <button key={name} type="button" onClick={() => navigate(`/coach/${key}`)}
+                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 40, padding: "8px 12px", borderRadius: 999, border: "none", background: "transparent", color: BRAND.muted, fontFamily: BRAND.sans, fontSize: 13.5, fontWeight: 600, cursor: "pointer", textAlign: "left", boxSizing: "border-box" }}>
+                <span aria-hidden="true" style={{ color: BRAND.dim }}>◇</span>{name}
+              </button>
+            ))}
+            <div style={{ margin: "14px 2px 4px", padding: 14, borderRadius: 16, border: `${BRAND.hairline} solid ${BRAND.line}` }}>
+              <div style={{ fontFamily: BRAND.display, fontSize: 14, fontWeight: 700, color: BRAND.text }}>Weekly template</div>
+              <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 3 }}>Plan next week in bulk</div>
+              <button type="button" onClick={() => navigate("/coach/templates")}
+                style={{ background: "none", border: "none", padding: 0, marginTop: 10, color: BRAND.accent, fontFamily: BRAND.sans, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>
+                Open template →
+              </button>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 10px 2px" }}>
+              <span aria-hidden="true" style={{ width: 38, height: 38, borderRadius: "50%", background: BRAND.card2, color: BRAND.muted, display: "grid", placeItems: "center", fontSize: 12, fontWeight: 800 }}>{coachName.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: BRAND.text }}>{coachName}</span>
+                <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5 }}>Head Coach</span>
+              </span>
+              <span aria-hidden="true" style={{ color: BRAND.dim }}>···</span>
+            </div>
+          </div>
+        )}
         <div style={{ marginTop: "auto", paddingTop: 14 }}>
           {rail ? (
             <button type="button" aria-label="Hide menu, full screen" title="Hide menu" tabIndex={hidden ? -1 : undefined}

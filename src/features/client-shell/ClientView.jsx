@@ -199,7 +199,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
     return (
       <CoachSidebarShell>
       <div data-app="coach" data-coach-desktop={coachDesktopWeb ? "true" : undefined} style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans }}>
-        <header style={{ borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "8px 10px" : 14, display: "flex", gap: 9, alignItems: "center", position: "sticky", top: 0, background: "color-mix(in srgb, var(--page) 96%, transparent)", backdropFilter: "blur(16px)", zIndex: 80, maxWidth: "100%", overflow: "hidden" }}>
+        <header className={coachDesktopWeb ? "desktop-header" : undefined} style={{ borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "8px 10px" : 14, display: "flex", gap: 9, alignItems: "center", position: "sticky", top: 0, background: "color-mix(in srgb, var(--page) 96%, transparent)", backdropFilter: "blur(16px)", zIndex: 80, maxWidth: "100%", overflow: "hidden" }}>
           <BackButton onClick={back} />
           {!coachWide && <ClientAvatar client={client} size={isMobile ? 44 : 56} />}
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 17 : 19, fontWeight: 700, letterSpacing: "-0.03em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div><div style={{ color: BRAND.muted, fontWeight: 600, fontSize: 11.5 }}>{client.goals?.join(" + ") || client.goal}</div></div>

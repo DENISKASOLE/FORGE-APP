@@ -34,3 +34,16 @@ describe("coach menu collapse Full Icons Hide (Denis 2026-12-22)", () => {
     expect(src).toContain('if (layout === "phone") return <>{children}</>;');
   });
 });
+
+describe("sidebar active follows current page (Denis 2026-12-26)", () => {
+  const src = readFileSync(new URL("./CoachSidebarShell.jsx", import.meta.url), "utf8");
+  const dashboard = readFileSync(new URL("./CoachDashboard.jsx", import.meta.url), "utf8");
+  it("shown page wins over URL, URL is fallback", () => {
+    expect(src).toContain("activeKey: activeKeyProp");
+    expect(src).toContain('coachNavHome(activeKeyProp || seg || "today")');
+    expect(src).toContain('aria-current={active ? "page" : undefined}');
+  });
+  it("dashboard passes its current tab/screen to the shell", () => {
+    expect(dashboard).toContain("activeKey={screen ? coachNavHome(screen) : mainTab}");
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  desktopBusinessSnapshot, desktopClientRow, filterDesktopRows, sortDesktopRows,
+  desktopBusinessSnapshot, desktopClientRow, filterDesktopRows, sortDesktopRows, groupReviewQueue, reviewCategoryOf, desktopBusinessRows,
 } from "./desktopCoachModel.js";
 
 const now = new Date("2026-12-25T09:00:00");
@@ -63,5 +63,27 @@ describe("desktop coach client rows", () => {
     expect(snap).toEqual({
       clients: 3, renewSoon: 1, paymentsAttention: 1, toReview: 2, sessionsLeftTotal: 39,
     });
+  });
+});
+
+describe("desktop phase 2 model", () => {
+  it("groups the review queue by category with urgent counts", () => {
+    const notifs = [
+      { id: "1", type: "payment", severity: 0 },
+      { id: "2", type: "no_nutrition_log", severity: 4 },
+      { id: "3", type: "exercise", severity: 4 },
+      { id: "4", type: "mystery", severity: 3 },
+    ];
+    const groups = groupReviewQueue(notifs);
+    expect(groups.find((g) => g.key === "payment")).toMatchObject({ count: 1, urgent: 1 });
+    expect(groups.find((g) => g.key === "nutrition").count).toBe(1);
+    expect(groups.find((g) => g.key === "training").count).toBe(1);
+    expect(reviewCategoryOf(notifs[3])).toBe("other");
+  });
+  it("business rows put overdue and renew-soon first", () => {
+    const rows = [brian, arun, umma].map((c) => desktopClientRow(c, null, now));
+    const sorted = desktopBusinessRows(rows);
+    expect(sorted[0].name).toBe("Umma"); // payment overdue
+    expect(sorted[1].name).toBe("Arun"); // 3 left
   });
 });
