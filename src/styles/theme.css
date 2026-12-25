@@ -578,3 +578,20 @@ html[data-coach="true"] .app-shell::after { width: 100vw; }
    over the full-screen page; tapping it brings the menu back. */
 .coach-menu-handle { animation: coach-handle-dim .4s ease 3.5s forwards; }
 @keyframes coach-handle-dim { to { opacity: .45; } }
+
+/* Dedicated desktop coach web layout (Denis, 2026-12-25). Scoped to the
+   desktop coach surfaces only; phone/tablet/client never render these
+   classes. Mouse hover + keyboard focus for dense rows and table rows. */
+@media (hover: hover) and (pointer: fine) {
+  .desktop-row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent) !important; }
+}
+.desktop-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Coach desktop uses the full browser width: no 1180/1280 letterbox cap
+   on the coach main column at computer width. Coach shell only. */
+@media (min-width: 1180px) {
+  [data-coach-desktop="true"] main { max-width: none !important; }
+}
+@media (max-width: 1399px) {
+  .desktop-clients-grid { grid-template-columns: minmax(0,1fr) 280px !important; }
+  .desktop-col-last { display: none; }
+}

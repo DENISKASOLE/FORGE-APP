@@ -11,7 +11,7 @@ import { SettingsTitle, SettingsProfileHeader, SettingsGroup, SettingsRow, Setti
 import { HeroCard, SectionCard, ListRow, KpiRow, InsightCard, SegmentedControl, ProgressBar } from "../../components/ui/DesignSystem.jsx";
 import { CoachIcon } from "../../components/ui/CoachIcon.jsx";
 import { coachModalBackdrop, coachPanelCard } from "../../components/ui/modal.js";
-import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout, useCoachDesktop } from "../../lib/browser.js";
 import { compressImage } from "../../lib/compressImage.js";
 import { uploadClientPhoto, uploadTrainerPhoto, deleteClientPhoto, usePhotoUrl, isStoragePath } from "../../lib/storage.js";
 import { uid } from "../../lib/uid.js";
@@ -41,6 +41,7 @@ import { BuddyPairsScreen } from "./BuddyPairs.jsx";
 import { PackageDesigner } from "./PackageDesigner.jsx";
 import { loadTodaysAgenda } from "./coachHelpers.js";
 import { CoachSidebarShell } from "./CoachSidebarShell.jsx";
+import { DesktopTopBar, DesktopToday, DesktopClients } from "./DesktopCoach.jsx";
 import { WhatsAppHomeCard, WhatsAppMessagesScreen } from "./WhatsAppMessages.jsx";
 import { CoachChallengesScreen } from "../challenges/ChallengeScreens.jsx";
 import { FinancesScreen } from "../finance/FinancesScreen.jsx";
@@ -1038,6 +1039,9 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   const coachLayout = useCoachLayout();
   const isPhoneShell = coachLayout === "phone";
   const isTablet = coachLayout === "rail";
+  // Dedicated desktop web layout at computer width only (>=1180px);
+  // phone/tablet render exactly as before.
+  const isDesktopWeb = useCoachDesktop();
   const typeFilter = clientTypeFilter;
   function adherenceSortValue(c) { const a = overallAdherence(c.program, c.trainingLogs); return a.total > 0 ? a.pct : 101; }
   const notifications = computeNotifications(clients);
@@ -1130,6 +1134,15 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   else if (screen === "foods") body = <FoodsLibraryScreen trainerId={user.id} onBack={goHome} />;
   else if (screen === "whatsapp") body = <WhatsAppMessagesScreen trainerId={user.id} clients={clients} updateClient={updateClientLocal} onBack={goHome} />;
   else if (screen === "nutrition_dashboard") body = <CoachNutritionDashboard clients={clients} selectClient={selectClient} updateClient={updateClientLocal} onBack={goHome} />;
+  else if (mainTab === "today" && isDesktopWeb) body = (
+    <DesktopToday
+      user={user} clients={clients} notifications={notifications}
+      attentionFor={(c) => clientAttention(c, notifications)}
+      onTile={(k) => (k === "review" || k === "calendar" || k === "business" ? setTab(k) : openTool(k, "today"))}
+      onOpenClients={() => setTab("clients")}
+      selectClient={selectClient} updateClient={updateClientLocal}
+    />
+  );
   else if (mainTab === "today") body = (
     <CoachHome
       updateClient={updateClientLocal}
@@ -1137,6 +1150,14 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
       templatesCount={templatesCount} trialsCount={trialsCount}
       onTile={(k) => (k === "review" || k === "calendar" ? setTab(k) : openTool(k, "today"))} onOpenClients={() => setTab("clients")}
       selectClient={selectClient}
+    />
+  );
+  else if (mainTab === "clients" && isDesktopWeb) body = (
+    <DesktopClients
+      clients={clients} notifications={notifications}
+      attentionFor={(c) => clientAttention(c, notifications)}
+      selectClient={selectClient} onAddClient={() => setShowAdd(true)}
+      onTitleClick={secretTap} privateOn={privateOn} onLock={() => setPrivateUnlocked(false)}
     />
   );
   else if (mainTab === "clients") body = (
@@ -1178,7 +1199,7 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
   else body = <CoachSettingsTab user={user} trainer={trainer} onEditProfile={() => setShowSettings(true)} clientsCount={clients.length} syncStatus={syncStatus} onOpenTool={(k) => openTool(k, "settings")} />;
   return (
     <CoachSidebarShell>
-    <div data-app="coach" style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: isPhoneShell ? 96 : 0 }}>
+    <div data-app="coach" data-coach-desktop={isDesktopWeb ? "true" : undefined} style={{ minHeight: "100dvh", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans, paddingBottom: isPhoneShell ? 96 : 0 }}>
       <header style={{ position: "sticky", top: 0, zIndex: 50, background: "color-mix(in srgb, var(--page) 93%, transparent)", backdropFilter: "blur(16px)", borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "10px 12px" : "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ fontFamily: BRAND.display, width: isMobile ? 38 : 44, height: isMobile ? 38 : 44, borderRadius: "50%", background: BRAND.card2, border: `${BRAND.hairline} solid ${BRAND.line}`, overflow: "hidden", display: "grid", placeItems: "center", color: BRAND.gold, fontWeight: 500 }}>
@@ -1189,14 +1210,17 @@ export function CoachDashboard({ user, trainer, setTrainer, clients: allClients,
             <div style={{ color: BRAND.muted, fontSize: 11, fontWeight: 500 }}>Coach {trainer?.name || user.email?.split("@")[0]}</div>
           </div>
         </div>
-        <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {isDesktopWeb && (
+          <DesktopTopBar clients={clients} selectClient={selectClient} onAddClient={() => setShowAdd(true)} syncStatus={syncStatus} />
+        )}
+        <span style={{ display: isDesktopWeb ? "none" : "flex", alignItems: "center", gap: 10 }}>
           <span style={{ color: syncStatus === "offline" ? BRAND.yellow : syncStatus === "syncing" ? BRAND.blue : BRAND.green, fontSize: 12, fontWeight: 500 }}>
             {syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced"}
           </span>
           {isPhoneShell && <button type="button" aria-label="Settings" onClick={() => { setScreen(null); setTab("settings"); }} style={{ width: 40, height: 40, borderRadius: 999, border: `${BRAND.hairline} solid ${BRAND.line}`, background: BRAND.card, color: BRAND.muted, display: "grid", placeItems: "center", cursor: "pointer" }}><NavIcon name="gear" size={19} color="currentColor" /></button>}
         </span>
       </header>
-      <main style={{ width: "100%", maxWidth: isPhoneShell ? 480 : isTablet ? "none" : 1280, margin: "0 auto", padding: isPhoneShell ? 12 : isTablet ? 20 : 24, boxSizing: "border-box", overflowX: "clip" }}>
+      <main style={{ width: "100%", maxWidth: isPhoneShell ? 480 : isDesktopWeb ? "none" : isTablet ? "none" : 1280, margin: "0 auto", padding: isPhoneShell ? 12 : isDesktopWeb ? "20px 28px 32px" : isTablet ? 20 : 24, boxSizing: "border-box", overflowX: "clip" }}>
         <div key={screen || tab} className={screen ? "fx-push" : "fx-screen"}>{body}</div>
       </main>
       {isPhoneShell && <CoachBottomNav tab={screen ? coachNavHome(screen) : mainTab} setTab={(t) => { setScreen(null); setNavStack([]); setTab(t); }} unread={notifications.length} />}

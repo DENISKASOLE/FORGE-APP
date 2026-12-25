@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { keyboardOpenFromViewport, coachLayoutForWidth } from "./browser.js";
+import { keyboardOpenFromViewport, coachLayoutForWidth, isCoachDesktopWidth } from "./browser.js";
 
 describe("keyboardOpenFromViewport (nav must never ride above keyboard)", () => {
   it("detects iOS keyboard shrinking the visual viewport", () => {
@@ -19,5 +19,16 @@ describe("coachLayoutForWidth (tablet shell ladder)", () => {
     expect(coachLayoutForWidth(1023)).toBe("rail");
     expect(coachLayoutForWidth(1180)).toBe("sidebar");
     expect(coachLayoutForWidth(1440)).toBe("sidebar");
+  });
+});
+
+describe("isCoachDesktopWidth (dedicated desktop coach web)", () => {
+  it("desktop layout starts at 1180, tablet below stays tablet", () => {
+    expect(isCoachDesktopWidth(390)).toBe(false);
+    expect(isCoachDesktopWidth(820)).toBe(false);
+    expect(isCoachDesktopWidth(1179)).toBe(false);
+    expect(isCoachDesktopWidth(1180)).toBe(true);
+    expect(isCoachDesktopWidth(1440)).toBe(true);
+    expect(isCoachDesktopWidth(0)).toBe(false);
   });
 });
