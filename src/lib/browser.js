@@ -43,6 +43,23 @@ export function useCoachLayout() {
   }, []);
   return layout;
 }
+// Dedicated desktop coach web layout (Denis, 2026-12-25): at computer
+// width the coach side gets its own dense multi-pane layout instead of
+// the tablet sidebar stretched wide. Additive only - coachLayoutForWidth
+// above is unchanged, so phone/tablet behaviour cannot move.
+export const COACH_DESKTOP_MIN_WIDTH = 1180;
+export function isCoachDesktopWidth(width) {
+  return !!width && width >= COACH_DESKTOP_MIN_WIDTH;
+}
+export function useCoachDesktop() {
+  const [desktop, setDesktop] = useState(() => isCoachDesktopWidth(typeof window !== "undefined" ? window.innerWidth : 0));
+  useEffect(() => {
+    const onResize = () => setDesktop(isCoachDesktopWidth(window.innerWidth));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return desktop;
+}
 export function useIsMobile(breakpoint = 760) {
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" ? window.innerWidth <= breakpoint : false);
   useEffect(() => {

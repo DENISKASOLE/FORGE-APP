@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/Button.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { NotFound } from "../../components/NotFound.jsx";
 import { InjuryBanner } from "../../components/ui/InjuryBanner.jsx";
-import { useIsMobile, useCoachLayout } from "../../lib/browser.js";
+import { useIsMobile, useCoachLayout, useCoachDesktop } from "../../lib/browser.js";
 import { paymentStatus } from "../../lib/clientData.js";
 import { CheckInsTab } from "../checkin/CheckInsTab.jsx";
 import { MessagesTab } from "../messages/MessagesTab.jsx";
@@ -104,6 +104,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   const isMobile = useIsMobile(520);
   // Coach shell ladder; client branch below never reads this.
   const coachLayout = useCoachLayout();
+  const coachDesktopWeb = useCoachDesktop();
   const coachWide = isCoach && coachLayout !== "phone";
   const isDesktop = coachLayout === "sidebar";
   const isOnline = client.clientType === "Online";
@@ -197,14 +198,14 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
   if (isCoach) {
     return (
       <CoachSidebarShell>
-      <div data-app="coach" style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans }}>
+      <div data-app="coach" data-coach-desktop={coachDesktopWeb ? "true" : undefined} style={{ minHeight: "100dvh", width: "100%", maxWidth: "100%", overflowX: "clip", background: BRAND.bg, color: BRAND.text, fontFamily: BRAND.sans }}>
         <header style={{ borderBottom: `${BRAND.hairline} solid ${BRAND.line}`, padding: isMobile ? "8px 10px" : 14, display: "flex", gap: 9, alignItems: "center", position: "sticky", top: 0, background: "color-mix(in srgb, var(--page) 96%, transparent)", backdropFilter: "blur(16px)", zIndex: 80, maxWidth: "100%", overflow: "hidden" }}>
           <BackButton onClick={back} />
           {!coachWide && <ClientAvatar client={client} size={isMobile ? 44 : 56} />}
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: BRAND.display, fontSize: isMobile ? 17 : 19, fontWeight: 700, letterSpacing: "-0.03em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div><div style={{ color: BRAND.muted, fontWeight: 600, fontSize: 11.5 }}>{client.goals?.join(" + ") || client.goal}</div></div>
         </header>
         <InjuryBanner client={client} />
-        <main style={{ width: "100%", maxWidth: coachLayout === "phone" ? 430 : isDesktop ? 1280 : "none", margin: "0 auto", padding: coachLayout === "phone" ? "6px 8px 12px" : isDesktop ? 24 : 20, boxSizing: "border-box", overflowX: "clip" }}>
+        <main style={{ width: "100%", maxWidth: coachLayout === "phone" ? 430 : coachDesktopWeb ? "none" : isDesktop ? 1280 : "none", margin: "0 auto", padding: coachLayout === "phone" ? "6px 8px 12px" : coachDesktopWeb ? "20px 28px 32px" : isDesktop ? 24 : 20, boxSizing: "border-box", overflowX: "clip" }}>
           {coachWide && (
             <div data-client-detail-header="true" style={{ display: "flex", gap: 20, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
               <ClientAvatar client={client} size={isDesktop ? 150 : 120} />
@@ -317,6 +318,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
               avatar={<ClientAvatar client={client} size={54} />}
             />
             <SettingsGroup label="Your coaching">
+              {isSelfGuided && <SettingsRow icon="program" color={BRAND.green} title="My program" sub={client.program ? `${client.program.name || "Current program"} · Change anytime` : "Find a program that fits you"} onClick={() => { setDeepLink({ tab: "program", selfGuidedScreen: "questions", origin: "me_hub", nonce: Date.now() }); setTab("program"); }} />}
               {!isCoach && <SettingsRow icon="msg" color={BRAND.green} title="Message your coach" sub="Opens WhatsApp" onClick={() => handleMeOpen("whatsapp")} />}
               {!isCoach && <SettingsRow icon="sparkle" color={BRAND.blue} title="AI Coach" sub="Chat anytime" onClick={() => setTab("ai_coach")} />}
               {isInPerson && <SettingsRow icon="calendar" color={BRAND.yellow} title="My sessions" sub={sessionsSub(client)} onClick={() => setTab("sessions")} />}
@@ -345,7 +347,7 @@ export function ClientView({ client, updateClient, back, refresh, isCoach = true
       {showSettings && <ClientSettingsModal client={client} onClose={() => setShowSettings(false)} />}
       {showPolicies && <CoachingPoliciesSheet onClose={() => setShowPolicies(false)} />}
       <QuickLogMenu client={client} updateClient={updateClient} open={false} onClose={() => {}} view={quickView} setView={setQuickView} />
-      <ClientBottomNav tab={tab} setTab={setTab} client={client} unread={unreadMessages} hidden={trainHideNav} />
+      <ClientBottomNav tab={tab} setTab={(next) => { setDeepLink(null); setTab(next); }} client={client} unread={unreadMessages} hidden={trainHideNav} />
     </div>
     </ParqGate>
   );
