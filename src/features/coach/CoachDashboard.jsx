@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { supabase } from "../../supabaseClient.js";
 import { BRAND } from "../../theme/tokens.js";
@@ -29,6 +29,7 @@ import { normalizePlans, normalizeLogs, normalizeMarks } from "../../lib/nutriti
 import { buildProgramDays, cloneWithNewIds, programNameForClient } from "../../lib/programModel.js";
 import { overallAdherence, recentPBsAcrossHistory } from "../progress/ProgressTab.jsx";
 import { ExerciseLibraryScreen, ProgramBuilder } from "../train/TrainScreens.jsx";
+import { SELF_GUIDED_TEMPLATES, programFromSelfGuidedTemplate } from "../train/selfGuided.js";
 import { CoachContentScreen } from "../learn/LearnTab.jsx";
 import { INTAKE_FORM } from "../profile/IntakeForm.jsx";
 import { ClientAvatar } from "../client-shell/ClientShellUI.jsx";
@@ -794,17 +795,30 @@ export function CoachTemplates({ user, clients, refresh, onBack }) {
     save(templates.filter((x) => x.id !== t.id));
   }
   async function saveEditedTemplate(updatedProgram) {
-    const next = templates.map((t) => (t.id === editingTemplate.id ? { ...t, name: updatedProgram.name || t.name, goal: updatedProgram.goal, weeks: updatedProgram.weeks.length, program: updatedProgram } : t));
-    await save(next);
+    if (editingTemplate.builtin) {
+      // Built-in designed templates stay clean: edits save as your copy.
+      const copy = { id: uid(), name: updatedProgram.name || editingTemplate.name, goal: updatedProgram.goal || editingTemplate.goal, weeks: updatedProgram.weeks.length, program: updatedProgram, savedAt: isoDate(), sourceTemplateId: editingTemplate.sourceTemplateId };
+      await save([...templates, copy]);
+      showToast(`Saved "${copy.name}" to your templates.`, "success");
+    } else {
+      const next = templates.map((t) => (t.id === editingTemplate.id ? { ...t, name: updatedProgram.name || t.name, goal: updatedProgram.goal, weeks: updatedProgram.weeks.length, program: updatedProgram } : t));
+      await save(next);
+    }
     setEditingTemplate(null);
   }
+  const builtinTemplates = useMemo(() => SELF_GUIDED_TEMPLATES.map((t) => ({
+    id: `builtin-${t.id}`, sourceTemplateId: t.id, builtin: true,
+    name: t.name, goal: t.goal, days: t.days, level: t.level,
+    equipment: t.equipment, duration: t.duration, description: t.description, weeks: 8,
+    program: programFromSelfGuidedTemplate(t, {}),
+  })), []);
   function startAssign(t) { setAssigningTemplate(t); setAssignClientId(""); }
   async function confirmAssign() {
     const client = clients.find((c) => c.id === assignClientId);
     if (!client) return;
     if (!await confirmDialog(`Assign "${assigningTemplate.name}" to ${client.name}? ${client.program ? "This replaces their current program." : ""} Logged history is never touched.`, { confirmLabel: "Assign" })) return;
     setAssigning(true);
-    const nextProgram = { ...cloneWithNewIds(assigningTemplate.program), id: uid(), name: programNameForClient(assigningTemplate.program?.name, client.name), startDate: isoDate(), templateId: assigningTemplate.id };
+    const nextProgram = { ...cloneWithNewIds(assigningTemplate.program), id: uid(), name: programNameForClient(assigningTemplate.program?.name, client.name), startDate: isoDate(), templateId: assigningTemplate.sourceTemplateId || assigningTemplate.id };
     const { error } = await upsertSection(client.id, "program", nextProgram);
     setAssigning(false);
     if (error) { showToast(error.message || "Couldn't assign that template. Check your connection and try again.", "error"); return; }
@@ -825,14 +839,41 @@ export function CoachTemplates({ user, clients, refresh, onBack }) {
       <BackButton onClick={onBack} style={{ justifySelf: "start" }} />
       <div>
         <div style={{ fontFamily: BRAND.display, fontSize: 24, fontWeight: 500, letterSpacing: "-0.01em" }}>Templates</div>
-        <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>{templates.length} saved program{templates.length === 1 ? "" : "s"}</div>
+        <div style={{ color: BRAND.muted, fontSize: 13, fontWeight: 400, marginTop: 3 }}>{builtinTemplates.length} designed programs · {templates.length} saved by you</div>
       </div>
+      <div style={{ fontFamily: BRAND.display, fontSize: 17, fontWeight: 600 }}>Designed templates</div>
+      <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(auto-fit,minmax(320px,1fr))" : "minmax(0,1fr)", gap: 14, alignItems: "start" }}>
+      {builtinTemplates.map((t) => {
+        const isAssigning = assigningTemplate?.id === t.id;
+        return (
+          <Card key={t.id} flat style={{ padding: 14 }}>
+            <div style={{ fontWeight: 500, fontSize: 16 }}>{t.name}</div>
+            <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 3 }}>{t.days} days a week · 8 weeks · {t.goal} · {t.level} · {t.equipment}</div>
+            <div style={{ color: BRAND.muted, fontSize: 13, lineHeight: 1.55, marginTop: 8 }}>{t.description}</div>
+            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+              <Button onClick={() => (isAssigning ? setAssigningTemplate(null) : startAssign(t))} style={{ fontSize: 12, padding: "8px 14px" }}>{isAssigning ? "Cancel" : "Assign to client"}</Button>
+              <Button variant="dark" onClick={() => setEditingTemplate(t)} style={{ fontSize: 12, padding: "8px 14px" }}>View / Edit</Button>
+            </div>
+            {isAssigning && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12, paddingTop: 12, borderTop: `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
+                <select value={assignClientId} onChange={(e) => setAssignClientId(e.target.value)} style={inputStyle({ maxWidth: 280, flex: 1 })}>
+                  <option value="">Choose a client...</option>
+                  {[...clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <option key={c.id} value={c.id}>{c.name}{c.program ? " (has a program)" : ""}</option>)}
+                </select>
+                <Button disabled={!assignClientId || assigning} onClick={confirmAssign}>{assigning ? "Assigning..." : "Confirm assign"}</Button>
+              </div>
+            )}
+          </Card>
+        );
+      })}
+      </div>
+      <div style={{ fontFamily: BRAND.display, fontSize: 17, fontWeight: 600, marginTop: 6 }}>Your saved templates</div>
       {loading && <Skeleton />}
       {!loading && templates.length === 0 && (
         <Card>
-          <div style={{ color: BRAND.text, fontWeight: 500, marginBottom: 6 }}>No templates yet</div>
+          <div style={{ color: BRAND.text, fontWeight: 500, marginBottom: 6 }}>No saved templates yet</div>
           <div style={{ color: BRAND.muted, fontSize: 13, lineHeight: 1.55 }}>
-            Open a client, build a program, then hit <b style={{ color: BRAND.gold, fontWeight: 500 }}>Save as Template</b> in the builder. It'll show up here and you can assign it to any client.
+            Edit a designed template above and save it as your copy, or open a client, build a program, then hit <b style={{ color: BRAND.gold, fontWeight: 500 }}>Save as Template</b> in the builder.
           </div>
         </Card>
       )}
