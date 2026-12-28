@@ -35,3 +35,34 @@ export function swapOptions({ originalName, library = [], programSubs = null, is
   const exact = names.some((n) => norm(n) === q);
   return { options, allowTyped: !exact, limited: false, total: options.length };
 }
+
+export const SWAP_REASONS = ["Machine busy", "Pain", "No equipment"];
+
+// Self-guided clients are not limited to coach-approved swaps: coach
+// substitutes stay first as the recommended choices, and search opens
+// the existing merged library. Coach-led clients keep the old limit.
+export function selfGuidedSwapOptions({ originalName, library = [], programSubs = null, query = "" }) {
+  const recommended = substitutesFor(originalName, library, programSubs);
+  const q = norm(query);
+  if (!q) return { options: recommended, recommended, allowTyped: false, limited: false, total: recommended.length };
+  const byKey = new Map();
+  for (const it of library || []) if (it?.name) byKey.set(norm(it.name), it.name);
+  for (const n of EXERCISE_LIBRARY) if (!byKey.has(norm(n))) byKey.set(norm(n), n);
+  const names = [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  const matches = names.filter((n) => norm(n).includes(q) && norm(n) !== norm(originalName));
+  const recommendedMatches = recommended.filter((n) => norm(n).includes(q));
+  const options = [...new Set([...recommendedMatches, ...matches])].slice(0, 12);
+  return { options, recommended, allowTyped: false, limited: false, total: options.length };
+}
+
+// A swap changes the exercise for this session only. Sets (targets are
+// read from the program exercise by index, logged values live here)
+// are preserved exactly, including done state.
+export function swappedEntry(entry, name, reason = "") {
+  return {
+    ...entry,
+    substitutedName: name || "",
+    swapReason: name ? (SWAP_REASONS.includes(reason) ? reason : "") : "",
+    sets: (entry?.sets || []).map((s) => ({ ...s })),
+  };
+}
