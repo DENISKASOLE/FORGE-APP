@@ -1152,3 +1152,70 @@ export function applySelfGuidedAnswers(profile, answers = {}) {
     },
   };
 }
+
+// ---------- Phase 1: own nutrition targets + program history ----------
+export function isSelfGuided(profileOrClient) {
+  return normalizeAccess(profileOrClient).mode === "self-guided";
+}
+
+const TARGET_KEYS = ["kcal", "protein", "carbs", "fat"];
+export function normalizeNutritionTargets(value) {
+  if (!value || typeof value !== "object") return null;
+  const targets = {};
+  for (const key of TARGET_KEYS) {
+    const n = Math.round(Number(value[key]));
+    targets[key] = Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  return targets.kcal > 0 ? targets : null;
+}
+export function nutritionTargetsOf(profileOrClient) {
+  return normalizeNutritionTargets(selfGuidedOf(profileOrClient).nutritionTargets);
+}
+export function applyNutritionTargets(profile, targets) {
+  const p = profileOf(profile);
+  const sg = selfGuidedOf(p);
+  const normalized = normalizeNutritionTargets(targets);
+  const selfGuided = { ...sg };
+  if (normalized) selfGuided.nutritionTargets = { ...normalized, updatedAt: new Date().toISOString() };
+  else delete selfGuided.nutritionTargets;
+  return { ...p, selfGuided };
+}
+
+function programMeta(program, answers) {
+  if (!program) return null;
+  return {
+    id: program.id || null,
+    name: program.name || "My program",
+    goal: program.goal || "",
+    sourceTemplateId: program.sourceTemplateId || null,
+    startDate: program.startDate || null,
+    answers: clonePlain(answers || program.selfGuidedAnswers || {}),
+  };
+}
+// Switching replaces the live program (existing model), but logged
+// sessions live separately in training_logs and are never touched.
+// Keep a small metadata history on the profile so the previous
+// program is not silently forgotten; no full program copies, so this
+// adds no meaningful storage.
+export function recordProgramChange(profile, { previous = null, next = null, answers = {} } = {}) {
+  const p = profileOf(profile);
+  const sg = selfGuidedOf(p);
+  const now = new Date().toISOString();
+  const history = Array.isArray(sg.programHistory) ? clonePlain(sg.programHistory) : [];
+  const previousMeta = programMeta(previous, previous?.selfGuidedAnswers);
+  if (previousMeta && previousMeta.id !== next?.id) {
+    history.push({ ...previousMeta, endedAt: now });
+  }
+  return {
+    ...p,
+    selfGuided: {
+      ...sg,
+      programHistory: history.slice(-20),
+      currentProgram: next ? { ...programMeta(next, answers), startedAt: now } : sg.currentProgram || null,
+    },
+  };
+}
+export function programHistoryOf(profileOrClient) {
+  const history = selfGuidedOf(profileOrClient).programHistory;
+  return Array.isArray(history) ? clonePlain(history) : [];
+}
