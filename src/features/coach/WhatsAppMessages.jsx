@@ -18,7 +18,7 @@ import { KINDS, buildQueue, mergedSettings, waLink, waNumber, DEFAULT_TEMPLATES 
 import { BackButton } from "../../components/ui/BubbleButton.jsx";
 import { openWhatsApp } from "../../lib/externalLinks.js";
 
-const WA_GREEN = "#25D366";
+const WA_GREEN = "#111111"; // black action, brand green retired coach side
 const kindLabel = Object.fromEntries(KINDS.map((k) => [k.kind, k.label]));
 
 // Small card for the coach Home screen.

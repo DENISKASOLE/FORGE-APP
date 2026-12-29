@@ -28,7 +28,7 @@ const label = {
 };
 const panel = {
   background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`,
-  borderRadius: "var(--radius-card-v2)", overflow: "hidden", minWidth: 0, boxShadow: "0 18px 44px -28px rgba(4,51,47,.35)",
+  borderRadius: "var(--radius-card-v2)", overflow: "hidden", minWidth: 0, boxShadow: "0 18px 44px -28px rgba(17,17,17,.14)",
 };
 const panelHead = {
   display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10,
@@ -41,25 +41,24 @@ const linkBtn = {
   fontFamily: BRAND.sans, fontSize: 12.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
 };
 const empty = { color: BRAND.muted, fontSize: 12.5, padding: "14px 16px" };
-// Vivid semantic colour, full strength, only in a few places (stat
-// icons, session/status dots, progress). Explicit hex because the
-// coach theme remaps --blue to teal.
-export const DESKTOP_VIVID = ["#0E9F8A", "#7C3AED", "#F97316", "#2563EB", "#10B981", "#DB2777"];
-const GRADIENT = "linear-gradient(90deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3)";
+// Black/grey stat icons and dots; red reserved for attention
+// (Payments due). Explicit hex, readable in light and dark coach.
+export const DESKTOP_VIVID = ["#3A3A3A", "#6B675F", "#C8102E", "#55534F", "#222222", "#8A867E"];
+const GRADIENT = "#C8102E"; // primary CTA only
 function vividDot(color) {
   return <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0, display: "inline-block" }} />;
 }
 function sessionDotColor(b, i) {
   const t = `${b.type || ""} ${b.title || ""}`.toLowerCase();
-  if (/hiit|condition/.test(t)) return "#F97316";
-  if (/mobility|stretch/.test(t)) return "#2563EB";
-  if (/check/.test(t)) return "#7C3AED";
-  if (/strength|hypertrophy|upper|lower|posterior|unilateral|functional/.test(t)) return "#10B981";
+  if (/hiit|condition/.test(t)) return "#6B675F";
+  if (/mobility|stretch/.test(t)) return "#8A867E";
+  if (/check/.test(t)) return "#55534F";
+  if (/strength|hypertrophy|upper|lower|posterior|unilateral|functional/.test(t)) return "#111111";
   return DESKTOP_VIVID[i % DESKTOP_VIVID.length];
 }
 
 function Pill({ children, tone }) {
-  const color = tone === "bad" ? "#DC2626" : tone === "warn" ? "#F59E0B" : "#10B981";
+  const color = tone === "bad" ? "#C8102E" : tone === "warn" ? "#8A867E" : "#55534F";
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: BRAND.text, whiteSpace: "nowrap" }}>
       {vividDot(color)}{children}
@@ -166,7 +165,7 @@ export function DesktopTopBar({ clients, selectClient, onAddClient, syncStatus =
           + Quick add
         </button>
         {quickOpen && (
-          <div role="menu" aria-label="Quick add" style={{ position: "absolute", top: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", zIndex: 96, minWidth: 210, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 16, boxShadow: "0 22px 50px -18px rgba(4,51,47,.45)", overflow: "hidden", padding: 6 }}>
+          <div role="menu" aria-label="Quick add" style={{ position: "absolute", top: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", zIndex: 96, minWidth: 210, background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 16, boxShadow: "0 22px 50px -18px rgba(17,17,17,.18)", overflow: "hidden", padding: 6 }}>
             {quickItems.map(([name, fn]) => (
               <button key={name} type="button" role="menuitem" className="desktop-row"
                 onClick={() => { setQuickOpen(false); fn(); }}
@@ -178,10 +177,10 @@ export function DesktopTopBar({ clients, selectClient, onAddClient, syncStatus =
         )}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end" }}>
-        <span data-desktop-date="true" style={{ color: "#fff", fontSize: 12.5, fontWeight: 700, whiteSpace: "nowrap", textShadow: "0 1px 12px rgba(4,51,47,.45)" }}>
+        <span data-desktop-date="true" style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 700, whiteSpace: "nowrap" }}>
           {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
         </span>
-        <span style={{ color: syncStatus === "offline" ? "#F59E0B" : syncStatus === "syncing" ? "#2563EB" : "#10B981", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
+        <span style={{ color: syncStatus === "offline" ? "#C8102E" : "#77736C", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
           {syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced"}
         </span>
         <button type="button" aria-label="Messages" title="WhatsApp queue" onClick={onMessages} style={iconBtn}>
@@ -189,7 +188,7 @@ export function DesktopTopBar({ clients, selectClient, onAddClient, syncStatus =
         </button>
         <button type="button" aria-label={`Notifications${reviewCount ? `, ${reviewCount} to review` : ""}`} title="Review" onClick={onReview} style={iconBtn}>
           <CoachIcon name="bell" size={18} color="currentColor" />
-          {reviewCount > 0 && <span aria-hidden="true" style={{ position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: 999, background: "#2563EB" }} />}
+          {reviewCount > 0 && <span aria-hidden="true" style={{ position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: 999, background: "#C8102E" }} />}
         </button>
         <span aria-label={trainerName} title={trainerName} style={{ ...iconBtn, cursor: "default", fontSize: 12, fontWeight: 800 }}>
           {trainerName.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
@@ -222,22 +221,22 @@ export function DesktopToday({ user, trainerName = "Denis", clients, notificatio
   const inPerson = rows.filter((r) => r.typeKey === "1:1").length;
   const online = rows.filter((r) => r.typeKey === "Online").length;
   const kpis = [
-    { label: "Sessions today", value: agenda ? String(sessions.length) : "…", sub: agenda ? (sessions.length ? `Next ${sessions[0].time || ""}`.trim() : "Nothing booked") : "Loading", icon: "calendar", color: "#0E9F8A", onClick: () => onTile("calendar") },
-    { label: "Active clients", value: String(snapshot.clients), sub: `${inPerson} in person · ${online} online`, icon: "clients", color: "#7C3AED", onClick: onOpenClients },
-    { label: "Payments due", value: formatAED(owed.total), sub: owedClients ? `Across ${owedClients} client${owedClients === 1 ? "" : "s"}` : "All paid up", icon: "payments", color: "#F97316", onClick: () => onTile("business") },
-    { label: "Renew soon", value: String(snapshot.renewSoon), sub: "3 sessions or less left", icon: "analytics", color: "#2563EB", onClick: onOpenClients },
+    { label: "Sessions today", value: agenda ? String(sessions.length) : "…", sub: agenda ? (sessions.length ? `Next ${sessions[0].time || ""}`.trim() : "Nothing booked") : "Loading", icon: "calendar", color: "#3A3A3A", onClick: () => onTile("calendar") },
+    { label: "Active clients", value: String(snapshot.clients), sub: `${inPerson} in person · ${online} online`, icon: "clients", color: "#6B675F", onClick: onOpenClients },
+    { label: "Payments due", value: formatAED(owed.total), sub: owedClients ? `Across ${owedClients} client${owedClients === 1 ? "" : "s"}` : "All paid up", icon: "payments", color: "#C8102E", onClick: () => onTile("business") },
+    { label: "Renew soon", value: String(snapshot.renewSoon), sub: "3 sessions or less left", icon: "analytics", color: "#55534F", onClick: onOpenClients },
   ];
   const todoAction = (n) => (n.type === "payment" ? "Renew" : n.type === "message" ? "Message" : n.type === "food" || String(n.type).includes("nutrition") ? "Review" : "Open");
 
   return (
     <div data-desktop-today="true" style={{ display: "grid", gap: 16 }}>
-      <div className="desktop-greeting" style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", color: "#fff", paddingTop: 8, textShadow: "0 1px 18px rgba(4,51,47,.35)" }}>
+      <div className="desktop-greeting" style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text, paddingTop: 8 }}>
         {greeting}, {firstName}
       </div>
       <div data-desktop-kpis="true" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 14 }}>
         {kpis.map((k) => (
           <button key={k.label} type="button" onClick={k.onClick} aria-label={`${k.label}: ${k.value}`}
-            style={{ fontFamily: BRAND.sans, textAlign: "left", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 20, padding: "18px 20px", cursor: "pointer", color: BRAND.text, boxShadow: "0 18px 44px -28px rgba(4,51,47,.35)", minWidth: 0 }}>
+            style={{ fontFamily: BRAND.sans, textAlign: "left", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: 20, padding: "18px 20px", cursor: "pointer", color: BRAND.text, boxShadow: "0 18px 44px -28px rgba(17,17,17,.14)", minWidth: 0 }}>
             <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: "50%", background: k.color, display: "grid", placeItems: "center", marginBottom: 14 }}>
               <CoachIcon name={k.icon} size={20} color="#fff" />
             </span>
@@ -295,7 +294,7 @@ export function DesktopToday({ user, trainerName = "Denis", clients, notificatio
                 <span style={{ paddingTop: 6 }}>{vividDot(sessionDotColor(b, i))}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", fontSize: 14.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c?.name || b.title || "Session"}</span>
-                  <span style={{ display: "block", color: b.hasInjury ? "#DC2626" : BRAND.muted, fontSize: 12.5, marginTop: 2 }}>
+                  <span style={{ display: "block", color: b.hasInjury ? "#C8102E" : BRAND.muted, fontSize: 12.5, marginTop: 2 }}>
                     {b.hasInjury ? "Watch injury note" : (b.type || "Client session")}
                   </span>
                 </span>
@@ -344,7 +343,7 @@ export function DesktopClients({ clients, notifications, attentionFor, selectCli
     <div data-desktop-clients="true" style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
         <div>
-          <div onClick={onTitleClick} style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", color: "#fff", textShadow: "0 1px 18px rgba(4,51,47,.35)", userSelect: "none" }}>Clients</div>
+          <div onClick={onTitleClick} style={{ fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text, userSelect: "none" }}>Clients</div>
           <div style={pageSub}>{visible.length} shown · {counts.needs} need you · {notifications.length} to review</div>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -495,14 +494,14 @@ export function DesktopClients({ clients, notifications, attentionFor, selectCli
 }
 
 // ---- Phase 2: Review queue | Business | Resources (desktop only) ----
-const pageTitle = { fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", color: "#fff", textShadow: "0 1px 18px rgba(4,51,47,.35)" };
+const pageTitle = { fontFamily: BRAND.display, fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", color: BRAND.text };
 const pageSub = { color: "rgba(255,255,255,.88)", fontSize: 12.5, fontWeight: 600, marginTop: 3 };
 function DestinationCards({ items, onOpen, columns = 3 }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))`, gap: 12 }}>
       {items.map((t) => (
         <button key={t.key} type="button" className="desktop-row" onClick={() => onOpen(t.key)} aria-label={`Open ${t.name}`}
-          style={{ fontFamily: BRAND.sans, textAlign: "left", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", padding: 18, cursor: "pointer", boxShadow: "0 18px 44px -28px rgba(4,51,47,.35)", color: BRAND.text, display: "grid", gap: 10, alignContent: "start" }}>
+          style={{ fontFamily: BRAND.sans, textAlign: "left", background: BRAND.card, border: `${BRAND.hairline} solid ${BRAND.line}`, borderRadius: "var(--radius-card-v2)", padding: 18, cursor: "pointer", boxShadow: "0 18px 44px -28px rgba(17,17,17,.14)", color: BRAND.text, display: "grid", gap: 10, alignContent: "start" }}>
           <span style={{ width: 42, height: 42, borderRadius: "50%", background: DESKTOP_VIVID[items.indexOf(t) % DESKTOP_VIVID.length], display: "grid", placeItems: "center" }}>
             <CoachIcon name={t.icon} size={19} color="#fff" />
           </span>

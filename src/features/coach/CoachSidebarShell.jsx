@@ -191,7 +191,7 @@ export function CoachSidebarShell({ children, clientsCount, reviewCount, coachNa
                 <span style={{ display: "grid", placeItems: "center", width: 18, height: 18, flexShrink: 0, color: active ? "var(--accent)" : BRAND.dim }}>{iconFor(item)}</span>
                 {!rail && <span style={{ flex: 1 }}>{item.name}</span>}
                 {!rail && desktopWeb && item.key === "clients" && clientsCount != null && <span style={{ fontSize: 11, fontWeight: 700, background: "color-mix(in srgb, var(--accent) 16%, transparent)", borderRadius: 999, padding: "2px 8px" }}>{clientsCount}</span>}
-                {!rail && desktopWeb && item.key === "review" && reviewCount > 0 && <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, background: "#2563EB" }} /><span style={{ fontSize: 11, fontWeight: 700, background: "color-mix(in srgb, var(--accent) 16%, transparent)", borderRadius: 999, padding: "2px 8px" }}>{reviewCount}</span></span>}
+                {!rail && desktopWeb && item.key === "review" && reviewCount > 0 && <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, background: "#C8102E" }} /><span style={{ fontSize: 11, fontWeight: 700, background: "color-mix(in srgb, var(--accent) 16%, transparent)", borderRadius: 999, padding: "2px 8px" }}>{reviewCount}</span></span>}
               </button>
             </div>
           );
