@@ -68,10 +68,10 @@ describe("desktop coach web layout (Denis, 2026-12-25)", () => {
     expect(html).toContain("Renew");
   });
 
-  it("approved gradient shell and full menu are desktop-scoped in source", () => {
+  it("black white red shell and full menu are desktop-scoped in source", () => {
     const theme = readFileSync(new URL("../../styles/theme.css", import.meta.url), "utf8");
-    expect(theme).toContain("Final desktop coach system");
-    expect(theme).toContain("#04332F");
+    expect(theme).toContain("Desktop coach, black / white / little red");
+    expect(theme).toContain("--btn-bg:#C8102E");
     expect(theme).toContain("nav[data-coach-shell-desktop=");
     const shell = readFileSync(new URL("./CoachSidebarShell.jsx", import.meta.url), "utf8");
     for (const label of ["Your programs", "Strength", "Hybrid", "Small Group", "Weekly template", "Head Coach"]) {
@@ -105,7 +105,7 @@ describe("desktop coach web layout (Denis, 2026-12-25)", () => {
     expect(theme).toContain('[data-coach-desktop="true"] main { max-width: none !important; }');
   });
 
-  it("avatars grey monochrome, date white on the gradient (Denis 2026-12-26)", () => {
+  it("avatars grey monochrome, date grey on plain page (Denis 2026-12-29)", () => {
     const src = readFileSync(new URL("./DesktopCoach.jsx", import.meta.url), "utf8");
     const avatars = src.match(/<ClientAvatar [^>]*\/>/g) || [];
     expect(avatars.length).toBeGreaterThan(0);
@@ -114,7 +114,7 @@ describe("desktop coach web layout (Denis, 2026-12-25)", () => {
       <DesktopTopBar clients={clients} selectClient={() => {}} onAddClient={() => {}} syncStatus="online" />,
     );
     expect(top).toContain('data-desktop-date="true"');
-    expect(top).toContain("color:#fff");
+    expect(top).toContain("color:var(--ink-2)");
     const clientsHtml = renderToString(
       <DesktopClients clients={clients} notifications={[]} attentionFor={attentionFor}
         selectClient={() => {}} onAddClient={() => {}} />,
