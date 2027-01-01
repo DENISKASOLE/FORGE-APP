@@ -239,6 +239,8 @@ export function mapClient(row, dataRows = [], index = 0) {
     challenges: Array.isArray(sections.challenges?.items) ? sections.challenges.items : [],
     // Session usage + cancellations (Nov 28 2026) - lib/sessionLedger.js.
     sessionLedger: sections.session_ledger || null,
+    // Signed personal training agreements - lib/agreements.js.
+    agreements: Array.isArray(sections.agreements) ? sections.agreements : sections.agreements?.items || [],
     notes: profile.notes || row.notes || "",
   };
 }
