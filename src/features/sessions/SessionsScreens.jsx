@@ -8,6 +8,7 @@ import { screenCard, screenLabel } from "../../components/ui/screenStyles.js";
 import { showToast } from "../../components/ui/Toast.jsx";
 import { confirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { saveSessionState } from "./saveSessionState.js";
+import { AgreementSheet } from "./AgreementSheet.jsx";
 import { isoDate } from "../../lib/dateUtils.js";
 import {
   ledgerOf, activePackage, packageLeft, upcomingSessions, spendSession, undoUse, cancelSession, decideLateCancel,
@@ -229,6 +230,8 @@ export function SessionsScreen({ client, updateClient, isCoach }) {
         </div>
       </div>
 
+      <AgreementSheet client={client} updateClient={updateClient} isCoach={isCoach} />
+
       {isCoach && pendingLateCancels(client).map((e) => (
         <div key={e.id} style={{ ...card, border: "1px solid color-mix(in srgb, var(--red) 40%, transparent)" }}>
           <div style={{ fontSize: 14, lineHeight: 1.45 }}>Cancelled {fmtDay(e.date)} {e.time} late ({fmtWhen(new Date(e.at))}). Count it as a session?</div>
@@ -259,7 +262,10 @@ export function SessionsScreen({ client, updateClient, isCoach }) {
           <div style={{ fontWeight: 700 }}>{fmtDay(picked)}</div>
           {dayEvents.length === 0 && <div style={{ color: BRAND.muted, fontSize: 13, marginTop: 6 }}>No sessions used or cancelled on this day.</div>}
           {dayEvents.map(({ e, d }) => (
-            <div key={e.id} style={{ fontSize: 13, marginTop: 6, color: d.color }}>{d.text}{e.time ? ` · ${e.time}` : ""} · recorded {fmtWhen(new Date(e.at))}{e.type === "used" ? " by Coach" : ""}</div>
+            <div key={e.id} style={{ fontSize: 13, marginTop: 6, color: d.color }}>
+              {d.text}{e.time ? ` · ${e.time}` : ""} · recorded {fmtWhen(new Date(e.at))}{e.place ? ` · ${e.place}` : ""}{e.workout ? ` · ${e.workout}` : ""}
+              {e.signature_data_url && <img src={e.signature_data_url} alt="Client signature" style={{ display: "block", maxWidth: 220, width: "100%", background: "#fff", border: `1px solid ${BRAND.line}`, borderRadius: 10, marginTop: 6 }} />}
+            </div>
           ))}
           {isCoach && picked <= isoDate(new Date()) && <button onClick={() => spendOn(picked)} style={{ ...btn("use"), marginTop: 10 }}>Use a session on this day</button>}
         </div>
@@ -272,7 +278,8 @@ export function SessionsScreen({ client, updateClient, isCoach }) {
             <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "10px 0", borderTop: `1px solid ${BRAND.line}`, marginTop: 8, fontSize: 14 }}>
               <div style={{ minWidth: 0 }}>
                 <div>{fmtDay(e.date)}{e.time ? ` · ${e.time}` : ""}</div>
-                <div style={{ color: BRAND.muted, fontSize: 12 }}>recorded {fmtWhen(new Date(e.at))}</div>
+                <div style={{ color: BRAND.muted, fontSize: 12 }}>recorded {fmtWhen(new Date(e.at))}{e.place ? ` · ${e.place}` : ""}{e.workout ? ` · ${e.workout}` : ""}</div>
+                {e.signature_data_url && <img src={e.signature_data_url} alt="Client signature" style={{ maxWidth: 180, width: "100%", background: "#fff", border: `1px solid ${BRAND.line}`, borderRadius: 10, marginTop: 6 }} />}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ color: d.color, fontWeight: 700, fontSize: 13, textAlign: "right" }}>{d.text}{d.minus ? " · −1" : ""}</span>

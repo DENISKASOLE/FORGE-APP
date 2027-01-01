@@ -73,9 +73,22 @@ function withLedger(client, events, extra = {}) {
 }
 
 // Coach uses one session. Returns the updated client (packages + ledger).
-export function spendSession(client, { date, time = "", reason = "session", now = new Date() }) {
+// Signed session-sheet spends carry the client's signature and details.
+// A signed spend for a date/time that already has a signed used event is
+// a no-op (returns the existing event, duplicate: true) so an offline
+// retry or double tap can never deduct twice.
+export function spendSession(client, { date, time = "", reason = "session", now = new Date(), signature = "", place = "", workout = "" }) {
+  if (signature) {
+    const existing = ledgerOf(client).events.find((e) => e.type === "used" && e.signature_data_url && sameSlot(e, date, time));
+    if (existing) return { client, event: existing, duplicate: true };
+  }
   const pkg = activePackage(client);
-  const ev = { id: uid(), type: "used", date, time, reason, packageId: pkg?.id || null, at: now.toISOString(), by: "coach" };
+  const sessionNumber = pkg ? Number(pkg.used || 0) + 1 : null;
+  const ev = {
+    id: uid(), type: "used", date, time, reason, packageId: pkg?.id || null,
+    at: now.toISOString(), by: "coach",
+    ...(signature ? { signature_data_url: signature, signed_at: now.toISOString(), place, workout, sessionNumber } : {}),
+  };
   const packages = pkg ? packagesOf(client).map((p) => (p.id === pkg.id ? { ...p, used: Number(p.used || 0) + 1 } : p)) : packagesOf(client);
   return { client: withLedger(client, [...ledgerOf(client).events, ev], { packages }), event: ev };
 }
