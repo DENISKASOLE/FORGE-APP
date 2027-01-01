@@ -41,24 +41,23 @@ const linkBtn = {
   fontFamily: BRAND.sans, fontSize: 12.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
 };
 const empty = { color: BRAND.muted, fontSize: 12.5, padding: "14px 16px" };
-// Black/grey stat icons and dots; red reserved for attention
-// (Payments due). Explicit hex, readable in light and dark coach.
-export const DESKTOP_VIVID = ["#3A3A3A", "#6B675F", "#C8102E", "#55534F", "#222222", "#8A867E"];
-const GRADIENT = "#C8102E"; // primary CTA only
+// Vivid semantic colours matching client tokens (restored 2027-01-01).
+export const DESKTOP_VIVID = ["#0E5E5A", "#24784C", "#C2412D", "#256D9E", "#9A6508", "#8A5A43"];
+const GRADIENT = "linear-gradient(90deg,#04332F,#0B5E57 45%,#149A8C 75%,#43D9C3)";
 function vividDot(color) {
   return <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0, display: "inline-block" }} />;
 }
 function sessionDotColor(b, i) {
   const t = `${b.type || ""} ${b.title || ""}`.toLowerCase();
-  if (/hiit|condition/.test(t)) return "#6B675F";
-  if (/mobility|stretch/.test(t)) return "#8A867E";
-  if (/check/.test(t)) return "#55534F";
-  if (/strength|hypertrophy|upper|lower|posterior|unilateral|functional/.test(t)) return "#111111";
+  if (/hiit|condition/.test(t)) return "#B8452B";
+  if (/mobility|stretch/.test(t)) return "#256D9E";
+  if (/check/.test(t)) return "#9A6508";
+  if (/strength|hypertrophy|upper|lower|posterior|unilateral|functional/.test(t)) return "#0E5E5A";
   return DESKTOP_VIVID[i % DESKTOP_VIVID.length];
 }
 
 function Pill({ children, tone }) {
-  const color = tone === "bad" ? "#C8102E" : tone === "warn" ? "#8A867E" : "#55534F";
+  const color = tone === "bad" ? "#C2412D" : tone === "warn" ? "#9A6508" : "#24784C";
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: BRAND.text, whiteSpace: "nowrap" }}>
       {vividDot(color)}{children}
@@ -147,7 +146,7 @@ export function DesktopTopBar({ clients, selectClient, onAddClient, syncStatus =
                   padding: "9px 12px", background: "transparent", border: "none", cursor: "pointer",
                   color: BRAND.text, textAlign: "left", boxSizing: "border-box",
                 }}>
-                <ClientAvatar client={c} size={32} mono />
+                <ClientAvatar client={c} size={32} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}</span>
                   <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5 }}>{c.clientType === "Online" ? "Online" : c.clientType === "Self-guided" ? "Self-guided" : "In person"}{c.goal ? ` · ${c.goal}` : ""}</span>
@@ -180,7 +179,7 @@ export function DesktopTopBar({ clients, selectClient, onAddClient, syncStatus =
         <span data-desktop-date="true" style={{ color: BRAND.muted, fontSize: 12.5, fontWeight: 700, whiteSpace: "nowrap" }}>
           {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
         </span>
-        <span style={{ color: syncStatus === "offline" ? "#C8102E" : "#77736C", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
+        <span style={{ color: syncStatus === "offline" ? "#FFD9D0" : "rgba(255,255,255,.85)", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
           {syncStatus === "offline" ? "Offline" : syncStatus === "syncing" ? "Syncing" : "Synced"}
         </span>
         <button type="button" aria-label="Messages" title="WhatsApp queue" onClick={onMessages} style={iconBtn}>
@@ -188,7 +187,7 @@ export function DesktopTopBar({ clients, selectClient, onAddClient, syncStatus =
         </button>
         <button type="button" aria-label={`Notifications${reviewCount ? `, ${reviewCount} to review` : ""}`} title="Review" onClick={onReview} style={iconBtn}>
           <CoachIcon name="bell" size={18} color="currentColor" />
-          {reviewCount > 0 && <span aria-hidden="true" style={{ position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: 999, background: "#C8102E" }} />}
+          {reviewCount > 0 && <span aria-hidden="true" style={{ position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: 999, background: "#C2412D" }} />}
         </button>
         <span aria-label={trainerName} title={trainerName} style={{ ...iconBtn, cursor: "default", fontSize: 12, fontWeight: 800 }}>
           {trainerName.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
@@ -221,10 +220,10 @@ export function DesktopToday({ user, trainerName = "Denis", clients, notificatio
   const inPerson = rows.filter((r) => r.typeKey === "1:1").length;
   const online = rows.filter((r) => r.typeKey === "Online").length;
   const kpis = [
-    { label: "Sessions today", value: agenda ? String(sessions.length) : "…", sub: agenda ? (sessions.length ? `Next ${sessions[0].time || ""}`.trim() : "Nothing booked") : "Loading", icon: "calendar", color: "#3A3A3A", onClick: () => onTile("calendar") },
-    { label: "Active clients", value: String(snapshot.clients), sub: `${inPerson} in person · ${online} online`, icon: "clients", color: "#6B675F", onClick: onOpenClients },
-    { label: "Payments due", value: formatAED(owed.total), sub: owedClients ? `Across ${owedClients} client${owedClients === 1 ? "" : "s"}` : "All paid up", icon: "payments", color: "#C8102E", onClick: () => onTile("business") },
-    { label: "Renew soon", value: String(snapshot.renewSoon), sub: "3 sessions or less left", icon: "analytics", color: "#55534F", onClick: onOpenClients },
+    { label: "Sessions today", value: agenda ? String(sessions.length) : "…", sub: agenda ? (sessions.length ? `Next ${sessions[0].time || ""}`.trim() : "Nothing booked") : "Loading", icon: "calendar", color: "#0E5E5A", onClick: () => onTile("calendar") },
+    { label: "Active clients", value: String(snapshot.clients), sub: `${inPerson} in person · ${online} online`, icon: "clients", color: "#24784C", onClick: onOpenClients },
+    { label: "Payments due", value: formatAED(owed.total), sub: owedClients ? `Across ${owedClients} client${owedClients === 1 ? "" : "s"}` : "All paid up", icon: "payments", color: "#C2412D", onClick: () => onTile("business") },
+    { label: "Renew soon", value: String(snapshot.renewSoon), sub: "3 sessions or less left", icon: "analytics", color: "#256D9E", onClick: onOpenClients },
   ];
   const todoAction = (n) => (n.type === "payment" ? "Renew" : n.type === "message" ? "Message" : n.type === "food" || String(n.type).includes("nutrition") ? "Review" : "Open");
 
@@ -255,7 +254,7 @@ export function DesktopToday({ user, trainerName = "Denis", clients, notificatio
           {notifications.length === 0 && <div style={empty}>Nothing needs you right now.</div>}
           {notifications.slice(0, 6).map((n, i, list) => (
             <div key={n.id} className="desktop-row" style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 18px", borderBottom: i === list.length - 1 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
-              <ClientAvatar client={n.client} size={40} mono />
+              <ClientAvatar client={n.client} size={40} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: 14.5, fontWeight: 700, color: BRAND.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n.client.name}</span>
                 <span style={{ display: "block", color: BRAND.muted, fontSize: 12.5, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n.text}</span>
@@ -294,7 +293,7 @@ export function DesktopToday({ user, trainerName = "Denis", clients, notificatio
                 <span style={{ paddingTop: 6 }}>{vividDot(sessionDotColor(b, i))}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", fontSize: 14.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c?.name || b.title || "Session"}</span>
-                  <span style={{ display: "block", color: b.hasInjury ? "#C8102E" : BRAND.muted, fontSize: 12.5, marginTop: 2 }}>
+                  <span style={{ display: "block", color: b.hasInjury ? "#C2412D" : BRAND.muted, fontSize: 12.5, marginTop: 2 }}>
                     {b.hasInjury ? "Watch injury note" : (b.type || "Client session")}
                   </span>
                 </span>
@@ -416,7 +415,7 @@ export function DesktopClients({ clients, notifications, attentionFor, selectCli
                       }}>
                       <td style={td}>
                         <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          <ClientAvatar client={row.client} size={36} mono />
+                          <ClientAvatar client={row.client} size={36} />
                           <span style={{ minWidth: 0 }}>
                             <span style={{ display: "block", fontFamily: BRAND.display, fontSize: 14, fontWeight: 700 }}>{row.name}</span>
                             <span style={{ display: "block", color: BRAND.muted, fontSize: 11.5 }}>{row.client.goal || row.client.goals?.[0] || ""}</span>
@@ -445,7 +444,7 @@ export function DesktopClients({ clients, notifications, attentionFor, selectCli
           ) : (
             <div style={{ padding: 16, display: "grid", gap: 14 }}>
               <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                <ClientAvatar client={selected.client} size={64} mono />
+                <ClientAvatar client={selected.client} size={64} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontFamily: BRAND.display, fontSize: 19, fontWeight: 800, letterSpacing: "-0.02em", color: BRAND.text }}>{selected.name}</div>
                   <div style={sub}>{selected.type}{selected.client.goal ? ` · ${selected.client.goal}` : ""}</div>
@@ -574,7 +573,7 @@ export function DesktopReview({ notifications, selectClient, onOpen }) {
             const isHandled = handled.has(n.id);
             return (
               <div key={n.id} className="desktop-row" style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 16px", opacity: isHandled ? 0.5 : 1, borderBottom: i === shown.length - 1 ? "none" : `${BRAND.hairline} solid ${BRAND.lineSoft}` }}>
-                <ClientAvatar client={n.client} size={38} mono />
+                <ClientAvatar client={n.client} size={38} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: BRAND.text }}>{n.client.name}</div>
                   <div style={{ color: BRAND.muted, fontSize: 12, marginTop: 1, lineHeight: 1.45 }}>{n.text}</div>
@@ -656,7 +655,7 @@ export function DesktopBusiness({ clients, notifications, attentionFor, selectCl
               {table.map((row) => (
                 <tr key={row.id} className="desktop-row" tabIndex={0} onClick={() => selectClient(row.client)}
                   onKeyDown={(e) => { if (e.key === "Enter") selectClient(row.client); }} style={{ cursor: "pointer" }}>
-                  <td style={td}><span style={{ display: "flex", alignItems: "center", gap: 10 }}><ClientAvatar client={row.client} size={34} mono /><span style={{ fontFamily: BRAND.display, fontWeight: 700 }}>{row.name}</span></span></td>
+                  <td style={td}><span style={{ display: "flex", alignItems: "center", gap: 10 }}><ClientAvatar client={row.client} size={34} /><span style={{ fontFamily: BRAND.display, fontWeight: 700 }}>{row.name}</span></span></td>
                   <td style={{ ...td, fontWeight: 700, color: row.sessionsLeft !== null && row.sessionsLeft <= 3 ? BRAND.yellow : BRAND.text }}>{row.sessionsLabel}</td>
                   <td style={{ ...td, color: row.payment.color, fontWeight: 600 }}>{row.payment.label}</td>
                   <td style={{ ...td, color: BRAND.muted }}>{row.nextSessionLabel}</td>

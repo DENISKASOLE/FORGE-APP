@@ -1148,7 +1148,7 @@ export function FinancesScreen({ user, clients, privateUnlocked, selectClient, o
                     }} />
                 ))}
               </div>
-              <div style={{ ...mutedStyle, fontSize: 11, marginTop: 8 }}>Black = no personal spending that day.</div>
+              <div style={{ ...mutedStyle, fontSize: 11, marginTop: 8 }}>Teal = no personal spending that day.</div>
             </SectionCard>
             <SectionCard title="Fixed costs plan" sub="With Ramit's 15% buffer for forgotten costs">
               {personal.fixedPlan.subtotal === 0 ? (
