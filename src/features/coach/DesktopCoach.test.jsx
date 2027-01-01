@@ -68,10 +68,11 @@ describe("desktop coach web layout (Denis, 2026-12-25)", () => {
     expect(html).toContain("Renew");
   });
 
-  it("black white red shell and full menu are desktop-scoped in source", () => {
+  it("restored teal shell and full menu are desktop-scoped in source", () => {
     const theme = readFileSync(new URL("../../styles/theme.css", import.meta.url), "utf8");
-    expect(theme).toContain("Desktop coach, black / white / little red");
-    expect(theme).toContain("--btn-bg:#C8102E");
+    expect(theme).toContain("Desktop coach colours restored");
+    expect(theme).not.toContain("#C8102E");
+    expect(theme).toContain("#43D9C3");
     expect(theme).toContain("nav[data-coach-shell-desktop=");
     const shell = readFileSync(new URL("./CoachSidebarShell.jsx", import.meta.url), "utf8");
     for (const label of ["Your programs", "Strength", "Hybrid", "Small Group", "Weekly template", "Head Coach"]) {
@@ -105,11 +106,11 @@ describe("desktop coach web layout (Denis, 2026-12-25)", () => {
     expect(theme).toContain('[data-coach-desktop="true"] main { max-width: none !important; }');
   });
 
-  it("avatars grey monochrome, date grey on plain page (Denis 2026-12-29)", () => {
+  it("avatars use client colours, date on teal gradient (Denis 2027-01-01)", () => {
     const src = readFileSync(new URL("./DesktopCoach.jsx", import.meta.url), "utf8");
     const avatars = src.match(/<ClientAvatar [^>]*\/>/g) || [];
     expect(avatars.length).toBeGreaterThan(0);
-    for (const a of avatars) expect(a).toContain("mono");
+    for (const a of avatars) expect(a).not.toContain("mono");
     const top = renderToString(
       <DesktopTopBar clients={clients} selectClient={() => {}} onAddClient={() => {}} syncStatus="online" />,
     );
@@ -119,8 +120,8 @@ describe("desktop coach web layout (Denis, 2026-12-25)", () => {
       <DesktopClients clients={clients} notifications={[]} attentionFor={attentionFor}
         selectClient={() => {}} onAddClient={() => {}} />,
     );
-    expect(clientsHtml).toContain('data-avatar-mono="true"');
-    expect(clientsHtml).not.toContain("#0f766e");
+    expect(clientsHtml).not.toContain('data-avatar-mono="true"');
+    expect(clientsHtml).toContain("#0f766e");
   });
 
   it("review queue, business table and resources grid render", () => {
