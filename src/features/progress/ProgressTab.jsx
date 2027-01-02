@@ -192,6 +192,22 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
 
     <BodyCompositionCard client={client} updateClient={updateClient} isCoach={isCoach} />
 
+    {measurementEntries.length > 0 && (
+      <div>
+        <div style={{ ...sectionLabel, marginBottom: 7 }}>Measurements</div>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${measurementEntries.length}, minmax(0,1fr))`, gap: 8 }}>
+          {measurementEntries.map(([key, label]) => (
+            <div key={key} className="glass" style={{ borderRadius: 16, padding: "12px 6px", textAlign: "center" }}>
+              <div style={{ fontFamily: BRAND.display, fontWeight: 800, fontSize: 20, color: BRAND.text }}>
+                {client.measurements[key]}{CM_FIELDS.has(key) && <span style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 10, color: BRAND.muted }}> cm</span>}
+              </div>
+              <div style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 10, color: BRAND.muted, marginTop: 3 }}>{label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+
     {!isCoach && (
       <button type="button" onClick={() => setShowLiftingHistory(true)} className="glass"
         style={{ width: "100%", textAlign: "left", border: "none", cursor: "pointer", padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
@@ -218,22 +234,6 @@ export function ProgressTab({ client, updateClient, isCoach, hideTitle = false }
         ))}
       </div>
     </div>
-
-    {measurementEntries.length > 0 && (
-      <div>
-        <div style={{ ...sectionLabel, marginBottom: 7 }}>Measurements</div>
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${measurementEntries.length}, minmax(0,1fr))`, gap: 8 }}>
-          {measurementEntries.map(([key, label]) => (
-            <div key={key} className="glass" style={{ borderRadius: 16, padding: "12px 6px", textAlign: "center" }}>
-              <div style={{ fontFamily: BRAND.display, fontWeight: 800, fontSize: 20, color: BRAND.text }}>
-                {client.measurements[key]}{CM_FIELDS.has(key) && <span style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 10, color: BRAND.muted }}> cm</span>}
-              </div>
-              <div style={{ fontFamily: BRAND.sans, fontWeight: 600, fontSize: 10, color: BRAND.muted, marginTop: 3 }}>{label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    )}
 
     <div>
       <div style={{ ...sectionLabel, marginBottom: 7 }}>Weekly volume</div>
